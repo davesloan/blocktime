@@ -95,6 +95,21 @@ These are the switches whose **state** the probe should try to read, per family.
 
 Flaps, spoilers, throttles and parking brake come from the Bravo axes or the sim, not from PMDG events.
 
+## Sending 737 events (for SPAD bindings, 2026-11-28)
+
+- **The parameter is a position.** PMDG's guide (`PMDG_737_MSFS_SDK.pdf`, "Control Event Parameters"): a value below
+  8192 puts the switch straight into that position, numbered as in the header's comment on its data field; a
+  `MOUSE_FLAG_...` value simulates a click instead (a toggle, which can drift out of step with a panel switch).
+  Event IDs are `THIRD_PARTY_EVENT_ID_MIN` (69632) plus the offset in `PMDG_NG3_SDK.h`.
+- **Landing lights:** `EVT_OH_LIGHTS_L_RETRACT` / `_R_RETRACT` (69743, 69744) take 0 retract, 1 extend, 2 on;
+  `EVT_OH_LIGHTS_L_FIXED` / `_R_FIXED` (69745, 69746) 0 off, 1 on. The bar that moves all four is probably
+  `EVT_OH_LAND_LIGHTS_GUARD` (69742); the header lists no positions for it, and it hasn't been tried.
+- **POSITION** (`LTS_PositionSw`) is numbered out of panel order: 0 STEADY, 1 OFF, 2 STROBE & STEADY.
+- **Logo light:** the switch has three positions in the sim. Sending 0, 1 or 2 to `EVT_OH_LIGHTS_LOGO` moves it to
+  off, the middle and on, but clicking it in the cockpit only toggles between off and on, and nothing documents the
+  middle (Dave, 2026-11-28): most likely a position PMDG planned and dropped. The data broadcast has only
+  `bool LTS_LogoSw`, so the middle can't be told from on (every recorded reading is `true` or `false`). Bind 0 and 2.
+
 ## What the probe flight should log
 
 **Both families**, as SDK data fields (names from the SDK headers) and, side by side, any standard SimVar that
