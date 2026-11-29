@@ -4047,3 +4047,189 @@ TEST_F(LiveFlight, FlyClearsTheSummary) {
     EXPECT_EQ(m->stageText(), "form");
     EXPECT_EQ(m->summaryFlightId(), "");
 }
+
+// --- Milestone 17: the summary's new parts (D-235, D-263) --------------------------------------------------------
+
+namespace {
+
+QVariantMap rowWithId(const QVariantList& rows, const QString& id) {
+    for (const QVariant& r : rows) {
+        if (r.toMap()["id"].toString() == id) return r.toMap();
+    }
+    return {};
+}
+
+}  // namespace
+
+TEST_F(LiveFlight, SummaryHasReadoutsProgressAndMilestones) {
+    write({liveOut(plannedId_), tel("2026-11-22T11:00:00.000Z", 45.0), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    FlightListModel list(db_, dir_, "XLY");
+    list.reloadBlocking();
+    ASSERT_EQ(list.count(), 1);
+    const QVariantMap s = list.summary(0);
+    const QVariantList readouts = s["readouts"].toList();
+    ASSERT_EQ(readouts.size(), 3);
+    EXPECT_EQ(readouts[0].toMap()["label"].toString(), "BLOCK");
+    EXPECT_EQ(readouts[0].toMap()["sub"].toString(), QString::fromUtf8("plan 2:50 · +1m"));
+    EXPECT_TRUE(readouts[0].toMap()["over"].toBool());
+    EXPECT_EQ(readouts[2].toMap()["value"].toString(), QString::fromUtf8("10:30 AM · 1:20 PM"));
+    const QVariantMap progress = s["progress"].toMap();
+    EXPECT_EQ(progress["hoursText"].toString(), "2.8 h flown");
+    EXPECT_EQ(progress["shareText"].toString(), "+2.8");
+    EXPECT_EQ(progress["slotText"].toString(), "slot 3 at 10 h");
+    EXPECT_FALSE(progress["cashText"].toString().isEmpty());
+    EXPECT_TRUE(progress["resultText"].toString().startsWith(QString::fromUtf8("−$"))) << progress["resultText"].toString().toStdString();
+    EXPECT_EQ(progress["resultTone"].toString(), "loss");
+    EXPECT_EQ(s["milestones"].toStringList(), QStringList{"First arrival at KSAN"});
+}
+
+TEST_F(LiveFlight, SummaryMoneyRowsCarryTags) {
+    // Accepted at the plan's 2:50 block; flown 10,236 s, so maintenance ($300 / h) costs $5 more.
+    const PlannedFlightView v = *currentPlannedFlight(db_);
+    std::string error;
+    ASSERT_TRUE(acceptPlannedFlight(db_, v.id, pricePreview(priceInput(v), Rates{}), "2026-11-22T10:10:00Z", false,
+                                    &error))
+        << error;
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    FlightListModel list(db_, dir_, "XLY");
+    list.reloadBlocking();
+    const QVariantMap money = list.summary(0)["money"].toMap();
+    const QVariantList rows = money["rows"].toList();
+    ASSERT_FALSE(rows.isEmpty());
+    EXPECT_EQ(rowWithId(rows, "maintenance")["tag"].toString(), "+$5");
+    EXPECT_EQ(rowWithId(rows, "fuel")["tag"].toString(), "");
+    EXPECT_TRUE(money["ring"].toMap()["loss"].toBool());  // a delivery
+    const QVariantMap mx = money["details"].toMap()["maintenance"].toMap();
+    EXPECT_EQ(mx["label"].toString(), "Maintenance");
+    EXPECT_FALSE(mx["lines"].toStringList().isEmpty());
+    EXPECT_TRUE(mx["note"].toString().endsWith("1 minute longer than planned")) << mx["note"].toString().toStdString();
+    EXPECT_EQ(money["centers"].toMap()[""].toMap()["label"].toString(), "Loss");
+    EXPECT_EQ(money["centers"].toMap()["pilots"].toMap()["label"].toString(), "Pilots");
+    EXPECT_TRUE(money["hint"].toString().contains("amber"));
+}
+
+TEST_F(LiveFlight, SummaryOldFlightNoTags) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    FlightListModel list(db_, dir_, "XLY");
+    list.reloadBlocking();
+    const QVariantMap money = list.summary(0)["money"].toMap();
+    for (const QVariant& r : money["rows"].toList()) EXPECT_EQ(r.toMap()["tag"].toString(), "");
+    EXPECT_EQ(money["details"].toMap()["fuel"].toMap()["lines"].toStringList(),
+              QStringList{"Settled before the dispatch report: no working kept."});
+    EXPECT_FALSE(money["hint"].toString().contains("amber"));
+}
+
+TEST_F(LiveFlight, DebriefStagesHoldTheirChecks) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    FlightListModel list(db_, dir_, "XLY");
+    list.reloadBlocking();
+    const QVariantMap d = list.summary(0)["debrief"].toMap();
+    ASSERT_TRUE(d["measured"].toBool());
+    const QVariantList stages = d["stages"].toList();
+    ASSERT_EQ(stages.size(), 6);
+    EXPECT_EQ(stages[3].toMap()["name"].toString(), "Cruise");
+    EXPECT_TRUE(stages[3].toMap()["checks"].toList().isEmpty());
+    EXPECT_EQ(stages[3].toMap()["emptyText"].toString(), "Nothing scored in cruise");
+    QStringList climb;
+    for (const QVariant& c : stages[2].toMap()["checks"].toList()) climb << c.toMap()["id"].toString();
+    EXPECT_EQ(climb, (QStringList{"speed_250", "std", "apu_off"}));
+    const QVariantMap beacon = stages[0].toMap()["checks"].toList()[0].toMap();
+    EXPECT_EQ(beacon["shortLabel"].toString(), "Beacon before push");
+    EXPECT_FALSE(beacon["rule"].toString().isEmpty());
+    EXPECT_FALSE(beacon["resultText"].toString().isEmpty());
+    EXPECT_FALSE(d["countsText"].toString().isEmpty());
+    EXPECT_FALSE(d["breakdownText"].toString().isEmpty());
+}
+
+TEST_F(LiveFlight, DebriefLandingDrawing) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    // A landing measured on 0.19 (no spot), then one measured with the spot (D-262).
+    std::string error;
+    FlightMeasurements meas = loadMeasurements(db_).at(kLiveOut);
+    LandingFacts f;
+    f.vsFpm = 562;
+    f.gHundredths = 141;
+    f.iasKt = 140;
+    f.vrefKt = 136;
+    f.headingTrueDeg = 270;
+    f.windDirDeg = 300;
+    f.windKt = 12;
+    f.offCentrelineDm = 27;
+    meas.landing = f;
+    const auto rewrite = [&] {
+        ASSERT_TRUE(db_.exec("DELETE FROM flight_debrief", &error)) << error;
+        ASSERT_TRUE(writeMeasurements(db_, 1, meas, &error)) << error;
+    };
+    rewrite();
+    FlightListModel list(db_, dir_, "XLY");
+    list.reloadBlocking();
+    QVariantMap landing = list.summary(0)["debrief"].toMap()["landing"].toMap();
+    QVariantMap drawing = landing["drawing"].toMap();
+    EXPECT_FALSE(drawing["hasSpot"].toBool());
+    EXPECT_DOUBLE_EQ(drawing["offCentrelineAvgM"].toDouble(), 2.7);
+    EXPECT_EQ(drawing["aimFromFt"].toInt(), 1000);
+    EXPECT_EQ(drawing["aimToFt"].toInt(), 2000);
+    EXPECT_EQ(landing["runwayText"].toString(), "");
+    EXPECT_EQ(landing["stars"].toInt(), 3);
+    const QVariantList tiles = landing["tiles"].toList();
+    ASSERT_EQ(tiles.size(), 7);
+    EXPECT_EQ(tiles[0].toMap()["label"].toString(), "SINK");
+    EXPECT_EQ(tiles[0].toMap()["value"].toString(), "562");
+    EXPECT_EQ(tiles[3].toMap()["value"].toString(), "VREF +4");
+    EXPECT_EQ(tiles[6].toMap()["value"].toString(), "300/12");
+    EXPECT_FALSE(landing["nextStarText"].toString().isEmpty());
+    EXPECT_EQ(list.summary(0)["scoreCard"].toMap()["touchdownText"].toString(), "Firm, 2.7 m off the centreline");
+
+    meas.landing->runway = "27";
+    meas.landing->pastThresholdM = 360;
+    meas.landing->touchdownOffCentrelineDm = -18;
+    rewrite();
+    list.refreshDebrief();
+    landing = list.summary(0)["debrief"].toMap()["landing"].toMap();
+    drawing = landing["drawing"].toMap();
+    EXPECT_TRUE(drawing["hasSpot"].toBool());
+    EXPECT_EQ(drawing["pastThresholdFt"].toInt(), 1181);
+    EXPECT_DOUBLE_EQ(drawing["offCentrelineM"].toDouble(), -1.8);
+    EXPECT_EQ(landing["runwayText"].toString(), "RUNWAY 27");
+}
+
+TEST_F(LiveFlight, TrackRunsByBand) {
+    write({liveOut(plannedId_), tel("2026-11-22T11:00:00.000Z", 45.0), tel("2026-11-22T12:00:00.000Z", 38.0),
+           liveIn()});
+    auto m = model();
+    m->checkFlown();
+    FlightListModel list(db_, dir_, "XLY");
+    list.reloadBlocking();
+    const QVariantList runs = list.trackRuns(0);
+    ASSERT_GE(runs.size(), 2);
+    EXPECT_EQ(runs.back().toMap()["band"].toString(), "ground");  // the block in
+    QStringList bands;
+    for (const QVariant& r : runs) {
+        bands << r.toMap()["band"].toString();
+        EXPECT_GE(r.toMap()["path"].toList().size(), 2);
+    }
+    EXPECT_TRUE(bands.contains("cruise"));
+    EXPECT_TRUE(list.trackRuns(5).isEmpty());
+}
+
+TEST_F(LiveFlight, UnmeasuredFlightScoreCard) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    std::string error;
+    ASSERT_TRUE(db_.exec("DELETE FROM flight_debrief", &error)) << error;
+    FlightListModel list(db_, dir_, "XLY");
+    list.reloadBlocking();
+    const QVariantMap card = list.summary(0)["scoreCard"].toMap();
+    EXPECT_FALSE(card["measured"].toBool());
+}

@@ -45,7 +45,7 @@ TEST(TrackBands, SplitsByShareOfHighest) {
 }
 
 TEST(TrackBands, MiddleBand) {
-    const auto runs = altitudeRuns(track({0, 20000, 30000, 40000}));
+    const auto runs = altitudeRuns(track({0, 0, 20000, 30000, 40000}));
     ASSERT_EQ(runs.size(), 3u);
     EXPECT_EQ(runs[1].band, AltitudeBand::Middle);
     EXPECT_EQ(bandName(AltitudeBand::Middle), "middle");
@@ -59,4 +59,14 @@ TEST(TrackBands, FlatZeroIsGround) {
     ASSERT_EQ(runs.size(), 1u);
     EXPECT_EQ(runs[0].band, AltitudeBand::Ground);
     EXPECT_EQ(runs[0].points.size(), 3u);
+}
+
+// A lone first point (the block out, on the ground) can't be drawn on its own: it starts the next run instead.
+TEST(TrackBands, ALoneFirstPointStartsTheNextRun) {
+    const auto runs = altitudeRuns(track({0, 3000, 3000, 0}));
+    ASSERT_EQ(runs.size(), 2u);
+    EXPECT_EQ(runs[0].band, AltitudeBand::Cruise);
+    EXPECT_EQ(alts(runs[0]), (std::vector<double>{0, 3000, 3000}));
+    EXPECT_EQ(runs[1].band, AltitudeBand::Ground);
+    EXPECT_EQ(alts(runs[1]), (std::vector<double>{3000, 0}));
 }

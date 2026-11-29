@@ -26,6 +26,7 @@ namespace blocktime {
 
 enum class Stage { PreDeparture, Departure, Climb, Cruise, Descent, Arrival };
 enum class StageState { Upcoming, Current, Done };
+std::string_view stageName(Stage stage);  // "Pre-Flight", "Departure", ... (the dashboard's)
 
 struct ChecklistItem {
     std::string text;

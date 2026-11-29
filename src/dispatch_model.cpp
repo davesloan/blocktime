@@ -17,6 +17,7 @@
 #include <QGuiApplication>
 
 #include "local_time.h"
+#include "money_card_qml.h"
 #include "accepted_breakdown.h"
 #include "dates.h"
 #include "flight_tracker.h"
@@ -57,16 +58,6 @@ QString holdName(const std::string& hold) {
     QString name = q(hold);
     name[0] = name[0].toUpper();
     return name;
-}
-
-QString toneName(BoardRow::Tone tone) {
-    switch (tone) {
-        case BoardRow::Tone::Income: return "income";
-        case BoardRow::Tone::Cost: return "cost";
-        case BoardRow::Tone::Profit: return "profit";
-        case BoardRow::Tone::Loss: return "loss";
-    }
-    return "cost";
 }
 
 // A fresh draft's day band and roll (D-104, D-089): day or night by the origin's local time now.
@@ -552,65 +543,29 @@ QVariantList DispatchModel::boardRows() const {
 }
 
 QVariantMap DispatchModel::ring() const {
-    QVariantList slices;
-    bool loss = false;
     const auto p = imported() ? preview() : std::nullopt;
-    if (p) {
-        const Ring r = blocktime::ring(*p);
-        loss = r.loss;
-        std::map<std::string, int> shades;  // the slice's place in its colour family
-        for (const RingSlice& s : r.slices) {
-            const MoneyLine* line = findLine(*p, s.id);
-            const std::string label = s.id == "profit" ? "Profit" : boardLabel(s.id, line ? line->label : s.id);
-            slices << QVariantMap{{"id", q(s.id)},
-                                  {"family", q(s.family)},
-                                  {"label", q(label)},
-                                  {"amountText", q(s.id == "profit" ? formatMoneyFull(s.cents)
-                                                                    : formatMoneyFull(-s.cents))},
-                                  {"shade", shades[s.family]++},
-                                  {"start", s.start},
-                                  {"sweep", s.sweep}};
-        }
-    }
-    return {{"loss", loss}, {"slices", slices}};
+    if (!p) return {{"loss", false}, {"slices", QVariantList{}}};
+    return ringToQml(*p);
 }
 
 QString DispatchModel::centerLabel() const {
     const auto p = imported() ? preview() : std::nullopt;
-    if (!p) return {};
-    if (const MoneyLine* m = findLine(*p, selectedId_.toStdString())) return q(boardLabel(m->category, m->label));
-    return p->totalCents < 0 ? QStringLiteral("Loss") : QStringLiteral("Profit");
+    return p ? moneyCenter(*p, selectedId_.toStdString())["label"].toString() : QString();
 }
 
 QString DispatchModel::centerValue() const {
     const auto p = imported() ? preview() : std::nullopt;
-    if (!p) return QString::fromUtf8("—");
-    if (const MoneyLine* m = findLine(*p, selectedId_.toStdString())) {
-        return q(boardValue(m->cents, m->cents > 0 ? BoardRow::Tone::Income : BoardRow::Tone::Cost));
-    }
-    return q(formatMoneyFull(p->totalCents));
+    return p ? moneyCenter(*p, selectedId_.toStdString())["value"].toString() : QString::fromUtf8("—");
 }
 
 QString DispatchModel::centerSub() const {
     const auto p = imported() ? preview() : std::nullopt;
-    if (!p) return {};
-    const bool loss = blocktime::ring(*p).loss;
-    if (const MoneyLine* m = findLine(*p, selectedId_.toStdString())) {
-        if (m->cents > 0) return "the whole circle";
-        const Cents circle = loss ? costsOf(*p) : incomeOf(*p);
-        if (circle <= 0) return {};
-        const long long percent = std::llround(100.0 * static_cast<double>(-m->cents) / static_cast<double>(circle));
-        return QString::number(percent) + (loss ? "% of the costs" : "% of the fares");
-    }
-    if (loss) return "on " + q(formatMoneyFull(costsOf(*p))) + " costs";
-    return "of " + q(formatMoneyFull(incomeOf(*p))) + " fares";
+    return p ? moneyCenter(*p, selectedId_.toStdString())["sub"].toString() : QString();
 }
 
 QString DispatchModel::centerTone() const {
     const auto p = imported() ? preview() : std::nullopt;
-    if (!p) return "none";
-    if (const MoneyLine* m = findLine(*p, selectedId_.toStdString())) return m->cents > 0 ? "income" : "cost";
-    return p->totalCents < 0 ? "loss" : "profit";
+    return p ? moneyCenter(*p, selectedId_.toStdString())["tone"].toString() : QStringLiteral("none");
 }
 
 QVariantMap DispatchModel::selection() const {

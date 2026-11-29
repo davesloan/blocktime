@@ -31,6 +31,9 @@ std::vector<TrackRun> altitudeRuns(const std::vector<TrackPoint>& track) {
             runs.push_back({band, {p}});
         } else if (runs.back().band == band) {
             runs.back().points.push_back(p);
+        } else if (runs.back().points.size() == 1) {  // a lone first point can't be drawn: it starts this run
+            runs.back().band = band;
+            runs.back().points.push_back(p);
         } else {
             const TrackPoint joint = runs.back().points.back();  // so the line has no gap
             runs.push_back({band, {joint, p}});

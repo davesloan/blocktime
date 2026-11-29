@@ -80,6 +80,9 @@ public:
     Q_INVOKABLE void refreshDebrief();
     // The flight's track for the map: the logged one, or its two airports. Empty for a bad row.
     Q_INVOKABLE QGeoPath track(int row) const;
+    // The track in altitude bands for the summary's map (D-263): [{band: "ground"|"low"|"middle"|"cruise", path:
+    // [QGeoCoordinate]}]; one ground run between the airports without a logged track. Empty for a bad row.
+    Q_INVOKABLE QVariantList trackRuns(int row) const;
     // What FlightSummary shows: { title, dateText, outText, inText, blockText, fuelText, routeText,
     // income: [{label, amount}], costs: [...], totalText, parkedText, debrief }. Empty for a bad row. `debrief` is
     // { measured, scoreText, starsText, landingPointsText, checks: [{label, detail, state, pointsText}],
@@ -112,6 +115,7 @@ private:
     std::map<std::string, blocktime::FlightMeasurements> measurements_;  // by flight id
     std::map<std::string, blocktime::StoredReview> written_;             // by flight id
     QString averageScoreText_, averageStarsText_;
+    QString lastTenText_;  // the debrief's "Your last 10: 81 average ▲" (D-235)
     bool loading_ = false;
     bool reloadAgain_ = false;
     std::jthread worker_;  // last, so it's stopped and joined before the members it uses go

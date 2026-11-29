@@ -44,6 +44,8 @@ std::string phaseName(std::string_view phase) {
 
 }  // namespace
 
+std::string_view stageName(Stage stage) { return kStageNames[static_cast<int>(stage)]; }
+
 std::string serviceName(const std::string& service) {
     if (service == "catering") return "Catering";
     if (service == "refuelling") return "Refueling";
