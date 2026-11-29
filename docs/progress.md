@@ -74,7 +74,9 @@ deboarding still running then isn't part of the flight, with no warning. Only a 
 flight's file open. 1,130 tests in debug and release. On the next flight: close BlockTime on the summary and reopen
 it; the flight's file in `events\flights` ends with `"reason":"app_closed"` and the next lines go to `events\between`.
 
-**For Dave:** D-257's business/first detail, D-258's hint and cursor and D-259's calls are Proposed.
+**Closed (2026-11-28):** Dave approved every decision that still had Proposed parts (D-059, D-082 to D-084, D-089,
+D-119, D-137, D-144, D-158, D-192, D-198, D-199, D-226, D-252 to D-256, D-259), including D-257's business and first
+fares, D-258's hint and cursor and D-259's calls. Milestone 16b is closed and `main` is pushed.
 
 **Next step:** milestone 17 (the summary and the debrief restyled) in a new session.
 

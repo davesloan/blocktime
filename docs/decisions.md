@@ -774,7 +774,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-059 — Map tiles: CARTO Dark Matter through Qt Location, key in a local settings file
 - Date: 2026-11-22
-- Status: Accepted for the provider (Dave chose CARTO Dark Matter, 2026-11-22); the details below are Proposed
+- Status: Accepted for the provider (Dave chose CARTO Dark Matter, 2026-11-22); the details below are approved by Dave on 2026-11-28
 - Decided by: Dave + Claude
 - Area: app
 - Decision: The route map (UI test 2) is Qt Location's `osm` plugin with CARTO Dark Matter raster tiles,
@@ -1111,7 +1111,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-082 — The catalog is a template; the database is the source of truth
 - Date: 2026-11-22
-- Status: Accepted (the identity exception is Proposed)
+- Status: Accepted (the identity exception is approved by Dave on 2026-11-28)
 - Decided by: Dave (rule), Claude (details)
 - Area: data, app
 - Decision: When an airframe is leased (from `airline.yaml`, D-076), its type's and configuration's values from the
@@ -1128,7 +1128,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-083 — Lease affordability now, fleet slots in milestone 6
 - Date: 2026-11-22
-- Status: Accepted (the month and catch-up details are Proposed)
+- Status: Accepted (the month and catch-up details are approved by Dave on 2026-11-28)
 - Decided by: Dave (scope), Claude (details)
 - Area: app
 - Decision: Milestone 4 enforces design.md §5: an airframe whose first month costs more than the cash on hand isn't
@@ -1142,7 +1142,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-084 — Airport time zones from an airport dataset, joined on ICAO
 - Date: 2026-11-22
-- Status: Accepted (the dataset and the filter are Proposed)
+- Status: Accepted (the dataset and the filter are approved by Dave on 2026-11-28)
 - Decided by: Dave (approach), Claude (dataset, filter)
 - Area: data
 - Decision: Supersedes the time zone part of D-017. Each airport's IANA time zone comes from mwgg/Airports
@@ -1212,7 +1212,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-089 — Belly cargo is chosen per flight and per rotation
 - Date: 2026-11-22
-- Status: Accepted (the preview details are Proposed)
+- Status: Accepted (the preview details are approved by Dave on 2026-11-28)
 - Decided by: Dave (rule), Claude (preview details)
 - Area: design
 - Decision: Spare belly cargo on passenger flights isn't a fixed property of the configuration. Dave chooses it on
@@ -1685,7 +1685,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 ## D-119 — Fuel burn estimate per airframe: entered, or learned from 3 flights
 - Date: 2026-11-23
 - Status: Accepted (the 10% padding, averaging all qualifying flights and counting delivery flights are Claude's,
-  Proposed)
+  approved by Dave on 2026-11-28)
 - Decided by: Dave + Claude
 - Area: design
 - Decision: Each catalog airframe has an optional fuel burn in lb per great-circle NM, entered by Dave (catalog,
@@ -2014,7 +2014,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-137 — Each flight stores its phase and GSX service times
 - Date: 2026-11-24
-- Status: Accepted (tables Proposed); the log is not deleted after 30 days, see D-224
+- Status: Accepted (tables approved by Dave on 2026-11-28); the log is not deleted after 30 days, see D-224
 - Decided by: Dave (store them now), Claude (the tables)
 - Area: data
 - Decision: Migration 5 adds `flight_phase` (each phase's start, in order) and `flight_service` (each completed GSX
@@ -2141,7 +2141,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-144 — Flight Board and Journeys, after the MVP
 - Date: 2026-11-24
-- Status: Accepted (marked parts Proposed)
+- Status: Accepted (marked parts approved by Dave on 2026-11-28)
 - Decided by: Dave + Claude
 - Area: design
 - Decision:
@@ -2405,7 +2405,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-158 — The landing gets 0 to 5 stars
 - Date: 2026-11-24
-- Status: Accepted (stars: Dave); the bands are Proposed (Claude)
+- Status: Accepted (stars: Dave); the bands are approved by Dave on 2026-11-28 (Claude)
 - Decided by: Dave + Claude
 - Area: app
 - Decision: The landing is rated in whole stars, 0 to 5, by fixed rules: bands by sink rate (240, 360, 600, 900,
@@ -3028,7 +3028,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-192 — The header is the passenger view: an arrival time that moves, and On time / Early / Delayed under it
 - Date: 2026-11-26
-- Status: Accepted (the 2-minute "On time" band and the prediction method are Claude's, Proposed); the taxi times and
+- Status: Accepted (the 2-minute "On time" band and the prediction method are Claude's, approved by Dave on 2026-11-28); the taxi times and
   the On time reference refined by D-212 (Dave's own taxi times)
 - Decided by: Dave + Claude
 - Area: design
@@ -3122,7 +3122,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-198 — Cards and gauges flip when they change, in a wave from left to right
 - Date: 2026-11-26
-- Status: Accepted (the 60 ms step and "by position, whatever the row" are Claude's, Proposed)
+- Status: Accepted (the 60 ms step and "by position, whatever the row" are Claude's, approved by Dave on 2026-11-28)
 - Decided by: Dave + Claude
 - Area: design
 - Decision: A readout or gauge whose content changes (an ATC slot, a readout changed by the phase, the speed gauge
@@ -3135,7 +3135,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-199 — Milestone 14 is the in-flight panel, 15 the predictions and passenger header, 16 developer mode
 - Date: 2026-11-26
-- Status: Accepted (Dave asked for the write-up as milestones; the split is Claude's, Proposed); milestone 16 superseded
+- Status: Accepted (Dave asked for the write-up as milestones; the split is Claude's, approved by Dave on 2026-11-28); milestone 16 superseded
   by D-211 (developer mode joins milestone 15)
 - Decided by: Dave + Claude
 - Area: design
@@ -3627,7 +3627,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-226 — Development never writes to Dave's airline; a backup before every migration
 - Date: 2026-11-27
-- Status: Accepted (the fix, review 1.1 and 1.5, approved in D-225); the details below are Proposed
+- Status: Accepted (the fix, review 1.1 and 1.5, approved in D-225); the details below are approved by Dave on 2026-11-28
 - Decided by: Dave (the fix), Claude (the details)
 - Area: app
 - Decision: All data lives in one folder, `dataDir()`: `%LOCALAPPDATA%\BlockTime` unless the app picks another at
@@ -4144,7 +4144,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-252 — Milestone 16's calls, made while building it
 - Date: 2026-11-27
-- Status: Proposed
+- Status: Accepted (Claude's calls, approved by Dave on 2026-11-28)
 - Decided by: Claude
 - Area: app, data, recorder
 - Decision (ledger: the plan's `Ruling:` lines; `docs/dispatch.md` "As built"):
@@ -4179,7 +4179,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-253 — Start Recording and an end marker: the flight is what lies between them
 - Date: 2026-11-28
-- Status: Accepted (Dave, 2026-11-28); the details marked (Claude) are Proposed. Built in milestone 16b (0.19.0); closing BlockTime on the summary ends the flight too, D-260.
+- Status: Accepted (Dave, 2026-11-28); the details marked (Claude) are approved by Dave on 2026-11-28. Built in milestone 16b (0.19.0); closing BlockTime on the summary ends the flight too, D-260.
 - Decided by: Dave + Claude
 - Area: recorder, app
 - Decision: A flight in the log runs from an explicit start to an explicit end, as in the VA trackers Dave has used
@@ -4212,7 +4212,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-254 — The destination altimeter check counts the seconds late, like STD
 - Date: 2026-11-28
-- Status: Accepted (the rule by Dave; the details marked (Claude) are Proposed)
+- Status: Accepted (the rule by Dave; the details marked (Claude) are approved by Dave on 2026-11-28)
 - Decided by: Dave + Claude
 - Area: design
 - Decision: Check 9 (docs/debrief.md section 2) measures the seconds from the `transition_level` marker until both
@@ -4232,7 +4232,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-255 — The header's route line: flat, fixed dots, a 1 s glide
 - Date: 2026-11-28
-- Status: Accepted (the look by Dave; the dot spacing and the drawing are Claude's, Proposed)
+- Status: Accepted (the look by Dave; the dot spacing and the drawing are Claude's, approved by Dave on 2026-11-28)
 - Decided by: Dave + Claude
 - Area: app
 - Decision: The header's route arc (D-182) becomes a straight, level line between the airplanes.
@@ -4250,7 +4250,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-256 — DEST ALTIMETER from 200 nm, and `within_200nm` on a flight under 200 nm
 - Date: 2026-11-28
-- Status: Accepted (the readout and its place by Dave; the marker change and Climb's rule are Claude's, Proposed)
+- Status: Accepted (the readout and its place by Dave; the marker change and Climb's rule are Claude's, approved by Dave on 2026-11-28)
 - Decided by: Dave + Claude
 - Area: app, recorder
 - Decision: The in-flight panel shows the destination altimeter as its own readout, DEST ALTIMETER (`30.17 inHg`,
@@ -4302,7 +4302,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-259 — Milestone 16b's calls: the log's folders, the routing, the hand split
 - Date: 2026-11-28
-- Status: Proposed (Claude), except the two marked Dave
+- Status: Accepted (Claude's calls approved by Dave on 2026-11-28; the two marked Dave are his)
 - Decided by: Dave + Claude
 - Area: recorder, app
 - Decision:
