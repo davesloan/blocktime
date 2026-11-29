@@ -66,6 +66,7 @@ add_library(blocktime-core STATIC
   src/window_placement.cpp
   src/dates.cpp
   src/local_time.cpp
+  src/track_bands.cpp
   src/error_log.cpp
   src/event_log.cpp
   src/event_outbox.cpp
@@ -199,6 +200,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/data_dir_test.cpp
     tests/dates_test.cpp
     tests/local_time_test.cpp
+    tests/track_bands_test.cpp
     tests/error_log_test.cpp
     tests/event_log_test.cpp
     tests/event_outbox_test.cpp
