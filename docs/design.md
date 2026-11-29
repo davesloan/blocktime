@@ -290,7 +290,8 @@ revenue/cost estimate. How the dashboard follows a flight is in section 13.
 ## 11. Costs per flight
 
 **Rounding (D-080):** every money line, income or cost, is rounded to the nearest $5 when it's posted, and the
-rounded amount is stored, so lines always add up to their totals. Round the line, not the unit. Large figures show
+rounded amount is stored, so lines always add up to their totals. Round the line, not the unit, except passenger
+fares: each passenger's fare is rounded to $5 first, so the working reads "140 passengers × $160" (D-257). Large figures show
 in short form ($1.4M) on tiles and the cash display, in full in the ledger and summary lines.
 
 Fixed rates, the same at every airport. No leases, discounts or airport-size pricing.

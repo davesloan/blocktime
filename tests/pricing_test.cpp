@@ -44,11 +44,11 @@ using Lines = std::vector<std::string>;
 
 TEST(Pricing, VipFlight) {
     const Preview p = pricePreview(vip(), Rates{});
-    EXPECT_EQ(lines(p.income), (Lines{"VIP fares 28150"}));
+    EXPECT_EQ(lines(p.income), (Lines{"VIP fares 28060"}));  // 180 + 0.48 × 900 = $612 → $610 a seat (D-257)
     EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground handling -900",
                                      "ATC / navigation -900", "Catering -460", "Pilots -1250",
                                      "Flight attendants -565", "Maintenance -750"}));
-    EXPECT_EQ(p.totalCents, 2'236'500);
+    EXPECT_EQ(p.totalCents, 2'227'500);
     EXPECT_FALSE(p.fuelIncluded);
 }
 
@@ -77,11 +77,25 @@ TEST(Pricing, AirlinerWithBellyCargo) {
     in.cabins = {{"economy", 140}, {"business", 15}};
     in.cargoLb = 3000;
     const Preview p = pricePreview(in, Rates{});
-    EXPECT_EQ(lines(p.income), (Lines{"Economy fares 22050", "Business fares 7090", "Cargo 1205"}));
+    // Economy $157.50 → $160 a seat; business from the exact fare: 3 × $157.50 = $472.50 → $475 (D-257).
+    EXPECT_EQ(lines(p.income), (Lines{"Economy fares 22400", "Business fares 7125", "Cargo 1205"}));
     EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground handling -900",
                                      "ATC / navigation -900", "Catering -775", "Cargo handling -120", "Pilots -1000",
                                      "Flight attendants -550", "Maintenance -750"}));
-    EXPECT_EQ(p.totalCents, 2'439'000);
+    EXPECT_EQ(p.totalCents, 2'477'500);
+}
+
+// The fare is rounded per passenger, so the working reads in whole $5 and the line needs no rounding (D-257).
+TEST(Pricing, FareWorkingShowsWholeFare) {
+    PriceInput in = vip();
+    in.kind = FlightKind::Passenger;
+    in.role = "airliner";
+    in.seatsInstalled = 160;
+    in.cabins = {{"economy", 140}};
+    const Preview p = pricePreview(in, Rates{});
+    ASSERT_FALSE(p.income.empty());
+    EXPECT_EQ(p.income.front().rateDollars, 160);
+    EXPECT_EQ(workingText(p.income.front()), "140 passengers × $160");
 }
 
 TEST(Pricing, DeliveryIsALoss) {
@@ -101,7 +115,7 @@ TEST(Pricing, FuelLineWhenFuelAddedKnown) {
     ASSERT_FALSE(p.costs.empty());
     EXPECT_EQ(lines(p.costs)[0], "Fuel -2460");
     EXPECT_TRUE(p.fuelIncluded);
-    EXPECT_EQ(p.totalCents, 2'236'500 - 246'000);
+    EXPECT_EQ(p.totalCents, 2'227'500 - 246'000);  // VipFlight's total less the fuel
 }
 
 TEST(Pricing, Crew) {

@@ -1084,7 +1084,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-080 — Money lines are rounded to the nearest $5 when posted
 - Date: 2026-11-22
-- Status: Accepted
+- Status: Accepted (passenger fares rounded per passenger instead: D-257)
 - Decided by: Dave + Claude
 - Area: data, app
 - Decision: Every money line (each income and cost line of a flight, each lease charge, each ledger entry) is
@@ -4271,3 +4271,18 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   set it 84 s after (D-254).
 - Alternatives considered: the altimeter in DEST ATIS's tag (two rows kept); FlightWatcher fetching the destination
   ATIS at liftoff when the route is short (the watcher doesn't know the distance; the marker is the fact).
+
+## D-257 — A passenger's fare is rounded to $5, not the fare line
+- Date: 2026-11-28
+- Status: Accepted
+- Decided by: Dave (the rule); Claude (business and first from the exact economy fare)
+- Area: app, money
+- Decision: Each per-passenger fare (economy, business, first, VIP) is rounded to the nearest $5, halves up, before
+  it's multiplied by the passengers, so the line is already a multiple of $5 and needs no rounding of its own. Business
+  and first are the multiplier times the exact economy fare, then rounded ($157.50 economy → $160; 3 × $157.50 =
+  $472.50 → $475). Cargo and every cost line keep D-080's line rounding. Supersedes D-080's "round the line, not the
+  unit" for fares only. Accepted flights keep the rates locked when they were accepted (D-222).
+- Why: Dave: the fares breakdown read "140 passengers × $157.50" or worse ($0.4125-style decimals), which looked odd
+  next to lines that are all whole $5. A whole fare reads like a ticket price.
+- Alternatives considered: rounding only the shown rate (the working wouldn't multiply out); business from the
+  rounded economy fare (3 × $160 = $480, a rounding step compounded).

@@ -48,6 +48,11 @@ void cost(std::vector<MoneyLine>& lines, const char* category, const char* label
     add(lines, category, label, std::move(w), true, keepZero);
 }
 
+// A fare to the nearest $5, halves up, like a money line (D-080, D-257).
+double fareToFiveDollars(double dollars) {
+    return static_cast<double>(roundToFiveDollars(static_cast<Cents>(std::llround(dollars * 100)))) / 100;
+}
+
 Quantity passengers(int n) { return {static_cast<double>(n), "passengers"}; }
 Quantity pounds(int lb, const char* unit = "lb") { return {static_cast<double>(lb), unit}; }
 
@@ -125,18 +130,20 @@ Preview pricePreview(const PriceInput& in, const Rates& r) {
     int people = 0;
     for (const CabinLoad& c : in.cabins) people += c.passengers;
 
-    // Income.
+    // Income. Each passenger's fare is rounded to $5, so a fare line is a whole multiple of $5 and its working reads
+    // "140 passengers × $160" (D-257). Business and first are worked from the exact economy fare, then rounded.
     const double economyFare = r.economyBase + r.economyPerNm * in.distanceNm;
     if (in.kind == FlightKind::Passenger) {
         add(p.income, "economy_fares", "Economy fares",
-            per({passengers(passengersIn(in.cabins, "economy"))}, economyFare));
+            per({passengers(passengersIn(in.cabins, "economy"))}, fareToFiveDollars(economyFare)));
         add(p.income, "business_fares", "Business fares",
-            per({passengers(passengersIn(in.cabins, "business"))}, r.businessTimesEconomy * economyFare));
+            per({passengers(passengersIn(in.cabins, "business"))},
+                fareToFiveDollars(r.businessTimesEconomy * economyFare)));
         add(p.income, "first_fares", "First fares",
-            per({passengers(passengersIn(in.cabins, "first"))}, r.firstTimesEconomy * economyFare));
+            per({passengers(passengersIn(in.cabins, "first"))}, fareToFiveDollars(r.firstTimesEconomy * economyFare)));
     } else if (in.kind == FlightKind::Vip) {
         add(p.income, "vip_fares", "VIP fares",
-            per({passengers(people)}, r.vipFareBase + r.vipFarePerNm * in.distanceNm));
+            per({passengers(people)}, fareToFiveDollars(r.vipFareBase + r.vipFarePerNm * in.distanceNm)));
     } else if (in.kind == FlightKind::Charter) {
         add(p.income, "charter", "Charter", per({{std::max(h, r.charterMinHours), "h"}}, r.charterPerHour));
     }
