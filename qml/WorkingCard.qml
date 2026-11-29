@@ -110,6 +110,16 @@ ColumnLayout {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeFeed
             }
+
+            // The way back (D-258): the ring's centre, or the selected line again.
+            Text {
+                Layout.fillWidth: true
+                text: "Click the centre of the ring to see the whole flight again."
+                color: Theme.textMuted
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeSmall
+            }
         }
     }
 

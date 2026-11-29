@@ -4286,3 +4286,16 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   next to lines that are all whole $5. A whole fare reads like a ticket price.
 - Alternatives considered: rounding only the shown rate (the working wouldn't multiply out); business from the
   rounded economy fare (3 × $160 = $480, a rounding step compounded).
+
+## D-258 — The ring's centre goes back to the dispatch report's summary
+- Date: 2026-11-28
+- Status: Accepted
+- Decided by: Dave (the centre); Claude (the hint line, the cursor)
+- Area: app
+- Decision: A click inside the ring's hole, while a line is selected, clears the selection: the centre shows the
+  profit again and the working column its hint. The cursor is the pointing hand there while something is selected,
+  and the selected line's working ends with "Click the centre of the ring to see the whole flight again." Clicking
+  the selected row or slice again still clears it too (it always did, unnoticed).
+- Why: Dave couldn't find a way back to the summary once he'd picked a line.
+- Alternatives considered: a Back or Clear button in the working column; Escape; a click anywhere off the ring.
+

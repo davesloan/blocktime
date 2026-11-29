@@ -102,7 +102,8 @@ From top to bottom:
     red; landing, gate and handling orange; pilots, cabin crew and maintenance purple; catering and ATC blue); what's
     left is a green arc. The centre shows the profit and "of $X fares". **Hover** lifts a slice outward with a small
     tag (name and amount) just outside the ring. **Click** selects it: the slice stays lifted, the centre shows that
-    cost, the working appears on the right.
+    cost, the working appears on the right. **Clicking the centre** (or the selected slice or row again) goes back to
+    the summary: the profit in the centre and the hint on the right (D-258).
   - **The split-flap board.** One row per line, fares at the top and profit at the bottom, 20 tiles a row (label left,
     value right). Labels light; values settle in amber (costs) or green (fares, profit). Rows are buttons: clicking
     one selects the line (and its slice).

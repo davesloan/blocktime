@@ -4,7 +4,8 @@
 //
 // The dispatch report's ring (D-234): the fares as the whole circle (the costs for a loss), a slice per cost and a
 // green arc for the profit, all worked out in C++ (DispatchModel.ring). Hover lifts a slice outward with a tag just
-// outside the ring; click selects it. The lift is a short transition, never a running animation.
+// outside the ring; click selects it, and a click in the centre goes back to the summary (D-258). The lift is a short
+// transition, never a running animation.
 
 pragma ComponentBehavior: Bound
 
@@ -161,15 +162,33 @@ Item {
         }
     }
 
+    // Inside the ring's hole: a click there goes back to the summary while a line is selected (D-258).
+    function inCentre(px: real, py: real): bool {
+        const dx = px - ring.centre, dy = py - ring.centre
+        return Math.sqrt(dx * dx + dy * dy) < Theme.ringRadius - Theme.ringStroke / 2
+    }
+
     MouseArea {
+        id: ringMouse
+
+        property bool overCentre: false
+
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: ring.hoveredId !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onPositionChanged: mouse => ring.hoveredId = ring.sliceAt(mouse.x, mouse.y)
-        onExited: ring.hoveredId = ""
+        cursorShape: ring.hoveredId !== "" || (ringMouse.overCentre && ring.selectedId !== "") ? Qt.PointingHandCursor
+                                                                                             : Qt.ArrowCursor
+        onPositionChanged: mouse => {
+            ring.hoveredId = ring.sliceAt(mouse.x, mouse.y)
+            ringMouse.overCentre = ring.inCentre(mouse.x, mouse.y)
+        }
+        onExited: {
+            ring.hoveredId = ""
+            ringMouse.overCentre = false
+        }
         onClicked: mouse => {
             const id = ring.sliceAt(mouse.x, mouse.y)
             if (id !== "") ring.picked(id)
+            else if (ring.selectedId !== "" && ring.inCentre(mouse.x, mouse.y)) ring.picked("")
         }
     }
 

@@ -3758,6 +3758,20 @@ TEST_F(Dispatch, SelectShowsTheWorking) {
     EXPECT_EQ(d->selectedId(), "");
 }
 
+// The ring's centre picks "" (D-258): back to the summary, whatever was selected.
+TEST_F(Dispatch, SelectEmptyReturnsToSummary) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatchAndImport(*d);
+    d->select("fuel");
+    d->select("");
+    EXPECT_EQ(d->selectedId(), "");
+    EXPECT_EQ(d->centerLabel(), "Profit");
+    EXPECT_TRUE(d->selection().isEmpty());
+    d->select("");  // nothing selected: stays on the summary
+    EXPECT_EQ(d->selectedId(), "");
+}
+
 TEST_F(Dispatch, ImportRefusesAStalePlan) {
     auto y = your();
     auto d = dispatchOn(*y);
