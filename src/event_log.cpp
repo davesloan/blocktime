@@ -74,7 +74,9 @@ std::vector<std::string> leadInLines(const std::filesystem::path& eventsDir) {
         for (std::string text; std::getline(in, text);) {
             if (!text.empty() && text.back() == '\r') text.pop_back();
             const auto ts = leadingTs(text);
-            if (ts && (!since || *ts > *since)) out.push_back(std::move(text));
+            // At or after: a between line in the same millisecond as the flight's last line came after it (that line
+            // closed the flight file).
+            if (ts && (!since || *ts >= *since)) out.push_back(std::move(text));
         }
     }
     return out;
@@ -141,6 +143,9 @@ bool EventLog::beginFlight(const std::string& ts, const nlohmann::json& data) {
     }
     // Named for this line's time, even when the lead-in's older lines come first: the planned flight's file is found
     // by a start at or after the plan (flightLogForPlanned). Another flight file in the same second gets the next one.
+    // The lead-in is read before the new file exists: it starts after the newest flight file's last line (D-253).
+    const std::vector<std::string> leadIn =
+        data.value("at_block_out", false) ? leadInLines(dir_) : std::vector<std::string>{};
     auto started = *parseUtc(ts);
     auto file = flightsDir(dir_) / flightLogName(started, planned);
     std::error_code ec;
@@ -149,10 +154,8 @@ bool EventLog::beginFlight(const std::string& ts, const nlohmann::json& data) {
         file = flightsDir(dir_) / flightLogName(started, planned);
     }
     if (!openFile(file)) return false;
-    if (data.value("at_block_out", false)) {
-        for (const std::string& line : leadInLines(dir_)) {
-            if (!writeLine(line)) return false;
-        }
+    for (const std::string& line : leadIn) {
+        if (!writeLine(line)) return false;
     }
     if (!writeLine(compact(ts, "flight_accepted", data))) return false;
     inFlight_ = true;

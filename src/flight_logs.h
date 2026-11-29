@@ -46,8 +46,9 @@ std::vector<FlightLogFile> flightLogFiles(const std::filesystem::path& eventsDir
 // The between-flights files, oldest first.
 std::vector<std::filesystem::path> betweenLogFiles(const std::filesystem::path& eventsDir);
 
-// The flight's file: the newest started at or before the flight id's time (its block out) whose text has that
-// flight's block_out line. nullopt if none.
+// The flight's file: the newest started no later than kStartedAfterRelease after the flight id's time (its brake
+// release) whose text has that flight's block_out line. nullopt if none.
+inline constexpr std::chrono::hours kStartedAfterRelease{1};
 std::optional<FlightLogFile> flightLogFor(const std::filesystem::path& eventsDir, std::string_view logFlightId);
 // The planned flight's file: the newest with this planned flight id started at or after plannedAt (ids come back
 // after a delete). nullopt if none.

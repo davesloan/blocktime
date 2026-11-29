@@ -68,8 +68,8 @@ std::optional<std::chrono::system_clock::time_point> parseUtc(std::string_view i
 std::string utcTimestamp();
 
 // The between-flights lines a flight accepted at block out starts with (D-253): raw text, oldest first, every line of
-// the between-flights files written after the newest flight file's last line (all of them when there are no flight
-// files). Lines without a readable ts are left out.
+// the between-flights files written at or after the newest flight file's last line (all of them when there are no
+// flight files). Lines without a readable ts are left out.
 std::vector<std::string> leadInLines(const std::filesystem::path& eventsDir);
 
 }  // namespace blocktime

@@ -132,3 +132,13 @@ TEST(FlightLogs, LastLineSkipsTorn) {
     EXPECT_FALSE(lastLogLine(file));
     EXPECT_FALSE(lastLogLine(dir / "missing.jsonl"));
 }
+
+// Final review C1: a flight accepted at block out (D-250) gets its marker after the release has been confirmed, so its
+// file starts after its flight id (the release time).
+TEST(FlightLogs, FindsAFileStartedJustAfterTheRelease) {
+    const auto dir = tempEventsDir("after-release");
+    writeFile(flightsDir(dir) / "flight-2026-11-28T143045Z-p1.jsonl", {kOutA});  // started 45 s after the release
+    const auto f = flightLogFor(dir, "2026-11-28T14:30:00.000Z");
+    ASSERT_TRUE(f);
+    EXPECT_EQ(f->path.filename(), "flight-2026-11-28T143045Z-p1.jsonl");
+}

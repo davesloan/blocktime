@@ -128,9 +128,11 @@ std::vector<std::filesystem::path> betweenLogFiles(const std::filesystem::path& 
 std::optional<FlightLogFile> flightLogFor(const std::filesystem::path& eventsDir, std::string_view logFlightId) {
     const auto out = parseUtc(logFlightId);
     if (!out) return std::nullopt;
+    // A flight accepted at block out (D-250), or started while being pushed, has its marker after the release: its file
+    // starts up to minutes after the flight id. Only that flight's file can hold its block_out, so a window is safe.
     const auto files = flightLogFiles(eventsDir);
     for (auto it = files.rbegin(); it != files.rend(); ++it) {
-        if (it->started > *out) continue;
+        if (it->started > *out + kStartedAfterRelease) continue;
         if (hasBlockOut(it->path, logFlightId)) return *it;
     }
     return std::nullopt;

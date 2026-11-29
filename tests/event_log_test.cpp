@@ -15,6 +15,7 @@
 #include "event_log.h"
 #include "flight_events.h"
 #include "flight_logs.h"
+#include "flight_replay.h"
 #include "flight_settlement.h"
 #include "open_flight.h"
 
@@ -347,4 +348,31 @@ TEST_F(EventLogFiles, FailedCreateKeepsRouting) {
     EXPECT_FALSE(log.inFlight());
     ASSERT_TRUE(log.write("telemetry", {{"on_ground", true}}));
     EXPECT_EQ(log.currentPath(), todayFile());
+}
+
+// Final review C1: a flight accepted at block out, read back the way settling, the replay and the review read it.
+TEST_F(EventLogFiles, AtBlockOutFlightReadsBack) {
+    EventLog log(dir_);
+    const std::string id = formatUtc(floor<milliseconds>(system_clock::now()) - 30s);  // the release, before the marker
+    ASSERT_TRUE(log.write("flight_accepted", accepted(7, true)));
+    ASSERT_TRUE(log.write("block_out", {{"flight_id", id}, {"planned_flight_id", 7}}));
+    ASSERT_TRUE(log.write("block_in", {{"flight_id", id}}));
+    EXPECT_EQ(loadFlightEvents(dir_, id).size(), 3u);
+    EXPECT_TRUE(replayLogAvailable(dir_, id));
+}
+
+// Final review C2: through EventLog itself, the lead-in starts after the last flight's end, not at the oldest line.
+TEST_F(EventLogFiles, AtBlockOutLeadInStartsAfterTheLastFlight) {
+    writeText(flightsDir(dir_) / "flight-2026-11-27T100000Z-p7.jsonl",
+              {R"({"ts":"2026-11-27T10:00:00.000Z","type":"flight_accepted","data":{}})",
+               R"({"ts":"2026-11-27T12:00:00.000Z","type":"flight_finished","data":{"reason":"done_for_now"}})"});
+    writeText(betweenDir(dir_) / "between-2026-11-27.jsonl",
+              {R"({"ts":"2026-11-27T09:00:00.000Z","type":"telemetry","data":{}})",
+               R"({"ts":"2026-11-27T13:00:00.000Z","type":"sim_connected","data":{}})"});
+    EventLog log(dir_);
+    ASSERT_TRUE(log.write("flight_accepted", accepted(8, true)));
+    const auto lines = linesOf(log.currentPath());
+    ASSERT_EQ(lines.size(), 2u);
+    EXPECT_EQ(typeOf(lines[0]), "sim_connected");
+    EXPECT_EQ(typeOf(lines[1]), "flight_accepted");
 }

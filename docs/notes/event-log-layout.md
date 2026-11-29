@@ -15,8 +15,9 @@ In `%LOCALAPPDATA%\BlockTime\events\` (`BlockTime-dev` for the debug build, D-22
   Everything else goes to the open flight's file, or to today's between file.
 - **A flight file is open** while its last readable line isn't `flight_finished`. The log reopens it at startup, so a
   restart after Start Recording keeps writing to it.
-- **Readers** find a flight's file by name: `flightLogFor` (the newest file started at or before the flight id whose
-  text has that `block_out`) and `flightLogForPlanned` (the newest `-pN` file started at or after the plan).
+- **Readers** find a flight's file by name: `flightLogFor` (the newest file started no later than an hour after the
+  flight id, the brake release, whose text has that `block_out`: a flight accepted at block out gets its marker once
+  the release is confirmed, after the id) and `flightLogForPlanned` (the newest `-pN` file started at or after the plan).
   `src/flight_logs.h` has both.
 
 ## The hand split (done 2026-11-28, Dave's choice: no splitter code in the app)
