@@ -40,8 +40,9 @@ ColumnLayout {
         return Math.floor(s / 3600) + ":" + twoDigits(Math.floor(s / 60) % 60) + ":" + twoDigits(s % 60)
     }
 
-    function utcHhmm(d: date): string {
-        return d.toISOString().substring(11, 16) + "Z"
+    // The PC's local time, as every screen shows it (D-264).
+    function localHhmm(d: date): string {
+        return Qt.formatTime(d, "h:mm AP")
     }
 
     spacing: Theme.spacing
@@ -134,7 +135,7 @@ ColumnLayout {
             spacing: Theme.gap4
 
             Text {
-                text: "Block out " + (panel.recorder.flightOpen ? panel.utcHhmm(panel.recorder.blockOutTime) : "")
+                text: "Block out " + (panel.recorder.flightOpen ? panel.localHhmm(panel.recorder.blockOutTime) : "")
                 color: Theme.textSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeBody

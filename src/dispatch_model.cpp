@@ -16,6 +16,7 @@
 #include <QDateTime>
 #include <QGuiApplication>
 
+#include "local_time.h"
 #include "accepted_breakdown.h"
 #include "dates.h"
 #include "flight_tracker.h"
@@ -718,7 +719,9 @@ QString DispatchModel::planTitle() const {
     const auto& v = view();
     if (!v || !v->plan) return QString::fromUtf8("PLAN · WAITING FOR SIMBRIEF");
     const std::string& at = v->plan->generatedAt;
-    return QString::fromUtf8("PLAN · GENERATED ") + (at.size() >= 16 ? q(at.substr(11, 5)) + "Z" : q(at));
+    // In the PC's zone (D-264).
+    const std::string local = blocktime::localClock(at);
+    return QString::fromUtf8("PLAN · GENERATED ") + q(local.empty() ? at : local);
 }
 
 QString DispatchModel::originIcao() const { return view() ? q(view()->origin) : QString(); }

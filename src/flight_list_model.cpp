@@ -13,12 +13,12 @@
 #include <QDateTime>
 #include <QGeoCoordinate>
 #include <QList>
-#include <QLocale>
 #include <QProcess>
 
 #include "debrief_score.h"
 #include "flight_replay.h"
 #include "loads.h"
+#include "local_time.h"
 #include "money.h"
 #include "money_lines_qml.h"
 
@@ -26,12 +26,9 @@ namespace {
 
 QString q(const std::string& s) { return QString::fromStdString(s); }
 
-QDateTime parseUtc(const std::string& iso) {
-    if (iso.empty()) return {};
-    return QDateTime::fromString(q(iso), Qt::ISODate).toUTC();
-}
-
-QString hhmmZ(const QDateTime& t) { return t.isValid() ? t.toString(QStringLiteral("HH:mm")) + u'Z' : QString(); }
+// Times and dates on screen in the PC's zone (D-264).
+QString clock(const std::string& iso) { return q(blocktime::localClock(iso)); }
+QString date(const std::string& iso) { return q(blocktime::localDate(iso)); }
 
 QString hMm(long long seconds) {
     const long long minutes = seconds / 60;
@@ -165,10 +162,9 @@ QVariant FlightListModel::data(const QModelIndex& index, int role) const {
     const blocktime::FlightRecord* track = recordOf(f);
     switch (role) {
     case FlightIdRole: return q(f.logFlightId);
-    // toString(format) uses the C locale, so month names are English whatever Windows is set to.
-    case DateTextRole: return parseUtc(f.blockOutAt).toString(QStringLiteral("d MMM yyyy"));
-    case OutTextRole: return hhmmZ(parseUtc(f.blockOutAt));
-    case InTextRole: return hhmmZ(parseUtc(f.blockInAt));
+    case DateTextRole: return date(f.blockOutAt);
+    case OutTextRole: return clock(f.blockOutAt);
+    case InTextRole: return clock(f.blockInAt);
     case RouteTextRole:
         return q(f.origin) + QString::fromUtf8("–") + q(f.plannedDestination) +
                (f.arrival != f.plannedDestination ? ", diverted to " + q(f.arrival) : QString());
@@ -277,12 +273,11 @@ QVariantMap FlightListModel::summary(int row) const {
     const QString arrow = QString::fromUtf8(" → ");
     QString title = airlineIcao_ + q(f.flightNumber) + QString::fromUtf8(" · ") + q(f.origin) + arrow + q(f.arrival);
     if (f.arrival != f.plannedDestination) title += " (planned " + q(f.plannedDestination) + ")";
-    const QDateTime out = parseUtc(f.blockOutAt);
     return {{"flightId", q(f.logFlightId)},
             {"title", title},
-            {"dateText", out.toString(QStringLiteral("d MMM yyyy"))},
-            {"outText", hhmmZ(out)},
-            {"inText", hhmmZ(parseUtc(f.blockInAt))},
+            {"dateText", date(f.blockOutAt)},
+            {"outText", clock(f.blockOutAt)},
+            {"inText", clock(f.blockInAt)},
             {"blockText", hMm(f.blockS)},
             {"fuelText", q(blocktime::formatNumber(f.fuelOutLb - f.fuelInLb)) + " lb used"},
             {"routeText", q(f.registration) + QString::fromUtf8(" · ") + q(f.typeCode) + QString::fromUtf8(" · ") +
@@ -295,7 +290,7 @@ QVariantMap FlightListModel::summary(int row) const {
             // Why the Replay button is greyed: the flight's log file isn't on this PC (D-175, D-224).
             {"replayNote", blocktime::replayLogAvailable(logDir_, f.logFlightId)
                                ? QString()
-                               : "The log for " + QLocale(QLocale::English).toString(out.date(), "d MMM") +
+                               : "The log for " + q(blocktime::localDayMonth(f.blockOutAt)) +
                                      " is no longer on this PC"}};
 }
 

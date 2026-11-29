@@ -4,6 +4,8 @@
 
 #include "flight_stages.h"
 
+#include "local_time.h"
+
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -69,7 +71,8 @@ std::vector<ChecklistItem> shutdownChecklist(const ShutdownChecks& c, const std:
 
 namespace {
 
-std::string hhmmZ(const std::string& iso) { return iso.size() >= 16 ? iso.substr(11, 5) + "Z" : iso; }
+// The line's time on screen, in the PC's zone (D-264).
+std::string clockText(const std::string& iso) { return localClock(iso); }
 
 std::string str(const nlohmann::json& d, const char* key) {
     const auto f = d.find(key);
@@ -186,7 +189,7 @@ void FlightStages::updateReady(const std::string& iso) {
 }
 
 StageLine FlightStages::readyLine() const {
-    return StageLine{"Ready for shutdown or turnaround", hhmmZ(readyIso_), "", false,
+    return StageLine{"Ready for shutdown or turnaround", clockText(readyIso_), "", false,
                      shutdownChecklist(checks_.value_or(ShutdownChecks{}), gsx_.arrival())};
 }
 
@@ -318,7 +321,7 @@ std::vector<StageView> FlightStages::view() const {
             if (static_cast<int>(l.stage) == i) mine.push_back(&l);
         std::stable_sort(mine.begin(), mine.end(), [](const Line* a, const Line* b) { return a->startIso < b->startIso; });
         for (const Line* l : mine)
-            v.lines.push_back({l->text, hhmmZ(l->startIso), l->endIso.empty() ? "" : hhmmZ(l->endIso), l->running, {}});
+            v.lines.push_back({l->text, clockText(l->startIso), l->endIso.empty() ? "" : clockText(l->endIso), l->running, {}});
         if (i == static_cast<int>(Stage::Arrival) && !readyIso_.empty()) v.lines.push_back(readyLine());
         out.push_back(std::move(v));
     }

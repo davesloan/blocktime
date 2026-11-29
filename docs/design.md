@@ -366,6 +366,10 @@ Two ways to operate; both can run rotations:
 The core of the app (D-069): every other feature feeds this flow or reads from it. Every flight Dave flies starts
 here, including delivery and free flights.
 
+**Times on screen** are the PC's local time ("10:23 AM", dates "28 Nov 2026"), on every screen (D-264): a record of
+when Dave actually flew. The database and the event log keep UTC (D-081); Claude's debrief input stays UTC, like the
+ATIS and ATC texts in it (`src/local_time.h`).
+
 ### 13.1 New Flight
 
 > **Built in milestone 16 (0.18.0):** New Flight and planning are Your Flight's dispatch form and report

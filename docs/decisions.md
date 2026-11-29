@@ -4426,9 +4426,10 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Area: app
 - Decision: Every clock time and date BlockTime shows is in the PC's own time zone, in the dashboard's form
   ("10:23 AM", "25 Nov 2026"): the Flights list, the summary and debrief, the dispatch report's plan time, the stage
-  lines and the dev panel, joining the dashboard, which already did. The debrief's input to Claude gives local times
-  too, with one line naming the UTC offset, so a time quoted in the review matches the screens. Storage and the event
-  log stay UTC (D-081), and the airport-local rules (D-084) keep using the airport's zone. Supersedes D-263's OUT · IN
+  lines and the dev panel, joining the dashboard, which already did. Storage and the event log stay UTC (D-081), and
+  the airport-local rules (D-084) keep using the airport's zone. **Amended the same day, while building:** the
+  debrief's input to Claude stays UTC too (the plan had it local): its ATIS and ATC texts already speak Zulu
+  ("information Alpha 1853Z"), and Dave: "it should just be the display". Supersedes D-263's OUT · IN
   in UTC. Built in milestone 17 (its plan's Task 6).
 - Why: Dave: "it would be a nice record of when I actually flew the flight in the sim." The flight's date is his day,
   not UTC's (a late evening flight was showing the next day).

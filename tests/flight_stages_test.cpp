@@ -57,9 +57,9 @@ TEST(FlightStages, ADepartureInOrder) {
     EXPECT_EQ(v[1].state, StageState::Done);
     EXPECT_EQ(v[2].state, StageState::Current);
     EXPECT_EQ(texts(v[1]), (std::vector<std::string>{"Pushback", "Taxiing to runway", "Takeoff roll", "Takeoff"}));
-    EXPECT_EQ(v[1].lines[0].start, "22:51Z");
-    EXPECT_EQ(v[1].lines[0].end, "22:54Z");
-    EXPECT_EQ(v[1].lines[2].end, "22:56Z");  // the roll ends at liftoff
+    EXPECT_EQ(v[1].lines[0].start, "10:51 PM");
+    EXPECT_EQ(v[1].lines[0].end, "10:54 PM");
+    EXPECT_EQ(v[1].lines[2].end, "10:56 PM");  // the roll ends at liftoff
     EXPECT_FALSE(v[1].lines[2].running);
     EXPECT_EQ(v[1].lines[3].end, "");  // an instant
     EXPECT_EQ(texts(v[2]), (std::vector<std::string>{"Departed runway 14R"}));
@@ -77,8 +77,8 @@ TEST(FlightStages, LevelOffTextUsesTheEndedAltitude) {
               {{"phase", "approach"}, {"time", at("01:26:25")}, {"alt_ft", 3000}, {"flight_level", false}});
     const auto line = s.view()[4].lines.back();
     EXPECT_EQ(line.text, "Level at 3,000 ft");
-    EXPECT_EQ(line.start, "01:25Z");
-    EXPECT_EQ(line.end, "01:26Z");
+    EXPECT_EQ(line.start, "1:25 AM");
+    EXPECT_EQ(line.end, "1:26 AM");
     EXPECT_FALSE(line.running);
     EXPECT_EQ(s.phaseLabel(), "Approach");
 }
@@ -92,7 +92,7 @@ TEST(FlightStages, FlightLevels) {
     s.onEvent("step_climb_ended", {{"time", at("01:03:00")}, {"alt_ft", 41000}, {"flight_level", true}});
     const auto v = s.view()[3];
     EXPECT_EQ(texts(v), (std::vector<std::string>{"Cruising at FL390", "Step climb to FL410", "Cruising at FL410"}));
-    EXPECT_EQ(v.lines[0].end, "01:00Z");
+    EXPECT_EQ(v.lines[0].end, "1:00 AM");
     EXPECT_TRUE(v.lines[2].running);
 }
 
@@ -111,7 +111,7 @@ TEST(FlightStages, LandedWithoutARunway) {
     phase(s, "landing", "23:27:16", 27);
     // Arrival starts at touchdown (D-184): the landing is its first line.
     EXPECT_EQ(texts(s.view()[4]), std::vector<std::string>{"Approach"});
-    EXPECT_EQ(s.view()[4].lines[0].end, "23:27Z");
+    EXPECT_EQ(s.view()[4].lines[0].end, "11:27 PM");
     EXPECT_EQ(texts(s.view()[5]), std::vector<std::string>{"Landed, −142 fpm"});
     EXPECT_EQ(s.view()[4].state, StageState::Done);
     EXPECT_EQ(s.view()[5].state, StageState::Current);
@@ -128,7 +128,7 @@ TEST(FlightStages, LandedThenRunwayUpdatesTheLine) {
     EXPECT_EQ(texts(s.view()[5]), (std::vector<std::string>{"Landed on 10R, −142 fpm", "Taxiing to gate"}));
     phase(s, "arrived", "23:30:23", 27);
     EXPECT_EQ(texts(s.view()[5]), (std::vector<std::string>{"Landed on 10R, −142 fpm", "Taxiing to gate", "Parked"}));
-    EXPECT_EQ(s.view()[5].lines[1].end, "23:30Z");
+    EXPECT_EQ(s.view()[5].lines[1].end, "11:30 PM");
     EXPECT_EQ(s.view()[5].state, StageState::Current);
 }
 
@@ -221,7 +221,7 @@ TEST(FlightStages, NextLegServicesShowBeforeBlockOut) {
     ASSERT_EQ(v[0].lines.size(), 1u);
     EXPECT_EQ(v[0].lines[0].text, "Refueling");
     EXPECT_TRUE(v[0].lines[0].running);
-    EXPECT_EQ(v[0].lines[0].start, "09:30Z");
+    EXPECT_EQ(v[0].lines[0].start, "9:30 AM");
     EXPECT_TRUE(s.hasNextLegServices());
     EXPECT_FALSE(s.showingFlight());
 }
@@ -236,8 +236,8 @@ TEST(FlightStages, DepartedServicesKeptAfterBlockOut) {
     EXPECT_EQ(v[0].state, StageState::Done);
     ASSERT_EQ(v[0].lines.size(), 1u);
     EXPECT_EQ(v[0].lines[0].text, "Refueling");
-    EXPECT_EQ(v[0].lines[0].start, "09:30Z");
-    EXPECT_EQ(v[0].lines[0].end, "09:40Z");
+    EXPECT_EQ(v[0].lines[0].start, "9:30 AM");
+    EXPECT_EQ(v[0].lines[0].end, "9:40 AM");
     EXPECT_EQ(texts(v[1]), std::vector<std::string>{"Pushback"});
     EXPECT_TRUE(s.showingFlight());
     EXPECT_FALSE(s.hasNextLegServices());
@@ -269,11 +269,11 @@ TEST(FlightStages, DeboardingAndReadyOnCompletion) {
     EXPECT_EQ(texts(v[5]),
               (std::vector<std::string>{"Parked", "Deboarding", "Ready for shutdown or turnaround"}));
     const StageLine& ready = v[5].lines[2];
-    EXPECT_EQ(ready.start, "12:08Z");
+    EXPECT_EQ(ready.start, "12:08 PM");
     EXPECT_EQ(checkTexts(ready), (std::vector<std::string>{"Engines off", "Parking brake set", "Deboarding complete",
                                                             "Beacon off", "Strobes off"}));
     EXPECT_TRUE(ready.checks[2].done);
-    EXPECT_EQ(v[5].lines[1].end, "12:08Z");
+    EXPECT_EQ(v[5].lines[1].end, "12:08 PM");
 }
 
 TEST(FlightStages, ReadyOnChecksWithoutGsx) {
@@ -282,7 +282,7 @@ TEST(FlightStages, ReadyOnChecksWithoutGsx) {
     EXPECT_TRUE(s.onShutdownChecks({true, true, true, true}, at("12:03:00")));
     const auto v = s.view();
     ASSERT_EQ(texts(v[5]), (std::vector<std::string>{"Parked", "Ready for shutdown or turnaround"}));
-    EXPECT_EQ(v[5].lines[1].start, "12:03Z");
+    EXPECT_EQ(v[5].lines[1].start, "12:03 PM");
     EXPECT_EQ(checkTexts(v[5].lines[1]),
               (std::vector<std::string>{"Engines off", "Parking brake set", "Beacon off", "Strobes off"}));
     for (const auto& c : v[5].lines[1].checks) EXPECT_TRUE(c.done);
@@ -317,7 +317,7 @@ TEST(FlightStages, LateDeboardingMovesReady) {
     gsx(s, "deboarding", "completed", "12:10:00");
     const auto v = s.view();
     ASSERT_EQ(texts(v[5]), (std::vector<std::string>{"Parked", "Deboarding", "Ready for shutdown or turnaround"}));
-    EXPECT_EQ(v[5].lines[2].start, "12:10Z");
+    EXPECT_EQ(v[5].lines[2].start, "12:10 PM");
     EXPECT_TRUE(v[5].lines[2].checks[2].done);  // Deboarding complete
 }
 
@@ -434,7 +434,7 @@ TEST(FlightStages, LinedUpLine) {
     s.onEvent("lined_up", {{"time", at("19:44:10")}, {"runway", "26L"}, {"alt_ft", 3100}, {"distance_nm", 9.6}});
     const auto v = s.view()[4];
     ASSERT_EQ(texts(v), (std::vector<std::string>{"Approach", "Final approach, runway 26L"}));
-    EXPECT_EQ(v.lines[1].start, "19:44Z");
+    EXPECT_EQ(v.lines[1].start, "7:44 PM");
     EXPECT_EQ(v.lines[1].end, "");
 }
 
@@ -447,9 +447,9 @@ TEST(FlightStages, ShortFinalAtThousandFeet) {
     const auto v = s.view()[4];
     ASSERT_EQ(texts(v), (std::vector<std::string>{"Approach", "Final approach, runway 26L", "Short final"}));
     EXPECT_EQ(texts(s.view()[5]), std::vector<std::string>{"Landed, −120 fpm"});  // Arrival from touchdown (D-184)
-    EXPECT_EQ(v.lines[1].end, "19:47Z");
-    EXPECT_EQ(v.lines[2].start, "19:47Z");
-    EXPECT_EQ(v.lines[2].end, "19:48Z");
+    EXPECT_EQ(v.lines[1].end, "7:47 PM");
+    EXPECT_EQ(v.lines[2].start, "7:47 PM");
+    EXPECT_EQ(v.lines[2].end, "7:48 PM");
 
     FlightStages t;  // no lined_up: Short final alone
     phase(t, "approach", "19:40:00", 6000);
@@ -465,7 +465,7 @@ TEST(FlightStages, GoAroundClosesFinal) {
     phase(s, "go_around", "19:48:10", 2700);
     const auto v = s.view()[4];
     EXPECT_EQ(v.lines[2].text, "Short final");
-    EXPECT_EQ(v.lines[2].end, "19:48Z");
+    EXPECT_EQ(v.lines[2].end, "7:48 PM");
 }
 
 TEST(FlightStages, SecondApproachAfterGoAround) {
@@ -482,7 +482,7 @@ TEST(FlightStages, SecondApproachAfterGoAround) {
               (std::vector<std::string>{"Approach", "Final approach, runway 26L", "Short final", "Go-around", "Approach",
                                         "Final approach, runway 26R", "Short final"}));
     EXPECT_EQ(texts(s.view()[5]), std::vector<std::string>{"Landed, −110 fpm"});
-    EXPECT_EQ(s.view()[4].lines[6].end, "20:02Z");
+    EXPECT_EQ(s.view()[4].lines[6].end, "8:02 PM");
 }
 
 TEST(FlightStages, BoardingStartedForThePill) {

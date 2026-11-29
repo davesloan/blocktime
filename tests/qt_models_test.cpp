@@ -28,6 +28,8 @@
 
 #include <gtest/gtest.h>
 
+#include "local_time.h"
+
 #include "app_event_queue.h"
 #include "dashboard_header.h"
 #include "event_feed_model.h"
@@ -63,6 +65,9 @@
 #include "log_fixture.h"
 
 using namespace blocktime;
+
+// Screen times in UTC whatever the machine's zone (D-264).
+const bool kUtcScreens = (blocktime::setDisplayZone(std::chrono::locate_zone("UTC")), true);
 namespace fs = std::filesystem;
 
 namespace {
@@ -1083,8 +1088,8 @@ TEST_F(LiveFlight, FlightListRowsFromDatabaseAndTrackFromLog) {
     const QModelIndex i = list.index(0);
     EXPECT_EQ(list.data(i, FlightListModel::FlightIdRole).toString(), kLiveOut);
     EXPECT_EQ(list.data(i, FlightListModel::DateTextRole).toString(), "22 Nov 2026");
-    EXPECT_EQ(list.data(i, FlightListModel::OutTextRole).toString(), "10:30Z");
-    EXPECT_EQ(list.data(i, FlightListModel::InTextRole).toString(), "13:20Z");
+    EXPECT_EQ(list.data(i, FlightListModel::OutTextRole).toString(), "10:30 AM");
+    EXPECT_EQ(list.data(i, FlightListModel::InTextRole).toString(), "1:20 PM");
     EXPECT_EQ(list.data(i, FlightListModel::RouteTextRole).toString(), QString::fromUtf8("KBFI–KSAN"));
     EXPECT_EQ(list.data(i, FlightListModel::FlightNumberRole).toString(), "XLY8");
     EXPECT_EQ(list.data(i, FlightListModel::RegistrationRole).toString(), "N814SX");
@@ -1565,7 +1570,7 @@ TEST(RecorderBridge, StagesFollowFlightEvents) {
     const QVariantList lines = departure["lines"].toList();
     ASSERT_EQ(lines.size(), 1);
     EXPECT_EQ(lines[0].toMap()["text"].toString(), "Pushback");
-    EXPECT_EQ(lines[0].toMap()["start"].toString(), "22:51Z");
+    EXPECT_EQ(lines[0].toMap()["start"].toString(), "10:51 PM");
     EXPECT_TRUE(lines[0].toMap()["running"].toBool());
     EXPECT_EQ(b.phase(), "Pushback");
 }
@@ -1694,7 +1699,7 @@ TEST(RecorderBridge, ShutdownChecksUseTheBridgeClock) {
     b.applySample(s);
     const QVariantList arrival = stage(b, 5)["lines"].toList();
     ASSERT_EQ(arrival.size(), 2);
-    EXPECT_EQ(arrival[1].toMap()["start"].toString(), "12:34Z")
+    EXPECT_EQ(arrival[1].toMap()["start"].toString(), "12:34 PM")
         << arrival[1].toMap()["start"].toString().toStdString();
 }
 
