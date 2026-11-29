@@ -25,8 +25,9 @@ Item {
     readonly property bool shown: known && (wrong ? flashOn : lit)
     readonly property var colours: Theme.lampLenses[lens]
 
-    implicitWidth: Theme.lampWidth
-    implicitHeight: bezel.height + Theme.gap6 + placard.height
+    // Without a name (the debrief's checks, D-235) the lamp is only its bezel, and its label sits beside it.
+    implicitWidth: lamp.name === "" ? Theme.lampSize : Theme.lampWidth
+    implicitHeight: lamp.name === "" ? Theme.lampSize : bezel.height + Theme.gap6 + placard.height
 
     // The glow around a lit lens.
     Shape {
@@ -123,6 +124,7 @@ Item {
     Rectangle {
         id: placard
 
+        visible: lamp.name !== ""
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: bezel.bottom
         anchors.topMargin: Theme.gap6

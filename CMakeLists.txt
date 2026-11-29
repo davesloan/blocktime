@@ -333,8 +333,6 @@ set(BLOCKTIME_QML_FILES
   qml/CloseFlightDialog.qml
   qml/NotRecordingBanner.qml
   qml/FlightSummary.qml
-  qml/DebriefPanel.qml
-  qml/CheckList.qml
   qml/ReplayWindow.qml
   qml/ReplayBar.qml
   qml/MoneyRing.qml
@@ -345,6 +343,11 @@ set(BLOCKTIME_QML_FILES
   qml/SummaryMap.qml
   qml/ScoreCard.qml
   qml/ProgressCard.qml
+  qml/DebriefPage.qml
+  qml/ReviewCard.qml
+  qml/ChecksCard.qml
+  qml/RunwayDrawing.qml
+  qml/LandingCard.qml
   qml/LoadCard.qml
   qml/PlanCard.qml
   qml/DispatchReport.qml

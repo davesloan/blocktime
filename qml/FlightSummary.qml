@@ -212,22 +212,13 @@ Item {
     }
 
     // The debrief, in place of the summary (D-235).
-    ColumnLayout {
+    DebriefPage {
         anchors.fill: parent
         visible: card.measured && card.showDebrief
-        spacing: Theme.spacing
-
-        SecondaryButton {
-            text: "← Summary"
-            onClicked: card.showDebrief = false
-        }
-
-        DebriefPanel {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            debrief: card.debrief
-            flightId: card.summary.flightId ?? ""
-            reviews: card.reviews
-        }
+        summary: card.summary
+        reviews: card.reviews
+        replayable: card.replayable
+        onBack: card.showDebrief = false
+        onReplay: card.replay()
     }
 }
