@@ -75,12 +75,12 @@ protected:
 
 }  // namespace
 
-TEST(AirlineDb, EmptyDatabaseMigratesTo13) {
+TEST(AirlineDb, EmptyDatabaseMigratesTo14) {
     db::Database d = db::Database::openInMemory();
     std::string error;
     EXPECT_TRUE(migrateAirlineDatabase(d, &error)) << error;
-    EXPECT_EQ(d.userVersion(), 13);
-    EXPECT_EQ(kAirlineSchemaVersion, 13);
+    EXPECT_EQ(d.userVersion(), 14);
+    EXPECT_EQ(kAirlineSchemaVersion, 14);
     for (const char* table : {"accepted_breakdown", "accepted_line", "accepted_line_quantity",
                               "planned_flight_acceptance", "flight_acceptance"}) {
         EXPECT_TRUE(hasTable(d, table)) << table;
@@ -884,7 +884,7 @@ TEST(AirlineDb, Migration13AddsDestinationBaroLate) {
     std::string error;
     ASSERT_TRUE(migrateAirlineDatabaseTo(d, 12, &error)) << error;
     auto before = snapshot(d);
-    ASSERT_TRUE(migrateAirlineDatabase(d, &error)) << error;
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 13, &error)) << error;
     EXPECT_EQ(d.userVersion(), 13);
     db::Statement q(d, "SELECT COUNT(*) FROM check_part WHERE code IN ('destination_baro_late_s',"
                        " 'destination_baro_off_tenths')");
@@ -896,4 +896,25 @@ TEST(AirlineDb, Migration13AddsDestinationBaroLate) {
     after.erase("check_part");
     before.erase("check_part");
     EXPECT_EQ(after, before);
+}
+
+// D-262: the landing's runway and where the wheels touched; rows written before keep '' and NULL.
+TEST(AirlineDb, Migration14AddsLandingColumns) {
+    db::Database d = filledAt9();
+    std::string error;
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 13, &error)) << error;
+    auto before = snapshot(d);
+    ASSERT_TRUE(migrateAirlineDatabase(d, &error)) << error;
+    EXPECT_EQ(d.userVersion(), 14);
+    db::Statement q(d, "SELECT runway, past_threshold_m IS NULL, touchdown_off_centreline_dm IS NULL FROM flight_landing");
+    ASSERT_TRUE(q.next()) << "filledAt9 has a landing";
+    EXPECT_EQ(q.text(0), "");
+    EXPECT_EQ(q.integer(1), 1);
+    EXPECT_EQ(q.integer(2), 1);
+    auto after = snapshot(d);
+    ASSERT_EQ(after["flight_landing"].size(), before["flight_landing"].size());
+    after.erase("flight_landing");
+    before.erase("flight_landing");
+    EXPECT_EQ(after, before);
+    EXPECT_FALSE(d.exec("UPDATE flight_landing SET past_threshold_m = 20000"));  // the CHECK
 }

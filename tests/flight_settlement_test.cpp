@@ -791,6 +791,29 @@ TEST_F(Settlement, WritesMeasurementsInTheTransaction) {
     EXPECT_EQ(m.landing->offCentrelineDm, 27);
 }
 
+// D-262: the runway and touchdown spot are stored; NULL stays NULL.
+TEST_F(Settlement, LandingSpotRoundTrip) {
+    copyFixture(dir_, planDelivery());
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    FlightMeasurements m = loadMeasurements(db_).at(kFixtureFlight);
+    ASSERT_TRUE(m.landing);
+    EXPECT_EQ(m.landing->runway, "27");
+    EXPECT_FALSE(m.landing->pastThresholdM);
+    EXPECT_FALSE(m.landing->touchdownOffCentrelineDm);
+
+    ASSERT_TRUE(db_.exec("DELETE FROM flight_debrief", &error)) << error;
+    m.landing->pastThresholdM = 360;
+    m.landing->touchdownOffCentrelineDm = -18;
+    db::Statement id(db_, "SELECT flight_id FROM flight");
+    ASSERT_TRUE(id.next());
+    ASSERT_TRUE(writeMeasurements(db_, id.integer(0), m, &error)) << error;
+    const FlightMeasurements back = loadMeasurements(db_).at(kFixtureFlight);
+    EXPECT_EQ(back.landing->runway, "27");
+    EXPECT_EQ(back.landing->pastThresholdM, 360);
+    EXPECT_EQ(back.landing->touchdownOffCentrelineDm, -18);
+}
+
 // The money, fuel and block time on a real log (review 6.1): catches a block event field renamed in the writer.
 TEST_F(Settlement, RealLogSettlesTheMoneyFuelAndTimes) {
     copyFixture(dir_, planDelivery());

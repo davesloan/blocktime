@@ -55,7 +55,8 @@ bool writeMeasurements(db::Database& db, std::int64_t flightId, const FlightMeas
         const LandingFacts& f = *m.landing;
         db::Statement landing(db, "INSERT INTO flight_landing (flight_id, vs_fpm, g_hundredths, bounces, ias_kt,"
                                   " heading_true_deg, wind_dir_deg, wind_kt, sim_pitch_tenths, bank_tenths, vref_kt,"
-                                  " off_centreline_dm, off_heading_tenths) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                                  " off_centreline_dm, off_heading_tenths, runway, past_threshold_m,"
+                                  " touchdown_off_centreline_dm) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         landing.bind(1, flightId);
         int i = 2;
         for (int v : {f.vsFpm, f.gHundredths, f.bounces, f.iasKt, (f.headingTrueDeg % 360 + 360) % 360,
@@ -65,6 +66,9 @@ bool writeMeasurements(db::Database& db, std::int64_t flightId, const FlightMeas
         for (const auto& v : {f.simPitchTenths, f.bankTenths, f.vrefKt, f.offCentrelineDm, f.offHeadingTenths}) {
             bindOptional(landing, i++, v);
         }
+        landing.bind(i++, f.runway);
+        bindOptional(landing, i++, f.pastThresholdM);
+        bindOptional(landing, i++, f.touchdownOffCentrelineDm);
         if (!landing.run()) return fail("landing: " + landing.error());
     }
     return true;
@@ -82,7 +86,8 @@ std::map<std::string, FlightMeasurements> loadMeasurements(db::Database& db) {
     while (skips.next()) out[skips.text(0)].skipped.push_back({skips.text(1), skips.text(2)});
     db::Statement landings(db, "SELECT f.log_flight_id, vs_fpm, g_hundredths, bounces, ias_kt, heading_true_deg,"
                                " wind_dir_deg, wind_kt, sim_pitch_tenths, bank_tenths, vref_kt, off_centreline_dm,"
-                               " off_heading_tenths FROM flight_landing l JOIN flight f USING (flight_id)");
+                               " off_heading_tenths, runway, past_threshold_m, touchdown_off_centreline_dm"
+                               " FROM flight_landing l JOIN flight f USING (flight_id)");
     while (landings.next()) {
         LandingFacts f;
         f.vsFpm = static_cast<int>(landings.integer(1));
@@ -97,6 +102,9 @@ std::map<std::string, FlightMeasurements> loadMeasurements(db::Database& db) {
         f.vrefKt = optionalInt(landings, 10);
         f.offCentrelineDm = optionalInt(landings, 11);
         f.offHeadingTenths = optionalInt(landings, 12);
+        f.runway = landings.text(13);
+        f.pastThresholdM = optionalInt(landings, 14);
+        f.touchdownOffCentrelineDm = optionalInt(landings, 15);
         out[landings.text(0)].landing = f;
     }
     return out;

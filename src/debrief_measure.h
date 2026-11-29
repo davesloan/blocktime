@@ -72,6 +72,11 @@ struct LandingFacts {
     std::optional<int> bankTenths;                        // right wing down positive; nullopt: not logged
     std::optional<int> vrefKt;                            // nullopt: not set or no PMDG data
     std::optional<int> offCentrelineDm, offHeadingTenths;  // information only (D-122); nullopt: no runway named
+    // D-262, information only: the runway landed on ("" none named), and where the wheels touched: metres past the
+    // landing threshold (negative: short) and the offset from the centreline, right positive, ×10. nullopt: not
+    // measured (before 0.20.0, or no threshold read).
+    std::string runway;
+    std::optional<int> pastThresholdM, touchdownOffCentrelineDm;
 };
 
 struct FlightMeasurements {

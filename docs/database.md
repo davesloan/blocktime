@@ -4,7 +4,7 @@ The schema of `%LOCALAPPDATA%\BlockTime\blocktime.db`, the one SQLite file that 
 It follows the database rules in `CLAUDE.md` (D-078), applied for what they protect (D-090). Keep this file true: a
 schema change updates it in the same commit.
 
-**Status:** built through milestone 15b (schema version 11, `src/airline_db.cpp`).
+**Status:** built through milestone 17 (schema version 14, `src/airline_db.cpp`).
 
 ## Conventions
 
@@ -536,7 +536,10 @@ The touchdown, one row per measured flight that logged one: `flight_id` (PK, FK 
 | `heading_true_deg`, `wind_dir_deg` | INTEGER | 0–359, true, as the sim gives them |
 | `sim_pitch_tenths`, `bank_tenths` | INTEGER NULL | the sim's pitch as logged (its sign is checked in the sim; the scoring flips it) and right wing down positive; NULL only means not logged |
 | `vref_kt` | INTEGER NULL | > 0; NULL only means not known (no PMDG data, or not entered in the FMC) |
-| `off_centreline_dm`, `off_heading_tenths` | INTEGER NULL | information only, never scored (D-122); NULL only means no runway was named |
+| `off_centreline_dm`, `off_heading_tenths` | INTEGER NULL | information only, never scored (D-122); NULL only means no runway was named. The roll's average offset, unsigned |
+| `runway` | TEXT | migration 14 (D-262): the runway end landed on ("30L"); `''` when none was named or the flight was measured before 0.20.0 |
+| `past_threshold_m` | INTEGER NULL | migration 14 (D-262): metres from the landing threshold (the sim's displaced threshold) to the touchdown, negative when short; −5,000 to 10,000. Information only. NULL only means not measured (before 0.20.0, or that end's threshold wasn't read) |
+| `touchdown_off_centreline_dm` | INTEGER NULL | migration 14 (D-262): the touchdown's offset from the centreline in decimetres, right of the landing direction positive. Information only; NULL as above |
 
 ### `flight_review` and `flight_review_item`
 

@@ -434,3 +434,24 @@ TEST(DebriefMeasure, LongPreFlightMeasuresTheSame) {
     EXPECT_EQ(scored(longer), scored(original));
 }
 
+
+// D-262: the landing's runway and touchdown spot, from landing_runway.
+TEST(DebriefMeasure, LandingReadsTouchdownSpot) {
+    const nlohmann::json touchdown = {{"vs_fpm", -562.0}, {"g", 1.41}, {"ias_kt", 131.0}};
+    const nlohmann::json runway = {{"airport", "KSJC"},          {"runway", "30L"},
+                                   {"off_centreline_m", 2.0},    {"off_heading_deg", 0.5},
+                                   {"touchdown_past_threshold_m", 360.0}, {"touchdown_off_centreline_m", -1.8}};
+    const LandingFacts f = landingFacts(touchdown, 0, std::nullopt, &runway);
+    EXPECT_EQ(f.runway, "30L");
+    EXPECT_EQ(f.pastThresholdM, 360);
+    EXPECT_EQ(f.touchdownOffCentrelineDm, -18);
+}
+
+TEST(DebriefMeasure, OldLandingHasNoSpot) {
+    const auto lines = loadFlightEvents(test::kKbfiKpdxDir, "2026-11-28T17:22:56.027Z");
+    const auto m = measureFlight(lines, false);
+    ASSERT_TRUE(m.landing);
+    EXPECT_FALSE(m.landing->runway.empty());
+    EXPECT_FALSE(m.landing->pastThresholdM);
+    EXPECT_FALSE(m.landing->touchdownOffCentrelineDm);
+}
