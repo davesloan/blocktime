@@ -3,6 +3,15 @@
 These facts come from BlockTime Recorder logs. Each entry says when and with what it was seen. Add new
 observations at the top.
 
+## Unverified until the first flight on 0.20.0: runway thresholds (D-262)
+
+BlockTime 0.20.0 reads each runway's `PRIMARY_THRESHOLD` and `SECONDARY_THRESHOLD` (PAVEMENT: `LENGTH` in metres,
+`ENABLE`) for the first time, with `DEF_THRESHOLDS` in `sim_connection.cpp`. Assumed, from the SDK's
+`SimConnect_AddToFacilityDefinition` page: the child syntax is `OPEN PRIMARY_THRESHOLD` … `CLOSE PRIMARY_THRESHOLD`;
+each PAVEMENT record comes as its own `SIMCONNECT_FACILITY_DATA_PAVEMENT` message right after its runway's, primary
+first; a non-zero `ENABLE` means the threshold is displaced by `LENGTH`; the runway's `LENGTH` includes it. Check on
+the first `airport_thresholds` line against the airport diagram, then replace this entry with what was seen.
+
 ## 2026-11-25: PMDG 737-800 BBJ2 N814SX, KSAN → KSJC, milestone 10 sim test (recorder 0.11.0)
 
 - **`GEAR TOTAL PCT EXTENDED` with the "percent" unit reads 0 to 1** (1.0 = down and locked; the probe flights logged

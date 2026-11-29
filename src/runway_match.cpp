@@ -27,6 +27,24 @@ EastNorth project(double lat, double lon, double lat0, double lon0) {
 
 double angleBetween(double a, double b) { return std::abs(std::fmod(a - b + 540.0, 360.0) - 180.0); }
 
+nlohmann::json pavementJson(const Pavement& p) { return {{"length_m", p.lengthM}, {"enable", p.enable}}; }
+
+std::optional<Pavement> pavementFrom(const nlohmann::json& j, const char* key) {
+    const auto it = j.find(key);
+    if (it == j.end() || !it->is_object()) return std::nullopt;
+    return Pavement{it->value("length_m", 0.0), it->value("enable", 0)};
+}
+
+void addThresholds(nlohmann::json& j, const Runway& r) {
+    if (r.primaryThreshold) j["primary_threshold"] = pavementJson(*r.primaryThreshold);
+    if (r.secondaryThreshold) j["secondary_threshold"] = pavementJson(*r.secondaryThreshold);
+}
+
+void readThresholds(Runway& r, const nlohmann::json& j) {
+    if (auto p = pavementFrom(j, "primary_threshold")) r.primaryThreshold = p;
+    if (auto p = pavementFrom(j, "secondary_threshold")) r.secondaryThreshold = p;
+}
+
 }  // namespace
 
 std::string runwayEndName(int number, int designator) {
@@ -88,8 +106,44 @@ nlohmann::json toJson(const AirportRunways& airport) {
                            {"primary_designator", r.primaryDesignator},
                            {"secondary_number", r.secondaryNumber},
                            {"secondary_designator", r.secondaryDesignator}});
+        addThresholds(runways.back(), r);
     }
     return {{"icao", airport.icao}, {"runways", runways}};
+}
+
+std::optional<double> displacedThresholdM(const Runway& r, bool primaryEnd) {
+    const std::optional<Pavement>& t = primaryEnd ? r.primaryThreshold : r.secondaryThreshold;
+    if (!t) return std::nullopt;
+    return t->enable != 0 ? t->lengthM : 0.0;
+}
+
+nlohmann::json thresholdsJson(const AirportRunways& airport) {
+    nlohmann::json runways = nlohmann::json::array();
+    for (const Runway& r : airport.runways) {
+        if (!r.primaryThreshold && !r.secondaryThreshold) continue;
+        nlohmann::json j = {{"primary_number", r.primaryNumber},
+                            {"primary_designator", r.primaryDesignator},
+                            {"secondary_number", r.secondaryNumber},
+                            {"secondary_designator", r.secondaryDesignator}};
+        addThresholds(j, r);
+        runways.push_back(std::move(j));
+    }
+    return {{"icao", airport.icao}, {"runways", runways}};
+}
+
+void mergeThresholds(AirportRunways& into, const nlohmann::json& airportThresholds) {
+    for (const auto& j : airportThresholds.value("runways", nlohmann::json::array())) {
+        for (Runway& r : into.runways) {
+            if (r.primaryNumber != j.value("primary_number", -1) ||
+                r.primaryDesignator != j.value("primary_designator", -1) ||
+                r.secondaryNumber != j.value("secondary_number", -1) ||
+                r.secondaryDesignator != j.value("secondary_designator", -1)) {
+                continue;
+            }
+            readThresholds(r, j);
+            break;
+        }
+    }
 }
 
 AirportRunways airportRunwaysFromJson(const nlohmann::json& j) {
@@ -106,6 +160,7 @@ AirportRunways airportRunwaysFromJson(const nlohmann::json& j) {
         w.primaryDesignator = r.value("primary_designator", 0);
         w.secondaryNumber = r.value("secondary_number", 0);
         w.secondaryDesignator = r.value("secondary_designator", 0);
+        readThresholds(w, r);
         a.runways.push_back(w);
     }
     return a;

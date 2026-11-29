@@ -367,3 +367,27 @@ TEST(FlightTracker, BlockOutAcceptsAnUnacceptedTarget) {
     EXPECT_FALSE(acceptedAtBlockOut(t).has_value());
     EXPECT_FALSE(acceptedAtBlockOut(std::nullopt).has_value());
 }
+
+// D-262: the thresholds arrive in their own event and are merged into the runways, whichever comes first.
+TEST(FlightTracker, MergesThresholdsIntoRunways) {
+    const AirportRunways kpdx{"KPDX", airport("KPDX").runways};
+    ASSERT_FALSE(kpdx.runways.empty());
+    AirportRunways withThresholds = kpdx;
+    withThresholds.runways[0].primaryThreshold = Pavement{120, 1};
+    const nlohmann::json event = thresholdsJson(withThresholds);
+
+    FlightTracker before;  // thresholds first
+    before.setThresholds(event);
+    before.setAirport(airport("KPDX"));
+    ASSERT_NE(before.airport("KPDX"), nullptr);
+    ASSERT_TRUE(before.airport("KPDX")->runways[0].primaryThreshold);
+    EXPECT_DOUBLE_EQ(before.airport("KPDX")->runways[0].primaryThreshold->lengthM, 120);
+
+    FlightTracker after;  // runways first, and again after a newer runways request replaces them
+    after.setAirport(airport("KPDX"));
+    after.setThresholds(event);
+    ASSERT_TRUE(after.airport("KPDX")->runways[0].primaryThreshold);
+    after.setAirport(airport("KPDX"));
+    EXPECT_TRUE(after.airport("KPDX")->runways[0].primaryThreshold);
+    EXPECT_EQ(after.airport("KSFO"), nullptr);
+}

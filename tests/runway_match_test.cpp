@@ -125,3 +125,71 @@ TEST(RunwayMatch, JsonRoundTrip) {
     EXPECT_DOUBLE_EQ(back.runways[2].lat, a.runways[2].lat);
     EXPECT_DOUBLE_EQ(back.runways[2].widthM, a.runways[2].widthM);
 }
+
+// D-262: the displaced thresholds, read with their own facility request.
+namespace {
+
+Runway twoEnds(int primary, int primaryDesignator, int secondary, int secondaryDesignator) {
+    Runway r;
+    r.headingDeg = primary * 10.0;
+    r.lengthM = 3000;
+    r.widthM = 45;
+    r.primaryNumber = primary;
+    r.primaryDesignator = primaryDesignator;
+    r.secondaryNumber = secondary;
+    r.secondaryDesignator = secondaryDesignator;
+    return r;
+}
+
+}  // namespace
+
+TEST(RunwayMatch, ThresholdJsonRoundTrip) {
+    AirportRunways a{"KSAN", {twoEnds(9, 0, 27, 0)}};
+    a.runways[0].primaryThreshold = Pavement{300.5, 1};
+    const AirportRunways back = airportRunwaysFromJson(toJson(a));
+    ASSERT_EQ(back.runways.size(), 1u);
+    ASSERT_TRUE(back.runways[0].primaryThreshold);
+    EXPECT_DOUBLE_EQ(back.runways[0].primaryThreshold->lengthM, 300.5);
+    EXPECT_EQ(back.runways[0].primaryThreshold->enable, 1);
+    EXPECT_FALSE(back.runways[0].secondaryThreshold);
+}
+
+TEST(RunwayMatch, OldRunwayJsonHasNoThresholds) {
+    const AirportRunways a = airport("KBFI");
+    ASSERT_FALSE(a.runways.empty());
+    for (const Runway& r : a.runways) {
+        EXPECT_FALSE(r.primaryThreshold);
+        EXPECT_FALSE(r.secondaryThreshold);
+    }
+}
+
+TEST(RunwayMatch, DisplacedThresholdUsesEnable) {
+    Runway r = twoEnds(9, 0, 27, 0);
+    EXPECT_FALSE(displacedThresholdM(r, true));
+    r.primaryThreshold = Pavement{300, 1};
+    r.secondaryThreshold = Pavement{300, 0};
+    EXPECT_DOUBLE_EQ(*displacedThresholdM(r, true), 300);
+    EXPECT_DOUBLE_EQ(*displacedThresholdM(r, false), 0);
+}
+
+TEST(RunwayMatch, MergeThresholdsMatchesOnNumbers) {
+    AirportRunways a{"KSEA", {twoEnds(9, 0, 27, 0), twoEnds(14, 1, 32, 2)}};
+    const nlohmann::json event = {
+        {"icao", "KSEA"},
+        {"runways",
+         {{{"primary_number", 14}, {"primary_designator", 1}, {"secondary_number", 32}, {"secondary_designator", 2},
+           {"primary_threshold", {{"length_m", 250.0}, {"enable", 1}}},
+           {"secondary_threshold", {{"length_m", 0.0}, {"enable", 0}}}},
+          {{"primary_number", 1}, {"primary_designator", 0}, {"secondary_number", 19}, {"secondary_designator", 0},
+           {"primary_threshold", {{"length_m", 99.0}, {"enable", 1}}}}}}};
+    mergeThresholds(a, event);
+    EXPECT_FALSE(a.runways[0].primaryThreshold);
+    ASSERT_TRUE(a.runways[1].primaryThreshold);
+    EXPECT_DOUBLE_EQ(a.runways[1].primaryThreshold->lengthM, 250);
+    ASSERT_TRUE(a.runways[1].secondaryThreshold);
+    EXPECT_EQ(a.runways[1].secondaryThreshold->enable, 0);
+    // The event's own JSON is the same shape.
+    const nlohmann::json again = thresholdsJson(a);
+    ASSERT_EQ(again["runways"].size(), 1u);  // only runways with a threshold read
+    EXPECT_EQ(again["runways"][0]["primary_number"], 14);
+}

@@ -337,6 +337,12 @@ int Recorder::run(const std::atomic<bool>& stop) {
         },
         [&](const GsxValues& v) { writeFlightEvents(gsx.onValues(v, std::chrono::system_clock::now())); });
     sim.setCockpitCallback([&](const PmdgCockpit& p) { cockpit.onPmdg(p, std::chrono::system_clock::now()); });
+    sim.setThresholdsCallback([&](AirportRunways a) {
+        // D-262: logged on their own line, then merged into the runways the tracker holds (or will).
+        const nlohmann::json data = thresholdsJson(a);
+        log.write("airport_thresholds", data);
+        tracker.setThresholds(data);
+    });
     if (options_.probe) observer.onLine("Probe on: logging GSX, PMDG and airport data (D-116).", false);
     auto waitingSince = std::chrono::steady_clock::now();
     bool announcedWaiting = false;

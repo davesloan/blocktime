@@ -46,7 +46,8 @@ enum DefinitionId : SIMCONNECT_DATA_DEFINITION_ID {
     DEF_BARO_MB = 3,
     DEF_BARO_STD = 4,
     DEF_RUNWAYS = 5,
-    DEF_GSX_SERVICE = 6  // milestone 8's GSX states (D-138)
+    DEF_GSX_SERVICE = 6,  // milestone 8's GSX states (D-138)
+    DEF_THRESHOLDS = 7    // the runways' displaced thresholds, on their own so a refusal can't lose the runways (D-262)
 };
 
 enum RequestId : SIMCONNECT_DATA_REQUEST_ID {
@@ -61,7 +62,9 @@ enum RequestId : SIMCONNECT_DATA_REQUEST_ID {
     REQ_SIM_STATE = 10,        // RequestSystemState("Sim")
     REQ_AIRCRAFT_LOADED = 11,  // RequestSystemState("AircraftLoaded")
     REQ_RUNWAYS_FIRST = 20,    // facility data, one per airport asked for (D-126)
-    REQ_RUNWAYS_COUNT = 20
+    REQ_RUNWAYS_COUNT = 20,
+    REQ_THRESHOLDS_FIRST = 40,  // facility data, one per airport asked for (D-262)
+    REQ_THRESHOLDS_COUNT = 20
 };
 
 #pragma pack(push, 1)
@@ -85,6 +88,15 @@ struct RunwayFacilityRecord {
     double lat, lon, alt;
     float heading, length, width;
     std::int32_t primaryNumber, primaryDesignator, secondaryNumber, secondaryDesignator;
+};
+// DEF_THRESHOLDS' records (D-262): each runway's four numbers, then one PAVEMENT record per threshold, primary then
+// secondary. The order is the SDK page's ("child data follows its parent"); first read in 0.20.0, unverified.
+struct ThresholdRunwayRecord {
+    std::int32_t primaryNumber, primaryDesignator, secondaryNumber, secondaryDesignator;
+};
+struct PavementRecord {
+    float length;
+    std::int32_t enable;
 };
 struct ParkingFacilityRecord {
     std::int32_t type, name, suffix;
@@ -134,6 +146,13 @@ constexpr const char* kRunwayFields[] = {
     "PRIMARY_DESIGNATOR", "SECONDARY_NUMBER", "SECONDARY_DESIGNATOR", "CLOSE RUNWAY",
     "OPEN TAXI_PARKING", "TYPE", "NAME", "SUFFIX", "NUMBER", "HEADING", "RADIUS", "BIAS_X", "BIAS_Z",
     "CLOSE TAXI_PARKING", "CLOSE AIRPORT",
+};
+constexpr const char* kThresholdFields[] = {
+    "OPEN AIRPORT", "LATITUDE",
+    "OPEN RUNWAY", "PRIMARY_NUMBER", "PRIMARY_DESIGNATOR", "SECONDARY_NUMBER", "SECONDARY_DESIGNATOR",
+    "OPEN PRIMARY_THRESHOLD", "LENGTH", "ENABLE", "CLOSE PRIMARY_THRESHOLD",
+    "OPEN SECONDARY_THRESHOLD", "LENGTH", "ENABLE", "CLOSE SECONDARY_THRESHOLD",
+    "CLOSE RUNWAY", "CLOSE AIRPORT",
 };
 
 enum EventId : SIMCONNECT_CLIENT_EVENT_ID { EVT_SIM = 1, EVT_PAUSE = 2, EVT_AIRCRAFT_LOADED = 3 };
@@ -248,6 +267,9 @@ bool SimConnection::requestAirports(const std::vector<std::string>& icaos) {
         const unsigned long id = REQ_RUNWAYS_FIRST + nextRunwayRequest_++ % REQ_RUNWAYS_COUNT;
         airportRequests_[id] = AirportFacilities{icao, 0, 0, {}, {}};
         check(SimConnect_RequestFacilityData(h(handle_), DEF_RUNWAYS, id, icao.c_str()), "airport request");
+        const unsigned long tid = REQ_THRESHOLDS_FIRST + nextThresholdRequest_++ % REQ_THRESHOLDS_COUNT;
+        thresholdRequests_[tid] = ThresholdRequest{AirportRunways{icao, {}}, 0};
+        check(SimConnect_RequestFacilityData(h(handle_), DEF_THRESHOLDS, tid, icao.c_str()), "thresholds request");
     }
     return true;
 }
@@ -312,6 +334,7 @@ bool SimConnection::open() {
     sentNext_ = 0;
     fastOn_ = false;
     airportRequests_.clear();
+    thresholdRequests_.clear();
     lastMessage_ = lastHeartbeat_ = Clock::now();
 
     if (!setup()) {
@@ -359,6 +382,9 @@ bool SimConnection::setup() {
                                             SIMCONNECT_PERIOD_SECOND, SIMCONNECT_DATA_REQUEST_FLAG_CHANGED),
           "GSX request");
     for (const char* f : kRunwayFields) check(SimConnect_AddToFacilityDefinition(h(handle_), DEF_RUNWAYS, f), f);
+    for (const char* f : kThresholdFields) {
+        check(SimConnect_AddToFacilityDefinition(h(handle_), DEF_THRESHOLDS, f), f);
+    }
     // PMDG's broadcasts (D-159): true only when the build has the SDK header. Whether one arrives depends on the
     // aircraft loaded (and, on the 777, EnableDataBroadcast in its options file).
     const bool pmdg737 = probe::registerPmdg737(handle_, REQ_PMDG_737);
@@ -558,6 +584,10 @@ void SimConnection::handleMessage(const void* raw, unsigned long size) {
         }
         case SIMCONNECT_RECV_ID_FACILITY_DATA: {
             const auto* r = static_cast<const SIMCONNECT_RECV_FACILITY_DATA*>(msg);
+            if (const auto t = thresholdRequests_.find(r->UserRequestId); t != thresholdRequests_.end()) {
+                onThresholdRecord(t->second, r->Type, &r->Data, r->dwSize, offsetof(SIMCONNECT_RECV_FACILITY_DATA, Data));
+                break;
+            }
             const auto it = airportRequests_.find(r->UserRequestId);
             if (it == airportRequests_.end()) {
                 if (probe_) probe_->onFacilityData(msg);
@@ -599,6 +629,11 @@ void SimConnection::handleMessage(const void* raw, unsigned long size) {
         }
         case SIMCONNECT_RECV_ID_FACILITY_DATA_END: {
             const DWORD id = static_cast<const SIMCONNECT_RECV_FACILITY_DATA_END*>(msg)->RequestId;
+            if (const auto t = thresholdRequests_.find(id); t != thresholdRequests_.end()) {
+                if (onThresholds_) onThresholds_(std::move(t->second.airport));
+                thresholdRequests_.erase(t);
+                break;
+            }
             const auto it = airportRequests_.find(id);
             if (it == airportRequests_.end()) {
                 if (probe_) probe_->onFacilityDataEnd(id);
@@ -610,6 +645,28 @@ void SimConnection::handleMessage(const void* raw, unsigned long size) {
         }
         default:
             break;
+    }
+}
+
+void SimConnection::onThresholdRecord(ThresholdRequest& t, unsigned long type, const void* data, unsigned long size,
+                                      std::size_t offset) {
+    if (type == SIMCONNECT_FACILITY_DATA_RUNWAY) {
+        ThresholdRunwayRecord w{};
+        if (size < offset + sizeof(w)) return;
+        std::memcpy(&w, data, sizeof(w));
+        Runway runway;
+        runway.primaryNumber = w.primaryNumber;
+        runway.primaryDesignator = w.primaryDesignator;
+        runway.secondaryNumber = w.secondaryNumber;
+        runway.secondaryDesignator = w.secondaryDesignator;
+        t.airport.runways.push_back(runway);
+        t.pavements = 0;
+    } else if (type == SIMCONNECT_FACILITY_DATA_PAVEMENT && !t.airport.runways.empty()) {
+        PavementRecord p{};
+        if (size < offset + sizeof(p)) return;
+        std::memcpy(&p, data, sizeof(p));
+        Runway& runway = t.airport.runways.back();
+        (t.pavements++ == 0 ? runway.primaryThreshold : runway.secondaryThreshold) = Pavement{p.length, p.enable};
     }
 }
 

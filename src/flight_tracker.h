@@ -12,6 +12,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -49,6 +50,10 @@ class FlightTracker {
 public:
     // Kept across flights; newer data for the same airport replaces the old (D-126, D-147).
     void setAirport(AirportFacilities airport);
+    // An airport_thresholds event's data (D-262): kept per airport and merged into its runways now and whenever newer
+    // runways for it arrive, whichever comes first.
+    void setThresholds(const nlohmann::json& airportThresholds);
+    const AirportFacilities* airport(std::string_view icao) const;  // nullptr when not set
     // The name of the nearest parking spot of any airport set, within kParkedSpotMaxM; "" if none (D-148).
     std::string parkingAt(double lat, double lon) const;
 
@@ -75,6 +80,7 @@ private:
     void updateFastSampling(const PhaseSample& s);
 
     std::map<std::string, AirportFacilities> airports_;
+    std::map<std::string, nlohmann::json> thresholds_;  // the latest airport_thresholds, by ICAO
     std::optional<AltimeterSample> altimeter_;  // the latest, flight or not
     std::optional<AltimeterSample> logged_;     // the last one logged in this flight (rounded)
 

@@ -48,6 +48,8 @@ public:
     using AirportCallback = std::function<void(AirportFacilities)>;
     using GsxCallback = std::function<void(const GsxValues&)>;  // milestone 8 (D-138)
     using CockpitCallback = std::function<void(const PmdgCockpit&)>;  // PMDG's broadcast, milestone 10 (D-159)
+    // An airport's runways with only their numbers and displaced thresholds (D-262).
+    using ThresholdsCallback = std::function<void(AirportRunways)>;
 
     // `probe`: also run the --probe data requests (D-116, sim_probe.h).
     SimConnection(EventLog& log, SampleCallback onSample, SimStateCallback onSimState = {}, bool probe = false);
@@ -78,6 +80,7 @@ public:
     void setFlightCallbacks(FastSampleCallback onFast, AltimeterCallback onAltimeter, AirportCallback onAirport,
                             GsxCallback onGsx);
     void setCockpitCallback(CockpitCallback onCockpit) { onCockpit_ = std::move(onCockpit); }
+    void setThresholdsCallback(ThresholdsCallback onThresholds) { onThresholds_ = std::move(onThresholds); }
     // Asks for each airport's reference point, runways and parking spots; each goes to the airport callback when it's
     // complete. False (nothing sent) before the handshake.
     bool requestAirports(const std::vector<std::string>& icaos);
@@ -116,6 +119,15 @@ private:
     bool baroStd_[2] = {false, false};
     std::map<unsigned long, AirportFacilities> airportRequests_;  // by request id, until the data ends
     unsigned long nextRunwayRequest_ = 0;
+    struct ThresholdRequest {
+        AirportRunways airport;
+        int pavements = 0;  // PAVEMENT records since the last runway's
+    };
+    std::map<unsigned long, ThresholdRequest> thresholdRequests_;  // by request id, until the data ends
+    unsigned long nextThresholdRequest_ = 0;
+    ThresholdsCallback onThresholds_;
+    void onThresholdRecord(ThresholdRequest& t, unsigned long type, const void* data, unsigned long size,
+                           std::size_t offset);
 
     bool handshake_ = false;         // SIMCONNECT_RECV_ID_OPEN received
     bool connectedLogged_ = false;   // sim_connected written for this session

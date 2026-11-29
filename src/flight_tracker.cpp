@@ -29,7 +29,28 @@ bool same(const AltimeterSample& a, const AltimeterSample& b) {
 
 void FlightTracker::setAirport(AirportFacilities airport) {
     const std::string icao = airport.icao;
+    if (const auto t = thresholds_.find(icao); t != thresholds_.end()) {
+        AirportRunways r{icao, std::move(airport.runways)};
+        mergeThresholds(r, t->second);
+        airport.runways = std::move(r.runways);
+    }
     airports_[icao] = std::move(airport);
+}
+
+void FlightTracker::setThresholds(const nlohmann::json& airportThresholds) {
+    const std::string icao = airportThresholds.value("icao", "");
+    if (icao.empty()) return;
+    thresholds_[icao] = airportThresholds;
+    if (const auto it = airports_.find(icao); it != airports_.end()) {
+        AirportRunways r{icao, std::move(it->second.runways)};
+        mergeThresholds(r, airportThresholds);
+        it->second.runways = std::move(r.runways);
+    }
+}
+
+const AirportFacilities* FlightTracker::airport(std::string_view icao) const {
+    const auto it = airports_.find(std::string(icao));
+    return it == airports_.end() ? nullptr : &it->second;
 }
 
 std::string FlightTracker::parkingAt(double lat, double lon) const {

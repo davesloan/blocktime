@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,13 +16,25 @@
 
 namespace blocktime {
 
+// A RUNWAY child of type PAVEMENT as the sim's facility data gives it (D-262): its LENGTH in metres and ENABLE.
+struct Pavement {
+    double lengthM = 0;
+    int enable = 0;
+};
+
 // One runway as the sim's facility data gives it.
 struct Runway {
     double lat = 0, lon = 0;  // its centre
     double headingDeg = 0;    // true, the primary end's
     double lengthM = 0, widthM = 0;
     int primaryNumber = 0, primaryDesignator = 0, secondaryNumber = 0, secondaryDesignator = 0;
+    // PRIMARY_THRESHOLD and SECONDARY_THRESHOLD, from their own request (D-262); nullopt: not read.
+    std::optional<Pavement> primaryThreshold, secondaryThreshold;
 };
+
+// How far that end's landing threshold is displaced from the runway's end, in metres: the length when the sim says
+// the threshold is enabled, else 0. nullopt when it wasn't read. The runway's LENGTH includes it (SDK).
+std::optional<double> displacedThresholdM(const Runway& r, bool primaryEnd);
 
 struct AirportRunways {
     std::string icao;
@@ -47,6 +60,12 @@ std::string runwayEndName(int number, int designator);
 // The runway end whose heading is within 20° of the roll's track and whose centreline the roll's points are nearest,
 // at most 75 m away on average. Fewer than 2 points, or a roll under 300 m, names nothing.
 RunwayName nameRunway(const std::vector<AirportRunways>& airports, const std::vector<RollPoint>& roll);
+
+// The airport_thresholds event's data (D-262): {"icao", "runways": [{primary_number, primary_designator,
+// secondary_number, secondary_designator, "primary_threshold": {"length_m", "enable"}, "secondary_threshold": {...}}]},
+// only the runways with a threshold read. Merging matches runways on their four numbers and ignores the rest.
+nlohmann::json thresholdsJson(const AirportRunways& airport);
+void mergeThresholds(AirportRunways& into, const nlohmann::json& airportThresholds);
 
 // The airport_runways event's data: {"icao", "runways": [{lat, lon, heading, length_m, width_m, primary_number,
 // primary_designator, secondary_number, secondary_designator}]}.
