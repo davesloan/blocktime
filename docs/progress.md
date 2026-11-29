@@ -22,6 +22,61 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-28 — Milestone 16b built: one log file per flight, Start Recording (0.19.0)
+
+**Done** (plan `docs/plans/2026-11-28-milestone-16b-flight-logs.md`, revised with Dave before building: the split by
+hand, not app code; block out keeps D-250's rule):
+- D-257: each passenger's fare is rounded to $5 (business and first from the exact economy fare), so the working reads
+  "140 passengers × $160" and the line needs no rounding of its own.
+- D-258: a click in the ring's centre goes back to the dispatch report's summary; the selected line's working says so.
+- D-237, D-253, D-259: `EventLog` writes each flight to `eventslightslight-<marker time>-p<planned>.jsonl`, from
+  `flight_accepted` to `flight_finished`, and everything else to `eventsetweenetween-<day>.jsonl`. A restart
+  reopens an unfinished flight file; Start Recording with a flight still open ends it (`next_start`); a flight
+  accepted at block out first gets the between lines since the last flight's end. Settling, the debrief, the replay,
+  Flights, the open-flight check and deboarding read the flight's own file (`src/flight_logs.h`).
+- Accept flight is now **Start Recording**. Done for now, At Gate Turnaround and Cancel (after Start Recording) write
+  `flight_finished`; with GSX deboarding unfinished the first press only warns, the same button again goes ahead.
+- D-236's rules for flights with a marker, which the plan had missed: the replay starts 30 s before the first GSX
+  request, beacon on or block out after Start Recording; a retry starts after its interrupted attempt.
+- **The hand split** (`docs/notes/event-log-layout.md`): Dave's 8 daily logs → 18 flight files (BlockTime-dev: 17;
+  the three fixtures too), each from 30 min before block out, ending with an added `flight_finished` `split`. The
+  daily logs are unchanged (SHA-256 checked).
+
+**Working / verified:** debug and release build with no warnings; 1,128 tests pass in both; qmllint shows only
+ReplayBar's old info line. On Dave's real split files the 0.19.0 `blocktime-debrief` prints exactly what 0.18.1
+printed from the daily logs for all nine settled flights (94, 94, 82, 88, 100, 74, 94, 86, 88); Flights finds the
+same 18 flights and 18,285 track points; flight 9's replay opens (grab on a scratch copy).
+
+**Review (one fresh reviewer, one fix pass):** two Critical bugs, both only when Start Recording is forgotten, fixed
+with tests that failed first: a flight accepted at block out has its marker after its flight id (the release), so
+`flightLogFor` didn't find its file and it would have settled with no debrief, replay or review (files started up to
+an hour after the release now count); and the lead-in was read after the new file existed, so it would have copied
+every between line ever written. **Deferred minors:** the replay of a flight accepted at block out opens 30 s before
+block out, skipping its copied pre-flight; a failed lead-in write leaves an orphan file (disk failure only); the
+marker's telemetry snapshot can precede a held marker (failure only); `lastLogLine` reads a whole file;
+`replayLogAvailable` reads a file's text on the GUI thread.
+
+**Unverified (no sim, no clicks in a grab):** the ring's centre click, the Start Recording button, the warning under
+the summary's buttons, and the first flight recorded into its own file. On Dave's next flight he should see:
+1. BlockTime shows v0.19.0; Flights lists the same flights with their tracks; flight 9's Replay works.
+2. The fares on the dispatch report read in whole $5 per passenger.
+3. Clicking a line, then the ring's centre, brings back the profit summary.
+4. The green button reads **Start Recording**; pressing it logs "STARTED RECORDING" and makes a new file in
+   `eventslights`.
+5. With GSX deboarding still running, Done for now warns under the buttons; the same button again closes the summary
+   and logs "STOPPED RECORDING". With deboarding finished, one press does it.
+6. The new flight appears in Flights and replays from 30 s before its first GSX request, beacon or block out.
+**0.18.1 must not be run again:** its lines would go only to the daily logs.
+
+**For Dave:** I1 from the review: if Done for now was never pressed (BlockTime closed at the gate) and Start Recording
+is then forgotten, the next flight's pre-flight lands in the previous flight's file and the new one starts at its
+marker. Options: accept it; copy the old file's tail after its block in as the lead-in; or close a finished flight's
+file at startup. D-257's business/first detail, D-258's hint and cursor and D-259's calls are Proposed.
+
+**Next step:** Dave's answer on I1, then milestone 17 (the summary and the debrief restyled) in a new session.
+
+---
+
 ## 2026-11-28 — After the KBFI → KPDX delivery: altimeter in seconds, route line, DEST ALTIMETER (0.18.1)
 
 **Looked at first (flight 9, N818SX's delivery, flown on 0.18.0):** the money, the accepted breakdown and the log are
