@@ -19,108 +19,11 @@ ColumnLayout {
 
     spacing: Theme.gap12
 
-    // Before a selection: what to do next.
-    Rectangle {
+    WorkingPanel {
         Layout.fillWidth: true
-        visible: working.model.selectedId === ""
-        implicitHeight: hintText.implicitHeight + 2 * Theme.spacing
-        radius: Theme.radius
-        color: "transparent"
-        border.color: Theme.border
-        border.width: Theme.borderWidth
-
-        Text {
-            id: hintText
-
-            anchors.fill: parent
-            anchors.margins: Theme.spacing
-            text: working.model.hint
-            color: Theme.textSecondary
-            wrapMode: Text.WordWrap
-            lineHeight: 1.4
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.fontSizeBody
-        }
-    }
-
-    // The selected line and its working.
-    Rectangle {
-        id: selected
-
-        readonly property var line: working.model.selection
-
-        Layout.fillWidth: true
-        visible: working.model.selectedId !== ""
-        implicitHeight: selectedColumn.implicitHeight + 2 * Theme.spacing
-        radius: Theme.radius
-        color: Theme.bg
-        border.color: Theme.accent
-        border.width: Theme.borderWidth
-
-        ColumnLayout {
-            id: selectedColumn
-
-            anchors.fill: parent
-            anchors.margins: Theme.spacing
-            spacing: Theme.gap8
-
-            RowLayout {
-                Layout.fillWidth: true
-
-                Text {
-                    Layout.fillWidth: true
-                    text: selected.line.label ?? ""
-                    color: Theme.textPrimary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeTitle
-                    font.weight: Font.Bold
-                }
-
-                Text {
-                    text: selected.line.amountText ?? ""
-                    color: selected.line.tone === "income" || selected.line.tone === "profit" ? Theme.incomeText
-                                                                                             : Theme.costText
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeTitle
-                    font.weight: Font.Bold
-                }
-            }
-
-            Repeater {
-                model: selected.line.lines ?? []
-
-                Text {
-                    required property string modelData
-
-                    Layout.fillWidth: true
-                    text: modelData
-                    color: Theme.textPrimary
-                    wrapMode: Text.WordWrap
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeBody
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                visible: text !== ""
-                text: selected.line.note ?? ""
-                color: Theme.noteText
-                wrapMode: Text.WordWrap
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeFeed
-            }
-
-            // The way back (D-258): the ring's centre, or the selected line again.
-            Text {
-                Layout.fillWidth: true
-                text: "Click the centre of the ring to see the whole flight again."
-                color: Theme.textMuted
-                wrapMode: Text.WordWrap
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.fontSizeSmall
-            }
-        }
+        selectedId: working.model.selectedId
+        hint: working.model.hint
+        selection: working.model.selection
     }
 
     Item {

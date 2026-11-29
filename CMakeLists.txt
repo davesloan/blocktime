@@ -340,6 +340,11 @@ set(BLOCKTIME_QML_FILES
   qml/MoneyRing.qml
   qml/FlipBoard.qml
   qml/WorkingCard.qml
+  qml/WorkingPanel.qml
+  qml/MoneyCard.qml
+  qml/SummaryMap.qml
+  qml/ScoreCard.qml
+  qml/ProgressCard.qml
   qml/LoadCard.qml
   qml/PlanCard.qml
   qml/DispatchReport.qml

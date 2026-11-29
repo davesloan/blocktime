@@ -25,10 +25,12 @@ Item {
 
     property var summary: ({})
     property var track
+    property var runs: []
 
     function showCurrent() {
         page.summary = list.currentIndex >= 0 ? page.flights.summary(list.currentIndex) : ({})
         page.track = list.currentIndex >= 0 ? page.flights.track(list.currentIndex) : undefined
+        page.runs = list.currentIndex >= 0 ? page.flights.trackRuns(list.currentIndex) : []
     }
 
     // The newest flight is selected whenever the list is (re)loaded, e.g. after a flight is settled. Tracks arrive
@@ -115,6 +117,7 @@ Item {
                 visible: list.currentIndex >= 0
                 summary: page.summary
                 track: page.track
+                runs: page.runs
                 reviews: page.reviews
                 replayable: true
                 mapTileUrl: page.mapTileUrl

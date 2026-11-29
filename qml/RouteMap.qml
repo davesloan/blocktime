@@ -25,7 +25,10 @@ Rectangle {
     required property string userAgent
     // The track to draw: a geopath from FlightListModel.track(), or undefined for none.
     property var track
+    // The track in altitude bands (FlightListModel.trackRuns, D-263): [{band, path}]. Empty: one line in the accent.
+    property var runs: []
 
+    readonly property bool hasRuns: (runs ?? []).length > 0
     readonly property bool hasTiles: tileUrl !== ""
     readonly property var trackPoints: track ? track.path : []
     readonly property bool hasTrack: trackPoints.length > 0
@@ -95,10 +98,24 @@ Rectangle {
                 PluginParameter { name: "osm.mapping.prefetching_style"; value: "OneNeighbourLayer" }
             }
 
+            MapItemView {
+                id: runsView
+
+                model: root.runs
+
+                delegate: MapPolyline {
+                    required property var modelData
+
+                    line.width: Theme.routeLineWidth
+                    line.color: Theme.altitudeColours[modelData.band] ?? Theme.accent
+                    path: modelData.path
+                }
+            }
+
             MapPolyline {
                 id: line
 
-                visible: root.trackPoints.length > 1
+                visible: root.trackPoints.length > 1 && !root.hasRuns
                 line.width: Theme.routeLineWidth
                 line.color: Theme.accent
                 path: root.trackPoints
@@ -128,6 +145,7 @@ Rectangle {
                 // The custom URL map type is the last one the plugin offers.
                 map.activeMapType = map.supportedMapTypes[map.supportedMapTypes.length - 1]
                 map.addMapItem(line)
+                map.addMapItemView(runsView)
                 map.addMapItem(startDot)
                 map.addMapItem(endDot)
             }
@@ -139,9 +157,10 @@ Rectangle {
         id: plain
 
         readonly property real margin: 48
-        readonly property var points: {
+        // The projection, from the whole track's bounds: {minLat, maxLat, minLon, k, s, ox, oy}, or null.
+        readonly property var xf: {
             const pts = root.trackPoints
-            if (root.hasTiles || pts.length === 0 || width <= 2 * margin || height <= 2 * margin) return []
+            if (root.hasTiles || pts.length === 0 || width <= 2 * margin || height <= 2 * margin) return null
             let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180
             for (const p of pts) {
                 minLat = Math.min(minLat, p.latitude)
@@ -154,14 +173,46 @@ Rectangle {
             const spanX = Math.max((maxLon - minLon) * k, 1e-6), spanY = Math.max(maxLat - minLat, 1e-6)
             const s = Math.min(w / spanX, h / spanY)
             const ox = margin + (w - spanX * s) / 2, oy = margin + (h - spanY * s) / 2
-            return pts.map(p => Qt.point(ox + (p.longitude - minLon) * k * s, oy + (maxLat - p.latitude) * s))
+            return {maxLat: maxLat, minLon: minLon, k: k, s: s, ox: ox, oy: oy}
         }
+
+        function project(pts: var): var {
+            const t = plain.xf
+            if (!t) return []
+            return pts.map(p => Qt.point(t.ox + (p.longitude - t.minLon) * t.k * t.s, t.oy + (t.maxLat - p.latitude) * t.s))
+        }
+
+        readonly property var points: plain.project(root.trackPoints)
 
         anchors.fill: parent
         visible: points.length > 0
 
+        Repeater {
+            model: root.hasRuns ? root.runs : []
+
+            Shape {
+                id: runShape
+
+                required property var modelData
+
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+
+                ShapePath {
+                    strokeColor: Theme.altitudeColours[runShape.modelData.band] ?? Theme.accent
+                    strokeWidth: Theme.routeLineWidth
+                    fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap
+                    joinStyle: ShapePath.RoundJoin
+
+                    PathPolyline { path: plain.project(runShape.modelData.path) }
+                }
+            }
+        }
+
         Shape {
             anchors.fill: parent
+            visible: !root.hasRuns
             preferredRendererType: Shape.CurveRenderer
 
             ShapePath {

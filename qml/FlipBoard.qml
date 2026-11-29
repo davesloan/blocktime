@@ -15,10 +15,17 @@ import BlockTime  // explicit, so hot reload from the source folder still sees t
 Rectangle {
     id: board
 
-    required property var rows       // [{id, text, valueStart, tone, changed}]
+    required property var rows       // [{id, text, valueStart, tone, changed, tag}]
     required property int importCount
     required property bool imported
     required property string selectedId
+    // The summary flips every row in once when it's revealed (D-235); the report flips at each import.
+    property bool flipOnLoad: false
+    // An amber tag after a row that moved since the dispatch report ("+$30"); room is kept only when a row has one.
+    readonly property bool hasTags: {
+        for (const r of board.rows) if ((r.tag ?? "") !== "") return true
+        return false
+    }
 
     signal picked(string id)
 
@@ -32,6 +39,7 @@ Rectangle {
     }
 
     onImportCountChanged: Qt.callLater(board.startFlips)
+    Component.onCompleted: if (board.flipOnLoad) Qt.callLater(board.startFlips)
 
     implicitWidth: rowColumn.implicitWidth + 2 * Theme.gap12
     implicitHeight: rowColumn.implicitHeight + 2 * Theme.gap12
@@ -76,7 +84,7 @@ Rectangle {
                  : Theme.tileCost
         }
 
-        implicitWidth: tiles.implicitWidth + 2 * Theme.gap4
+        implicitWidth: tiles.implicitWidth + (board.hasTags ? Theme.boardTagWidth : 0) + 2 * Theme.gap4
         implicitHeight: tiles.implicitHeight + 2 * Theme.gap4
         radius: Theme.radiusSmall
         color: "transparent"
@@ -97,10 +105,24 @@ Rectangle {
             }
         }
 
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.gap4
+            anchors.verticalCenter: parent.verticalCenter
+            visible: board.hasTags && row.tick < 0
+            text: row.modelData.tag ?? ""
+            color: Theme.warn
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: Font.DemiBold
+        }
+
         Row {
             id: tiles
 
-            anchors.centerIn: parent
+            anchors.left: parent.left
+            anchors.leftMargin: Theme.gap4
+            anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.boardTileGap
 
             Repeater {

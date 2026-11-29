@@ -49,11 +49,13 @@ Item {
     signal fleetRequested()
     property var summary: ({})
     property var summaryTrack
+    property var summaryRuns: []
 
     function refreshSummary() {
         const row = page.showSummary ? page.flights.rowOf(page.flightSource.summaryFlightId) : -1
         page.summary = row >= 0 ? page.flights.summary(row) : ({})
         page.summaryTrack = row >= 0 ? page.flights.track(row) : undefined
+        page.summaryRuns = row >= 0 ? page.flights.trackRuns(row) : []
     }
 
     onShowSummaryChanged: refreshSummary()
@@ -165,6 +167,8 @@ Item {
                 sourceComponent: FlightSummary {
                     summary: page.summary
                     track: page.summaryTrack
+                    runs: page.summaryRuns
+                    flipOnLoad: !page.replaying
                     reviews: page.reviews
                     mapTileUrl: page.mapTileUrl
                     mapCacheDir: page.mapCacheDir

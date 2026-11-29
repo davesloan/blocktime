@@ -96,57 +96,20 @@ ColumnLayout {
     }
 
     // The money card: the ring, the board and the working.
-    Rectangle {
-        Layout.fillWidth: true
-        implicitHeight: money.implicitHeight + 2 * Theme.pagePadding
-        radius: Theme.radius
-        color: Theme.surface
-        border.color: Theme.border
-        border.width: Theme.borderWidth
+    MoneyCard {
+        rows: report.model.boardRows
+        slices: report.model.ring.slices
+        selectedId: report.model.selectedId
+        center: ({label: report.model.centerLabel, value: report.model.centerValue, sub: report.model.centerSub,
+                  tone: report.model.centerTone})
+        importCount: report.model.importCount
+        imported: report.model.imported
+        onPicked: id => report.model.select(id)
 
-        // Three columns when there's room (a maximized 1920×1080 window, D-248); in a narrower one the working goes
-        // under the ring and the board.
-        GridLayout {
-            id: money
-
-            readonly property bool wide: width >= Theme.ringSize + board.implicitWidth + Theme.workingWidth
-                                                  + 2 * Theme.pagePadding
-
-            anchors.fill: parent
-            anchors.margins: Theme.pagePadding
-            columns: wide ? 3 : 2
-            columnSpacing: Theme.pagePadding
-            rowSpacing: Theme.pagePadding
-
-            MoneyRing {
-                Layout.alignment: Qt.AlignTop
-                slices: report.model.ring.slices
-                selectedId: report.model.selectedId
-                centerLabel: report.model.centerLabel
-                centerValue: report.model.centerValue
-                centerSub: report.model.centerSub
-                centerTone: report.model.centerTone
-                onPicked: id => report.model.select(id)
-            }
-
-            FlipBoard {
-                id: board
-
-                Layout.alignment: Qt.AlignTop
-                rows: report.model.boardRows
-                importCount: report.model.importCount
-                imported: report.model.imported
-                selectedId: report.model.selectedId
-                onPicked: id => report.model.select(id)
-            }
-
-            WorkingCard {
-                Layout.columnSpan: money.wide ? 1 : 2
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: money.wide ? Theme.workingWidth : 0
-                model: report.model
-            }
+        WorkingCard {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            model: report.model
         }
     }
 

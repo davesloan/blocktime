@@ -324,6 +324,33 @@ QtObject {
     readonly property int flapColumnDelay: 2       // ticks between tiles
     // The working column, the load and the plan
     readonly property int workingWidth: 300
+
+    // The Flight Summary and the debrief (milestone 17, D-235).
+    readonly property int boardTagWidth: 64          // room for "+$30" after a board row that moved
+    // The track by share of the flight's highest altitude (D-263): the header's route line colours.
+    readonly property var altitudeColours: ({ground: arcGround, low: arcLow, middle: arcHigh, cruise: arcCruise})
+    readonly property int summaryWideWidth: 1100     // narrower, the score and progress cards go under the map
+    readonly property int summarySideWidth: 360
+    readonly property int summaryMapHeight: 340
+    readonly property color readoutBoxBg: "#D90E1116"  // the readouts over the map (85% of bg)
+    readonly property int scoreRingSize: 110
+    readonly property int scoreRingSizeLarge: 150
+    readonly property int scoreRingStroke: 12
+    readonly property int fontSizeScore: 34
+    readonly property int fontSizeScoreLarge: 48
+    readonly property int fontSizeStars: 20
+    readonly property color starOn: "#FBBF24"
+    readonly property color starOff: "#3A424D"
+    readonly property color chipBg: "#2A2112"         // the review's "to work on" chips
+    readonly property color chipBorder: "#5A3A06"
+    readonly property int debriefDetailWidth: 260     // the lamp's panel beside the checks
+    readonly property int stageBarHeight: 28
+    readonly property int checkRowHeight: 40
+    readonly property int runwayDrawingHeight: 120
+    readonly property color runwayPaint: "#E6EAF0"
+    readonly property color runwayTarmac: "#2A2E34"
+    readonly property color runwayGround: "#0B0C0E"
+    readonly property int landingTilesWidth: 520
     readonly property int acceptHeight: 56
     readonly property int fontSizeAccept: 18
     readonly property int seatStripHeight: 18
