@@ -443,12 +443,15 @@ std::string touchdownLine(const LandingFacts& f) {
                    ? std::string(", on the centreline")
                    : std::format(", {} m off the centreline", decimal(std::abs(*f.offCentrelineDm) / 10.0));
     }
-    if (f.pastThresholdM) {
-        const long ft = std::lround(*f.pastThresholdM * 3.28084 / 10.0) * 10;
-        out += ft >= 0 ? std::format(", {} ft past the threshold", thousands(static_cast<int>(ft)))
-                       : std::format(", {} ft short of the threshold", thousands(static_cast<int>(-ft)));
-    }
+    if (f.pastThresholdM) out += ", " + thresholdDistanceText(*f.pastThresholdM);
     return out;
+}
+
+std::string thresholdDistanceText(int pastThresholdM) {
+    const long ft = std::lround(pastThresholdM * 3.28084 / 10.0) * 10;
+    if (ft == 0) return "at the threshold";
+    return ft > 0 ? std::format("{} ft past the threshold", thousands(static_cast<int>(ft)))
+                  : std::format("{} ft short of the threshold", thousands(static_cast<int>(-ft)));
 }
 
 }  // namespace blocktime

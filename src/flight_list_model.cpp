@@ -367,8 +367,7 @@ QVariantMap FlightListModel::debrief(const blocktime::FlightView& f) const {
         const int pastFt = hasSpot ? static_cast<int>(std::lround(*l->pastThresholdM * 3.28084)) : 0;
         QString caption = QStringLiteral("distance not measured on this flight");
         if (hasSpot) {
-            caption = QString::fromUtf8("touchdown · ") + q(blocktime::formatNumber(std::abs(pastFt) / 10 * 10)) +
-                      (pastFt >= 0 ? " ft past the threshold" : " ft short of the threshold");
+            caption = QString::fromUtf8("touchdown · ") + q(blocktime::thresholdDistanceText(*l->pastThresholdM));
             if (l->touchdownOffCentrelineDm && std::abs(*l->touchdownOffCentrelineDm) >= 10) {
                 caption += QString::fromUtf8(" · ") + decimal1(std::abs(*l->touchdownOffCentrelineDm) / 10.0) +
                            (*l->touchdownOffCentrelineDm < 0 ? " m left" : " m right");

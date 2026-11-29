@@ -457,11 +457,13 @@ LandingFacts landingFacts(const nlohmann::json& d, int bounces, std::optional<in
     }
     if (landingRunway) {
         if (const auto* v = fields::find(*landingRunway, "runway"); v && v->is_string()) f.runway = v->get<std::string>();
-        if (const auto* v = fields::find(*landingRunway, "touchdown_past_threshold_m"); v && v->is_number()) {
-            f.pastThresholdM = whole(v->get<double>());
-        }
-        if (const auto* v = fields::find(*landingRunway, "touchdown_off_centreline_m"); v && v->is_number()) {
-            f.touchdownOffCentrelineDm = whole(v->get<double>() * 10);
+        // Outside flight_landing's CHECK (-5,000 to 10,000 m) the whole debrief couldn't be stored: drop the spot.
+        const auto* past = fields::find(*landingRunway, "touchdown_past_threshold_m");
+        const auto* off = fields::find(*landingRunway, "touchdown_off_centreline_m");
+        if (past && past->is_number() && off && off->is_number() && past->get<double>() >= -5000 &&
+            past->get<double>() <= 10000) {
+            f.pastThresholdM = whole(past->get<double>());
+            f.touchdownOffCentrelineDm = whole(off->get<double>() * 10);
         }
     }
     return f;

@@ -119,7 +119,12 @@ std::optional<TouchdownSpot> touchdownSpot(const Runway& r, bool primaryEnd, dou
     const EastNorth q = project(lat, lon, r.lat, r.lon);
     const double along = q.e * std::sin(h) + q.n * std::cos(h);  // from the centre, along the landing direction
     const double threshold = -r.lengthM / 2.0 + *displaced;
-    return TouchdownSpot{along - threshold, q.e * std::cos(h) - q.n * std::sin(h)};
+    const TouchdownSpot spot{along - threshold, q.e * std::cos(h) - q.n * std::sin(h)};
+    if (std::abs(spot.offCentrelineM) > kRunwayMaxOffCentrelineM || spot.pastThresholdM < -kTouchdownMaxShortM ||
+        along > r.lengthM / 2.0) {
+        return std::nullopt;
+    }
+    return spot;
 }
 
 std::optional<double> displacedThresholdM(const Runway& r, bool primaryEnd) {

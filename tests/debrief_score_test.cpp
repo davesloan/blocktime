@@ -465,3 +465,14 @@ TEST(DebriefScore, TouchdownLineOldFlight) {
     EXPECT_EQ(touchdownLine(landing(200)), "Smooth");
     EXPECT_EQ(touchdownLine(landing(1000)), "Very hard");
 }
+
+// Review fix: one text for the distance, rounded to 10 ft, on the score card and the drawing alike.
+TEST(DebriefScore, ThresholdDistanceText) {
+    EXPECT_EQ(thresholdDistanceText(362), "1,190 ft past the threshold");
+    EXPECT_EQ(thresholdDistanceText(360), "1,180 ft past the threshold");
+    EXPECT_EQ(thresholdDistanceText(-37), "120 ft short of the threshold");
+    EXPECT_EQ(thresholdDistanceText(-1), "at the threshold");
+    LandingFacts f = landing(562);
+    f.pastThresholdM = 362;
+    EXPECT_EQ(touchdownLine(f), "Firm, 1,190 ft past the threshold");
+}

@@ -59,12 +59,15 @@ struct TouchdownSpot {
 };
 
 // The landing threshold is the runway's end (its centre less half its LENGTH along the landing heading) moved in by
-// that end's displaced threshold. nullopt when that end's threshold wasn't read.
+// that end's displaced threshold. nullopt when that end's threshold wasn't read, or when the point isn't on that runway
+// (more than kRunwayMaxOffCentrelineM to the side, more than kTouchdownMaxShortM short, or past its far end): a
+// touch-and-go elsewhere or a wrong match must not be stored as measured.
 std::optional<TouchdownSpot> touchdownSpot(const Runway& r, bool primaryEnd, double lat, double lon);
 
 inline constexpr double kRunwayMaxOffHeadingDeg = 20.0;  // D-126
 inline constexpr double kRunwayMaxOffCentrelineM = 75.0;
 inline constexpr double kRunwayMinRollM = 300.0;
+inline constexpr double kTouchdownMaxShortM = 1000.0;
 
 // The designator is 0 none, 1 L, 2 R, 3 C; the number is zero-padded to two digits ("03", "10R").
 std::string runwayEndName(int number, int designator);

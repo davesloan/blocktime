@@ -455,3 +455,13 @@ TEST(DebriefMeasure, OldLandingHasNoSpot) {
     EXPECT_FALSE(m.landing->pastThresholdM);
     EXPECT_FALSE(m.landing->touchdownOffCentrelineDm);
 }
+
+// Review fix: a distance outside the stored column's range is dropped, so the debrief still stores (D-262).
+TEST(DebriefMeasure, LandingDropsAnOutOfRangeSpot) {
+    const nlohmann::json touchdown = {{"vs_fpm", -300.0}, {"g", 1.2}, {"ias_kt", 131.0}};
+    const nlohmann::json runway = {{"runway", "30L"}, {"touchdown_past_threshold_m", 25000.0},
+                                   {"touchdown_off_centreline_m", 1.0}};
+    const LandingFacts f = landingFacts(touchdown, 0, std::nullopt, &runway);
+    EXPECT_FALSE(f.pastThresholdM);
+    EXPECT_FALSE(f.touchdownOffCentrelineDm);
+}

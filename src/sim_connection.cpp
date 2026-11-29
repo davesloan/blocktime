@@ -154,6 +154,27 @@ constexpr const char* kThresholdFields[] = {
     "OPEN SECONDARY_THRESHOLD", "LENGTH", "ENABLE", "CLOSE SECONDARY_THRESHOLD",
     "CLOSE RUNWAY", "CLOSE AIRPORT",
 };
+// The labels a refused field's simconnect_exception carries (kept as literals: check() keeps the pointer), so a
+// threshold field can be told from the runway request's fields of the same name.
+constexpr const char* kThresholdLabels[] = {
+    "thresholds: OPEN AIRPORT",
+    "thresholds: LATITUDE",
+    "thresholds: OPEN RUNWAY",
+    "thresholds: PRIMARY_NUMBER",
+    "thresholds: PRIMARY_DESIGNATOR",
+    "thresholds: SECONDARY_NUMBER",
+    "thresholds: SECONDARY_DESIGNATOR",
+    "thresholds: OPEN PRIMARY_THRESHOLD",
+    "thresholds: primary LENGTH",
+    "thresholds: primary ENABLE",
+    "thresholds: CLOSE PRIMARY_THRESHOLD",
+    "thresholds: OPEN SECONDARY_THRESHOLD",
+    "thresholds: secondary LENGTH",
+    "thresholds: secondary ENABLE",
+    "thresholds: CLOSE SECONDARY_THRESHOLD",
+    "thresholds: CLOSE RUNWAY",
+    "thresholds: CLOSE AIRPORT",
+};
 
 enum EventId : SIMCONNECT_CLIENT_EVENT_ID { EVT_SIM = 1, EVT_PAUSE = 2, EVT_AIRCRAFT_LOADED = 3 };
 
@@ -382,8 +403,9 @@ bool SimConnection::setup() {
                                             SIMCONNECT_PERIOD_SECOND, SIMCONNECT_DATA_REQUEST_FLAG_CHANGED),
           "GSX request");
     for (const char* f : kRunwayFields) check(SimConnect_AddToFacilityDefinition(h(handle_), DEF_RUNWAYS, f), f);
-    for (const char* f : kThresholdFields) {
-        check(SimConnect_AddToFacilityDefinition(h(handle_), DEF_THRESHOLDS, f), f);
+    static_assert(std::size(kThresholdFields) == std::size(kThresholdLabels));
+    for (std::size_t i = 0; i < std::size(kThresholdFields); ++i) {
+        check(SimConnect_AddToFacilityDefinition(h(handle_), DEF_THRESHOLDS, kThresholdFields[i]), kThresholdLabels[i]);
     }
     // PMDG's broadcasts (D-159): true only when the build has the SDK header. Whether one arrives depends on the
     // aircraft loaded (and, on the 777, EnableDataBroadcast in its options file).

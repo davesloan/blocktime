@@ -245,3 +245,12 @@ TEST(RunwayMatch, NameRunwayKeepsTheRunwayAndEnd) {
     EXPECT_EQ(runwayEndName(number, designator), "10R");
     EXPECT_FALSE(nameRunway(allAirports(), {}).matched);
 }
+
+// Review fix: a touchdown that isn't on the matched runway (a touch-and-go elsewhere, a wrong match) isn't measured.
+TEST(RunwayMatch, TouchdownOffTheRunwayIsNotMeasured) {
+    const Runway r = equatorRunway();
+    EXPECT_FALSE(touchdownSpot(r, true, 200 / kMPerDegLat, -800 / kMPerDegLon));    // 200 m to the side
+    EXPECT_FALSE(touchdownSpot(r, true, 0, -40000 / kMPerDegLon));                // 38 km short
+    EXPECT_FALSE(touchdownSpot(r, true, 0, 5000 / kMPerDegLon));                  // past the far end
+    EXPECT_TRUE(touchdownSpot(r, true, 0, -2000 / kMPerDegLon));                  // 800 m short: still measured
+}

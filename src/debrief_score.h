@@ -58,6 +58,9 @@ std::string nextStarText(const LandingFacts& f, Family family);
 // The touchdown in one line (D-263): "Firm, 1.8 m left of the centreline, 1,180 ft past the threshold". The words
 // follow the stars' sink bands; the distance and side only when measured (D-262), else the roll's average offset.
 std::string touchdownLine(const LandingFacts& f);
+// The touchdown's distance from the threshold, rounded to 10 ft: "1,180 ft past the threshold", "120 ft short of the
+// threshold", "at the threshold". The score card and the debrief's drawing both use it.
+std::string thresholdDistanceText(int pastThresholdM);
 
 // The aim-point zone drawn on the debrief's runway (D-262): information only, never scored.
 inline constexpr int kAimZoneFromFt = 1000, kAimZoneToFt = 2000;
