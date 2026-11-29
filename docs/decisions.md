@@ -4359,3 +4359,62 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: copying the old file's lines after its block in into the next flight's file; closing a
   flown flight's file at the next startup (would also cut a deboarding still running across a restart); accepting it.
 
+
+## D-261 — Milestones on the flight summary, now
+- Date: 2026-11-28
+- Status: Accepted
+- Decided by: Dave (now, a small set computed from the database); Claude (the rules)
+- Area: app, design
+- Decision: The summary's "What this flight moved forward" card (D-235) lists up to three milestones, worked out from
+  the database each time they're shown and never stored, in this order: the arrival count at the airport landed at
+  ("First arrival at KSJC", then the 5th, 10th, 25th, 50th, 100th and every further 100th), "Smoothest landing in the
+  BBJ2 so far" (the lowest sink of that aircraft type's measured landings, with at least one earlier), and "Best score
+  so far" (above every earlier scored flight, with at least one earlier). "So far" means flights blocked in before
+  this one, so an old flight on Flights shows what it achieved then.
+- Why: the summary is the end of a level; small achievements make it one. Computing them keeps a changed rule (or a
+  re-score, D-160) true for every flight.
+- Alternatives considered: the card with only the hours bar and cash until rotations (Dave chose now); "first flight
+  at FL400" (cruise levels are only in the plans, left out); storing milestones as they happen.
+
+## D-262 — The touchdown on the runway, from the real threshold
+- Date: 2026-11-28
+- Status: Accepted
+- Decided by: Dave (measure from the displaced threshold read from the sim; new flights only; the aim-point zone
+  1,000–2,000 ft); Claude (a second facility request, the log fields, the storage)
+- Area: recorder, data
+- Decision: The recorder also reads each runway end's displaced threshold (the RUNWAY children `PRIMARY_THRESHOLD`
+  and `SECONDARY_THRESHOLD`, PAVEMENT `LENGTH` and `ENABLE`) with a facility request of its own, logged as
+  `airport_thresholds`, so a refused field can't lose the runways. At taxi in, `landing_runway` gains the touchdown's
+  distance past the landing threshold (`touchdown_past_threshold_m`, negative when short) and its signed offset from
+  the centreline (`touchdown_off_centreline_m`, right positive), when that end's threshold was read. Migration 14 stores
+  them with the runway's name in `flight_landing`; older flights keep NULL (stored measurements aren't rewritten,
+  D-160). Information only, never scored (D-122). The debrief draws an aim-point zone 1,000–2,000 ft past the threshold.
+- Why: the sim's runway LENGTH includes displaced thresholds, so measuring from the pavement end is wrong by the
+  displacement (about 1,800 ft at KSAN 27). The fields have never been read: the first flight on 0.20.0 checks them.
+- Alternatives considered: from the runway's end, labelled so; leaving the distance out; backfilling old flights from
+  their logs.
+
+## D-263 — Milestone 17's plan: the calls
+- Date: 2026-11-28
+- Status: Proposed
+- Decided by: Claude
+- Area: app, design
+- Decision: (`docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`, "Calls made in this plan")
+  - The track's colours by share of the flight's highest altitude: below 10% red, below 40% yellow, below 80% green,
+    else blue.
+  - The settled workings are worked out again from the accepted breakdown with the stored block time and fuel
+    (`settleAccepted`), not stored twice; a disagreement with the ledger shows the ledger's lines without workings or
+    tags. Flights settled before dispatch say "Settled before the dispatch report: no working kept."
+  - What moved: crew and maintenance by minutes against the plan's block time, fuel by pounds added against the plan's,
+    the profit against the dispatch report's; a cost's tag is the change in what was paid.
+  - Readouts: BLOCK against the plan's block time; FUEL USED against SimBrief's taxi + enroute burn; OUT · IN in UTC
+    with the plan's cruise level and the flown distance; amber when over the plan.
+  - Hours and cash on the progress card as of the flight (the flights blocked in up to it; the ledger up to its last
+    line).
+  - Touchdown words by the stars' sink bands: Smooth, Soft, Firm, Hard, Very hard; under 1 m off is "on the
+    centreline".
+  - The lamps' short names and rule texts (the plan's Task 5 table); the landing drawing shows the first 3,000 ft to
+    scale, 45 m wide; a flight without a debrief shows "No debrief for this flight".
+- Why: each has a plausible alternative a later session might otherwise change by accident.
+- Alternatives considered: absolute altitude bands (a short hop would never show blue); storing the settled
+  quantities; the cash today on every old flight.

@@ -260,8 +260,9 @@ its own plan in `docs/plans/` first.
    last `flight_finished`.
 4. **Milestone 17 — the summary and the debrief restyled** (`docs/dispatch.md`, D-235). The map with the altitude
    track, the score and "what this flight moved forward" cards, the settled money with its changes from the dispatch
-   report, the debrief with Claude's review (…more), the checks as lamps under the stages, and the landing. Which
-   milestones the summary shows is settled in its plan.
+   report, the debrief with Claude's review (…more), the checks as lamps under the stages, and the landing. Planned
+   (`docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`): milestones computed from the database (D-261), the
+   touchdown measured from the displaced threshold read from the sim (D-262).
 5. **Milestone 18 — the money item** (D-216 to D-221). Fares towards real ones, the lease charged by use, the
    flights-per-month setting (default 20). A short brainstorm first to set the numbers, checked against Dave's real
    flights; after milestone 16, since the dispatch report shows every line's working. A per-use lease needs the

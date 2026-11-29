@@ -22,6 +22,32 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-28 — Milestone 17 planned: the summary and the debrief restyled
+
+**Done (with Dave, no code):**
+- The plan: `docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`, thirteen tasks: the spec; displaced
+  thresholds from the sim; the touchdown on the runway; migration 14 (schema 14); the debrief's lamps, rules, score
+  working and next-star line in core; the track in altitude bands; the readouts, hours and cash as of the flight;
+  milestones; the settled money with what moved since dispatch; `FlightListModel::summary`'s new parts; the shared
+  money card and the summary restyled; the debrief page; docs, 0.20.0 and the review.
+- D-261 (Dave): milestones now, at most three, computed from the database: the arrival count at an airport, the
+  smoothest landing in the type so far, the best score so far.
+- D-262 (Dave): the touchdown's distance past the real (displaced) threshold, read from the sim with a facility
+  request of its own and stored from 0.20.0 on; the aim-point zone 1,000–2,000 ft.
+- Found while planning: the sim's runway LENGTH includes displaced thresholds; the RUNWAY facility has
+  `PRIMARY_THRESHOLD` / `SECONDARY_THRESHOLD` children (PAVEMENT: `LENGTH`, `WIDTH`, `ENABLE`), never read yet. The
+  stored landing has only the roll's average centreline offset, unsigned, and no runway name.
+
+**Unverified:** the threshold fields' values and the order the PAVEMENT records come in (Dave's first flight on
+0.20.0 checks them, the plan's Task 13 step 4).
+
+**Dave's call:** D-263 (Proposed), the plan's calls: altitude colours by share of the highest altitude; settled
+workings worked out again, not stored; how "what moved" is worded and tagged; the readouts against SimBrief's taxi +
+enroute burn; hours and cash as of the flight; touchdown words; the lamps' short names and rule texts; the drawing's
+scale; "No debrief for this flight".
+
+**Next step:** build milestone 17 from the plan, in a new session (D-121).
+
 ## 2026-11-28 — Milestone 16b built: one log file per flight, Start Recording (0.19.0)
 
 **Done** (plan `docs/plans/2026-11-28-milestone-16b-flight-logs.md`, revised with Dave before building: the split by
