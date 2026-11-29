@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <set>
 #include <string>
@@ -20,6 +21,7 @@
 #include "flight_events.h"
 #include "accepted_breakdown.h"
 #include "flight_settlement.h"
+#include "flight_milestones.h"
 #include "flight_summary.h"
 #include "log_fixture.h"
 #include "settlement_coordinator.h"
@@ -1075,4 +1077,112 @@ TEST_F(Settlement, HoursAndCashAsOfAFlight) {
     EXPECT_NEAR(*hoursFlownAsOf(db_, "later"), 10236 / 3600.0 + 2.0, 1e-6);
     EXPECT_EQ(cashAfterFlight(db_, kOut), cashThen);
     EXPECT_EQ(cashCents(db_), cashThen - 50000);
+}
+
+// D-261: milestones, worked out from the flights. One flight is settled for real; the history around it is copies of
+// its row with other ids, airports and times, measured by hand.
+class Milestones : public Settlement {
+protected:
+    void SetUp() override {
+        Settlement::SetUp();
+        const auto id = planDelivery();
+        writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+        std::string error;
+        ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+        ASSERT_TRUE(db_.exec("DELETE FROM flight_debrief", &error)) << error;  // measured by hand below
+    }
+
+    // A copy of the settled flight, blocked in `day` days after it, landing at `arrival`.
+    void copy(const std::string& logId, int day, const std::string& arrival = "KSAN") {
+        std::string error;
+        const std::string in = std::format("2026-12-{:02}T12:00:00Z", day);
+        const std::string out = std::format("2026-12-{:02}T10:00:00Z", day);
+        ASSERT_TRUE(db_.exec("DROP TABLE IF EXISTS temp.later; CREATE TEMP TABLE later AS SELECT * FROM flight LIMIT 1;"
+                             "UPDATE later SET flight_id = NULL, log_flight_id = '" + logId + "', block_out_at = '" +
+                                 out + "', block_in_at = '" + in + "', arrival_airport_id = (SELECT airport_id FROM"
+                                 " airport WHERE icao_code = '" + arrival + "');"
+                                 "INSERT INTO flight SELECT * FROM later;",
+                             &error))
+            << error;
+    }
+
+    // Measures a flight: a landing at `vsFpm`, and `missed` of the checks missed (beacon late first).
+    void measure(const std::string& logId, int vsFpm, int missed = 0) {
+        FlightMeasurements m;
+        m.values = {{"beacon_late_s", missed > 0 ? 100 : 0}, {"taxi_max_kt", missed > 1 ? 60 : 20}};
+        for (const char* p : kCheckParts) {
+            if (std::string_view(p) != "beacon_late_s" && std::string_view(p) != "taxi_max_kt") {
+                m.skipped.push_back({p, "no_pmdg_data"});
+            }
+        }
+        LandingFacts f;
+        f.vsFpm = vsFpm;
+        f.gHundredths = 120;
+        f.iasKt = 140;
+        m.landing = f;
+        std::string error;
+        const std::int64_t flightId = integer("SELECT flight_id FROM flight WHERE log_flight_id = '" + logId + "'");
+        ASSERT_TRUE(writeMeasurements(db_, flightId, m, &error)) << error;
+    }
+
+    std::string type() {
+        return text("SELECT t.code FROM flight f JOIN airplane a USING (airplane_id) JOIN aircraft_type t"
+                    " USING (aircraft_type_id) WHERE f.log_flight_id = '" + std::string(kOut) + "'");
+    }
+};
+
+TEST_F(Milestones, FirstArrival) {
+    EXPECT_EQ(flightMilestones(db_, kOut), (std::vector<std::string>{"First arrival at KSAN"}));
+}
+
+TEST_F(Milestones, TenthArrival) {
+    for (int day = 1; day <= 9; ++day) copy("f" + std::to_string(day), day);
+    EXPECT_EQ(flightMilestones(db_, "f8"), std::vector<std::string>{});  // the ninth
+    EXPECT_EQ(flightMilestones(db_, "f9"), (std::vector<std::string>{"10th arrival at KSAN"}));
+    EXPECT_EQ(flightMilestones(db_, "f4"), (std::vector<std::string>{"5th arrival at KSAN"}));
+}
+
+TEST_F(Milestones, DiversionCountsWhereLanded) {
+    copy("diverted", 1, "KSHT");
+    EXPECT_EQ(flightMilestones(db_, "diverted"), (std::vector<std::string>{"First arrival at KSHT"}));
+}
+
+TEST_F(Milestones, SmoothestInType) {
+    measure(kOut, 400);
+    copy("smoother", 1);
+    measure("smoother", 300);
+    copy("firmer", 2);
+    measure("firmer", 500);
+    EXPECT_EQ(flightMilestones(db_, kOut), (std::vector<std::string>{"First arrival at KSAN"}));  // alone in its type
+    const auto m = flightMilestones(db_, "smoother");
+    EXPECT_NE(std::find(m.begin(), m.end(), "Smoothest landing in the " + type() + " so far"), m.end());
+    const auto f = flightMilestones(db_, "firmer");
+    EXPECT_EQ(std::find(f.begin(), f.end(), "Smoothest landing in the " + type() + " so far"), f.end());
+}
+
+TEST_F(Milestones, BestScore) {
+    measure(kOut, 300, 2);  // 100 − 12 − 4 = 84
+    copy("better", 1);
+    measure("better", 300, 1);  // 90
+    copy("worse", 2);
+    measure("worse", 300, 2);
+    const auto b = flightMilestones(db_, "better");
+    EXPECT_NE(std::find(b.begin(), b.end(), "Best score so far"), b.end());
+    const auto w = flightMilestones(db_, "worse");
+    EXPECT_EQ(std::find(w.begin(), w.end(), "Best score so far"), w.end());
+}
+
+TEST_F(Milestones, AtMostThreeInOrder) {
+    measure(kOut, 400, 2);
+    for (int day = 1; day <= 4; ++day) copy("f" + std::to_string(day), day);
+    measure("f4", 200, 0);  // the 5th arrival, the smoothest and the best score
+    EXPECT_EQ(flightMilestones(db_, "f4"), (std::vector<std::string>{"5th arrival at KSAN",
+                                                                      "Smoothest landing in the " + type() + " so far",
+                                                                      "Best score so far"}));
+}
+
+TEST_F(Milestones, UnmeasuredFlight) {
+    copy("later", 1, "KSHT");
+    EXPECT_EQ(flightMilestones(db_, "later"), (std::vector<std::string>{"First arrival at KSHT"}));
+    EXPECT_TRUE(flightMilestones(db_, "no such flight").empty());
 }
