@@ -22,6 +22,71 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-28 — Milestone 17 built: the summary and the debrief restyled (0.20.0)
+
+**Done** (plan `docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`, fourteen tasks; D-261 to D-264):
+- **The Flight Summary** as the canvas board `Summary`: the map with the track in altitude colours and BLOCK, FUEL
+  USED and OUT · IN against the plan; the score card; "what this flight moved forward" (hours toward the next slot,
+  milestones, cash, all as of that flight); the settled money on the dispatch report's ring and board, with an amber
+  tag on each line that moved since dispatch and the reason in its working. The board flips in once on Settle Up.
+- **The debrief page** as the board `Debrief`, in place of the summary: the score with how it was reached and the
+  last-10 average, Claude's review with "…more" and its work-on chips, the checks as lamps under the six stages (click
+  one for what was measured and what passes), the landing on a drawn runway with tiles and what the next star needs.
+- **Milestones** (D-261): first and 5th/10th/25th/50th/every 100th arrival at an airport, smoothest landing in the
+  type so far, best score so far; computed, never stored.
+- **The touchdown on the runway** (D-262): the recorder reads each runway end's displaced threshold with a second
+  facility request (`airport_thresholds`), logs the touchdown's distance past the threshold and its side of the
+  centreline in `landing_runway`, and migration 14 (schema 14) stores them with the runway's name. Aim-point zone
+  1,000–2,000 ft. Old flights keep NULL.
+- **Local times on every screen** (D-264): Flights, the summary, the debrief, the dispatch report's plan time, the
+  stage lines. Storage, the log and Claude's input stay UTC.
+- The money card is shared with the dispatch report (`MoneyCard.qml`, `money_card_qml.h`).
+
+**Working / verified:** debug and release build with no warnings; 1,209 tests pass in both; qmllint shows only
+ReplayBar's old info line. Migration dry run with the release build on a scratch copy of Dave's airline: schema 13 →
+14, `blocktime.before-schema-14.db` made, `foreign_key_check` empty, `integrity_check` ok, ledger total unchanged
+($3,367,815). `blocktime-debrief` on flight 9 still prints score 88. `--grab` pictures of Flights' summary (1920×1010
+and 1920×1900), the debrief page (opened by default for one grab, then restored) and the dispatch report on a scratch
+planned flight (unchanged, "GENERATED 8:57 AM").
+
+**Review (one fresh reviewer, one fix pass):** no critical issues; it agreed with every ruling. Fixed with tests that
+failed first: a touchdown off the matched runway (a touch-and-go elsewhere, a wrong match) could log kilometres and
+make `flight_landing`'s CHECK refuse the row, losing the whole debrief: `touchdownSpot` now measures only a point on
+the runway and `landingFacts` drops an out-of-range value. The score card and the drawing now share one distance text
+("at the threshold" for under 5 ft). The threshold fields got their own exception labels (no test: sim code).
+**Deferred minors:** PAVEMENT record order assumed (primary, then secondary); `flightMilestones` reloads every
+measurement per summary; a few look values hard-coded (aim-zone fill, the debrief's 300 px score column, the SINK
+tile's 240); FUEL USED against taxi + enroute burn leaves out taxi-in fuel, so a flight flown to plan usually reads
+amber; altitude bands use MSL, so taxiing at a high field reads "low"; `flight_landing.runway` is `''` on flights
+measured before migration 14 though their logs have it; a few small helpers duplicated.
+
+**Rulings while building** (in the plan's ledger; each a small call): `RunwayName::matched` (the plan's `runway` was
+taken); the landing roll's first point stands in for a touchdown in replays; count words to "fourteen"; the G cap named
+only when it cut the stars; Claude's input stays UTC (D-264 amended); one display zone, pinned to UTC in the tests; the
+settled workings rebuilt from the stored block time (a rare $5-boundary miss falls back to the ledger's lines); a lone
+first track point starts the next run; a lamp's result is "Passed" / "Missed · −6" with the measurement below; the
+summary's side column goes under the map below 1,100 px; no touchdown dot on old flights.
+
+**Unverified (no sim, no clicks in a grab):** the threshold fields themselves, Your Flight's summary stage and its
+flip, and every click (ring and board selection, Debrief →, ← Summary, lamps, …more). On Dave's next flight he
+should see:
+1. BlockTime shows v0.20.0 and migrates (backup `before-schema-14`). Flights lists times as "9:22 AM", not "17:22Z".
+2. At the gate, `events\between` (or the flight's file) has an `airport_thresholds` line for the origin and
+   destination. A runway end with a displaced threshold (check the airport diagram) shows a non-zero `length_m` with
+   a non-zero `enable`; the others 0. If every value is 0, they sit on the wrong end, or a `simconnect_exception`
+   names a "thresholds: …" field, tell Claude.
+3. After landing, `landing_runway` has `touchdown_past_threshold_m` and `touchdown_off_centreline_m`.
+4. Settle Up: the map's track in red, yellow, green and blue; BLOCK and FUEL USED against the plan (FUEL USED likely
+   amber by the taxi-in fuel); the score card's line ("Firm, 1.8 m left of the centreline, 1,180 ft past the
+   threshold"); the hours bar, milestones and cash; the board flips in once; moved lines carry amber tags, and
+   clicking one says why.
+5. Debrief →: the score's working, the review with "…more", the lamps under the stages (click one), the landing with
+   the dot in or near the 1,000–2,000 ft zone. ← Summary goes back.
+
+**Next step:** Dave's next flight checks the list above; then close milestone 17 and push `main` (D-121).
+
+---
+
 ## 2026-11-28 — Milestone 17 planned: the summary and the debrief restyled
 
 **Done (with Dave, no code):**
