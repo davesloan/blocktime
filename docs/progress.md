@@ -83,7 +83,12 @@ should see:
 5. Debrief →: the score's working, the review with "…more", the lamps under the stages (click one), the landing with
    the dot in or near the 1,000–2,000 ft zone. ← Summary goes back.
 
-**Next step:** Dave's next flight checks the list above; then close milestone 17 and push `main` (D-121).
+**Closed (2026-11-29):** Dave approved every call made while building (D-265, the rulings above) and closed
+milestone 17 before flying it; `main` is pushed. The next-flight list above still stands as unverified: the threshold
+fields, the touchdown spot, Your Flight's summary stage and its flip, and the clicks.
+
+**Next step:** fly on 0.20.0 and check the list above (Claude fixes what looks odd from the log); then milestone 18 (the
+money item, D-216 to D-221) in a new session, starting with its short brainstorm.
 
 ---
 

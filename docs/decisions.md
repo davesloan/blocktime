@@ -4434,3 +4434,29 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: Dave: "it would be a nice record of when I actually flew the flight in the sim." The flight's date is his day,
   not UTC's (a late evening flight was showing the next day).
 - Alternatives considered: UTC with a Z, as aviation does (what Flights showed); the airports' local times.
+
+## D-265 — Milestone 17's build: the calls
+- Date: 2026-11-28
+- Status: Accepted (Dave, 2026-11-29: "mark calls made as approved")
+- Decided by: Claude, approved by Dave
+- Area: app, recorder, data
+- Decision: The calls made while building milestone 17 (its plan's ledger, the review's fix pass):
+  - `RunwayName::matched` and `primaryEnd` carry the runway and end the roll matched (the plan's `runway` name was
+    already the string field).
+  - Without a sim-frame touchdown (the replay fixtures) the landing roll's first point stands in for it.
+  - A touchdown off the matched runway (more than 75 m to the side, more than 1,000 m short, or past its far end) isn't
+    measured, and `landingFacts` drops a distance outside `flight_landing`'s CHECK, so the debrief always stores.
+  - The threshold request's fields carry their own exception labels ("thresholds: primary LENGTH").
+  - The score breakdown counts in words up to "fourteen"; the next-star line names the G cap only when it cut the
+    stars; one distance text ("1,180 ft past the threshold", "at the threshold") for the score card and the drawing.
+  - One display zone (`displayZone()`, the PC's), pinned to UTC in both test programs.
+  - The settled workings are rebuilt from the stored block time; a rare miss at a $5 boundary falls back to the
+    ledger's lines without workings ("The working couldn't be rebuilt for this flight.").
+  - A lone first track point starts the next altitude run.
+  - A lamp's result reads "Passed", "Missed · −6" or "Not checked", with the measurement under it.
+  - The summary's side column goes under the map below 1,100 px of summary width.
+  - Flights measured before 0.20.0 get no touchdown dot; the caption gives the roll's average offset.
+  - A lamp without a name is only its bezel; the old debrief panel and check list are removed.
+- Why: each has a plausible alternative a later session might otherwise undo by accident.
+- Alternatives considered: the plan's own versions (a greyed dot at the threshold, "Passed · 4 s", a 1,500 px
+  threshold, digits after ten, the G cap always named).
