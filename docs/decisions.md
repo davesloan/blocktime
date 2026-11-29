@@ -4396,7 +4396,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-263 — Milestone 17's plan: the calls
 - Date: 2026-11-28
-- Status: Proposed (OUT · IN in UTC superseded by D-264)
+- Status: Accepted (Dave, 2026-11-28: "the other calls are approved"; OUT · IN in UTC superseded by D-264)
 - Decided by: Claude
 - Area: app, design
 - Decision: (`docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`, "Calls made in this plan")

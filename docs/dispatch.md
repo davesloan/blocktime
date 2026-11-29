@@ -143,9 +143,10 @@ Shown when Settle Up is clicked (and on Flights for a selected flight, without t
   - **Score:** the score in a ring, the landing stars, `−562 fpm · 1.41 G`, a line about the touchdown (firmness,
     centreline, distance past the threshold) and a **Debrief →** button.
   - **What this flight moved forward:** hours flown with this flight's share, as a bar to the next slot (D-131);
-    small milestones; the new cash balance with this flight's result. **Milestones are new** (nothing records them
-    yet): examples are "10th arrival at KSJC", "first flight at FL400", "smoothest landing in the BBJ2 so far". Which
-    ones, and whether they come in this milestone or later, is open; later, rotation progress ("2 of 4 legs toward
+    small milestones; the new cash balance with this flight's result. **Milestones (D-261)**, computed from the
+    database whenever shown, at most three in this order: the arrival count at the airport landed at ("First arrival
+    at KSJC", then the 5th, 10th, 25th, 50th, 100th and every further 100th), "Smoothest landing in the BBJ2 so far"
+    and "Best score so far" (each needing an earlier flight to beat). Later, rotation progress ("2 of 4 legs toward
     the San Diego rotation", D-075) goes here too.
 - **Money:** the dispatch report's ring, board and working, with the settled amounts. A row that differs from the
   accepted breakdown gets an amber tag beside it (`+$30`, profit `−$60`), and its working says why ("+$30 vs the
@@ -166,7 +167,8 @@ Flights shows it too.
   with none says so. Clicking a lamp shows on the right what was measured and what passes ("Landing lights came on
   100 s after passing 10,000 ft on the way down: 40 s past the minute allowed"), the points, or why it wasn't checked.
   The stage each check belongs to follows its window in `debrief.md` §2.
-- **The landing:** a top-down runway with the threshold, the aim-point zone and the touchdown marked (distance past the
+- **The landing:** a top-down runway with the threshold, the aim-point zone (1,000–2,000 ft past the threshold,
+  D-262) and the touchdown marked (distance past the
   threshold, metres off the centreline, `debrief.md` §3's information), the stars and the points, then tiles for
   sink, G, bounce, speed against VREF, pitch, bank and wind with its crosswind, and a line on what the next star needs.
 
@@ -189,7 +191,7 @@ Flights shows it too.
 - **Fully loaded** in the load rolling (§9): every seat; cargo to max payload after bags, trimmed as §9 step 5 says.
   The flights-per-month setting that hides it at 30+ (D-220) comes with the money item; until then it's always offered
   on free flights.
-- **Milestones**, if they come in this milestone: computed from the flights in the database, not stored.
+- **Milestones** (D-261): computed from the flights in the database, not stored.
 - **QML:** the ring (a `Shape` or `Canvas` with an arc per line), the board (from `FlipCard`), the lamps (the in-flight
   panel's `Lamp`), the stage bar (the header's). Hover lift on the ring is a short transition, not a running animation.
 

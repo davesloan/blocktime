@@ -142,6 +142,12 @@ Rules that apply to every check:
 Shown in its own section: sink rate, G, bounces, pitch, bank, speed against VREF, wind and its crosswind component
 (from the `landing_runway` heading), plus the centreline and heading offsets as information (D-122).
 
+**Where the wheels touched (D-262, from 0.20.0):** the touchdown's distance past the landing threshold (negative when
+short of it) and its offset from the centreline (right of the landing direction positive), measured from the sim's
+displaced threshold for that runway end (`airport_thresholds`). Information only, never scored. Flights settled
+before 0.20.0, or landing on a runway whose threshold wasn't read, have neither; the debrief then shows the roll's
+average centreline offset only.
+
 **Stars (0–5, whole stars, Claude's proposal, D-158):**
 
 1. **From the sink rate:** ≤ 240 fpm ★5; ≤ 360 ★4; ≤ 600 ★3; ≤ 900 ★2; ≤ 1,200 ★1; above ★0.
@@ -209,7 +215,8 @@ lands ★3: 100 − 30 − 8 = **62**. (The spike itself missed check 6: measure
 
 ## 6. Where it shows
 
-> **Restyled after the MVP:** `docs/dispatch.md` (D-235) redesigns the debrief's screen; not built yet.
+> **Restyled after the MVP:** `docs/dispatch.md` (D-235) redesigns the debrief's screen, built in milestone 17. The
+> text below is the MVP's layout.
 
 **The Flight Summary** (Live at block in, and Flights for any flight with checks):
 
