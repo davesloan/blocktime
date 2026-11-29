@@ -16,15 +16,10 @@
 
 #include <nlohmann/json.hpp>
 
+#include "log_line.h"
 #include "open_flight.h"
 
 namespace blocktime {
-
-struct LogLine {
-    std::chrono::system_clock::time_point ts;  // when the line was written (telemetry has no data.time)
-    std::string type;
-    nlohmann::json data;
-};
 
 // How far before block out the lines start: the beacon and engine state before the push (debrief check 1).
 inline constexpr std::chrono::minutes kFlightLeadIn{30};

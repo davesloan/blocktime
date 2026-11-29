@@ -108,6 +108,7 @@ add_library(blocktime-core STATIC
   src/touchdown_capture.cpp
   src/cockpit_monitor.cpp
   src/flight_events.cpp
+  src/flight_logs.cpp
   src/telemetry_json.cpp
   src/feed_text.cpp
   src/flight_replay.cpp
@@ -234,6 +235,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/gsx_timeline_test.cpp
     tests/cockpit_monitor_test.cpp
     tests/flight_events_test.cpp
+    tests/flight_logs_test.cpp
     tests/telemetry_json_test.cpp
     tests/feed_text_test.cpp
     tests/flight_replay_test.cpp
