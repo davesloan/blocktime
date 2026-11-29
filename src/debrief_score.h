@@ -13,13 +13,18 @@
 #include <vector>
 
 #include "debrief_measure.h"
+#include "flight_stages.h"
 
 namespace blocktime {
 
 enum class CheckState { Passed, Missed, NotChecked };
 
 struct CheckOutcome {
-    std::string label;   // "Beacon on before pushback"
+    std::string id;          // "beacon", stable across versions (milestone 17)
+    std::string label;       // "Beacon on before pushback"
+    std::string shortLabel;  // "Beacon before push": a lamp's name on the debrief page
+    Stage stage = Stage::PreDeparture;  // the dashboard stage its window falls in (docs/debrief.md section 2)
+    std::string rule;        // "Passes at 10 s or less.", from the tolerances in debrief_score.cpp
     std::string detail;  // "2 min 43 s late"; a not-checked check's reason ("No PMDG data")
     CheckState state = CheckState::NotChecked;
     int points = 0;      // 0, or when missed -6 (-2 for the APU at the gate, D-172)
@@ -44,6 +49,18 @@ struct Averages {
 Averages averages(const std::vector<ScoredFlight>& newestFirst);
 
 std::string starsText(int stars);  // "★★★☆☆"
+
+// How the score was reached (D-235): "100 − 6 for one missed check − 8 for a ★3 landing".
+std::string scoreBreakdown(const ScoredFlight& s);
+// What the next star needs and what else took stars off: "★5 needs 240 fpm or less, ★4 360 or less. Nothing else
+// took a star off."; "Top marks." at five stars.
+std::string nextStarText(const LandingFacts& f, Family family);
+// The touchdown in one line (D-263): "Firm, 1.8 m left of the centreline, 1,180 ft past the threshold". The words
+// follow the stars' sink bands; the distance and side only when measured (D-262), else the roll's average offset.
+std::string touchdownLine(const LandingFacts& f);
+
+// The aim-point zone drawn on the debrief's runway (D-262): information only, never scored.
+inline constexpr int kAimZoneFromFt = 1000, kAimZoneToFt = 2000;
 
 // The touchdown pitch, nose up positive, from the sim's value (LandingFacts::simPitchTenths). nullopt: not logged.
 std::optional<int> pitchUpTenths(const LandingFacts& f);

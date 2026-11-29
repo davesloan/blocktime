@@ -313,3 +313,155 @@ TEST(DebriefScore, OldDestinationBaroPartStillScores) {
     m.skipped.push_back({"destination_baro_off_tenths", "diverted"});
     EXPECT_EQ(check(scoreFlight(m), "Destination altimeter").detail, "Diverted");
 }
+
+// Milestone 17 (D-235, D-263): what the debrief page shows for each check, the score's working and the landing.
+namespace {
+
+const char* kSpikeDir = BLOCKTIME_SOURCE_DIR "/tests/data/flight-klas-ksan";
+const char* kSpikeFlight = "2026-11-24T23:53:16.837Z";
+
+LandingFacts landing(int vsFpm, int g = 141) {
+    LandingFacts f;
+    f.vsFpm = vsFpm;
+    f.gHundredths = g;
+    f.iasKt = 140;
+    f.vrefKt = 140;
+    f.headingTrueDeg = 270;
+    f.windDirDeg = 270;
+    f.windKt = 5;
+    f.simPitchTenths = -45;
+    f.bankTenths = 10;
+    return f;
+}
+
+}  // namespace
+
+TEST(DebriefScore, ChecksCarryStageAndShortLabel) {
+    const ScoredFlight s = scoreFlight(measureFlight(loadFlightEvents(kSpikeDir, kSpikeFlight), false));
+    ASSERT_EQ(s.checks.size(), 14u);
+    EXPECT_EQ(s.checks[0].id, "beacon");
+    EXPECT_EQ(s.checks[0].shortLabel, "Beacon before push");
+    EXPECT_EQ(s.checks[0].stage, Stage::PreDeparture);
+    EXPECT_EQ(s.checks[0].rule, "Passes at 10 s or less.");
+    EXPECT_EQ(s.checks[12].id, "apu_off");
+    EXPECT_EQ(s.checks[12].stage, Stage::Climb);
+    EXPECT_EQ(s.checks[10].id, "stable");
+    EXPECT_EQ(s.checks[10].stage, Stage::Arrival);
+    for (const auto& c : s.checks) {
+        EXPECT_FALSE(c.rule.empty()) << c.id;
+        EXPECT_FALSE(c.shortLabel.empty()) << c.id;
+    }
+}
+
+TEST(DebriefScore, OldDestinationAltimeterKeepsItsRule) {
+    FlightMeasurements m = clean();
+    std::erase_if(m.values, [](const CheckValue& v) { return v.part == "destination_baro_late_s"; });
+    m.values.push_back({"destination_baro_off_tenths", 3});
+    EXPECT_EQ(scoreFlight(m).checks[8].rule, "Passes within 1 hPa.");
+    EXPECT_EQ(scoreFlight(clean()).checks[8].rule, "Passes at 60 s or less.");
+}
+
+TEST(DebriefScore, BreakdownOneMissAndThreeStars) {
+    FlightMeasurements m = clean();
+    set(m, "beacon_late_s", 100);
+    m.landing = landing(562);
+    EXPECT_EQ(scoreBreakdown(scoreFlight(m)), "100 − 6 for one missed check − 8 for a ★3 landing");
+}
+
+TEST(DebriefScore, BreakdownSpike) {
+    const ScoredFlight s = scoreFlight(measureFlight(loadFlightEvents(kSpikeDir, kSpikeFlight), false));
+    EXPECT_EQ(scoreBreakdown(s), "100 − 30 for five missed checks − 8 for a ★3 landing");
+}
+
+TEST(DebriefScore, BreakdownApuGateCountsTwo) {
+    FlightMeasurements m = clean();
+    set(m, "apu_on_at_shutdown", 0);
+    EXPECT_EQ(scoreBreakdown(scoreFlight(m)), "100 − 2 for one missed check");
+}
+
+TEST(DebriefScore, BreakdownClean) {
+    EXPECT_EQ(scoreBreakdown(scoreFlight(clean())), "100: no missed checks and a ★5 landing");
+}
+
+TEST(DebriefScore, BreakdownNoLanding) {
+    FlightMeasurements m = clean();
+    set(m, "beacon_late_s", 100);
+    m.landing.reset();
+    EXPECT_EQ(scoreBreakdown(scoreFlight(m)), "100 − 6 for one missed check; no landing logged");
+}
+
+TEST(DebriefScore, BreakdownFloored) {
+    FlightMeasurements m = clean();
+    for (const char* p : {"beacon_late_s", "belts_off_departure_s", "over_250_s", "std_late_s", "belts_off_descent_s",
+                          "landing_lights_off_s", "strobes_on_after_landing_s", "apu_on_after_transition_s"}) {
+        set(m, p, 999);
+    }
+    set(m, "taxi_max_kt", 60);
+    set(m, "origin_baro_off_tenths", 50);
+    set(m, "takeoff_strobes", 0);
+    set(m, "destination_baro_late_s", 999);
+    set(m, "stable_gear_down", 0);
+    m.landing = landing(1500);
+    EXPECT_EQ(scoreBreakdown(scoreFlight(m)),
+              "100 − 78 for thirteen missed checks − 30 for a ★0 landing (never below 0)");
+}
+
+TEST(DebriefScore, NextStarSpike) {
+    LandingFacts f = landing(591, 147);
+    EXPECT_EQ(nextStarText(f, Family::B737), "★5 needs 240 fpm or less, ★4 360 or less. Nothing else took a star off.");
+}
+
+TEST(DebriefScore, NextStarNamesBounce) {
+    LandingFacts f = landing(300);
+    f.bounces = 1;
+    EXPECT_EQ(nextStarText(f, Family::B737), "★5 needs 240 fpm or less. A bounce took a star off.");
+}
+
+TEST(DebriefScore, NextStarNamesEveryOtherRule) {
+    LandingFacts f = landing(200);
+    f.bounces = 2;
+    f.bankTenths = 60;
+    f.simPitchTenths = -90;  // 9° nose up
+    f.iasKt = 155;
+    EXPECT_EQ(nextStarText(f, Family::B737),
+              "2 bounces took 2 stars off. Bank above 5° took a star off. Pitch outside 0–8° took a star off. "
+              "Speed outside VREF ±10 kt took a star off.");
+    EXPECT_NE(nextStarText(f, Family::B777).find("Pitch outside 0–7.5°"), std::string::npos);
+}
+
+TEST(DebriefScore, NextStarNamesTheGCapOnlyWhenItCut) {
+    EXPECT_EQ(nextStarText(landing(200, 180), Family::B737), "1.7 G or more capped it at ★2.");
+    EXPECT_EQ(nextStarText(landing(700, 180), Family::B737),
+              "★5 needs 240 fpm or less, ★4 360 or less, ★3 600 or less. Nothing else took a star off.");
+}
+
+TEST(DebriefScore, NextStarTopMarks) { EXPECT_EQ(nextStarText(landing(200), Family::B737), "Top marks."); }
+
+TEST(DebriefScore, TouchdownLineMeasured) {
+    LandingFacts f = landing(562);
+    f.pastThresholdM = 360;
+    f.touchdownOffCentrelineDm = -18;
+    EXPECT_EQ(touchdownLine(f), "Firm, 1.8 m left of the centreline, 1,180 ft past the threshold");
+}
+
+TEST(DebriefScore, TouchdownLineOnCentreline) {
+    LandingFacts f = landing(300);
+    f.pastThresholdM = 400;
+    f.touchdownOffCentrelineDm = 4;
+    EXPECT_EQ(touchdownLine(f), "Soft, on the centreline, 1,310 ft past the threshold");
+}
+
+TEST(DebriefScore, TouchdownLineShort) {
+    LandingFacts f = landing(700);
+    f.pastThresholdM = -37;
+    f.touchdownOffCentrelineDm = 25;
+    EXPECT_EQ(touchdownLine(f), "Hard, 2.5 m right of the centreline, 120 ft short of the threshold");
+}
+
+TEST(DebriefScore, TouchdownLineOldFlight) {
+    LandingFacts f = landing(562);
+    f.offCentrelineDm = 27;
+    EXPECT_EQ(touchdownLine(f), "Firm, 2.7 m off the centreline");
+    EXPECT_EQ(touchdownLine(landing(200)), "Smooth");
+    EXPECT_EQ(touchdownLine(landing(1000)), "Very hard");
+}
