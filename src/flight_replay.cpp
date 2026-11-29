@@ -17,7 +17,16 @@ namespace blocktime {
 
 namespace {
 
-constexpr std::int64_t kLeadInMs = 15'000;  // how long before the first event the replay starts (D-178)
+constexpr std::int64_t kLeadInMs = 15'000;        // before the first event, for a flight with no marker (D-178)
+constexpr std::int64_t kMarkedLeadInMs = 30'000;  // before the first real event after Start Recording (D-236)
+
+// A real event after Start Recording (D-236): a GSX service requested, the beacon on, or block out. Doors don't
+// count: GSX can open and close them over and over.
+bool realEvent(const ReplayItem& i) {
+    if (i.route == ReplayRoute::Sample) return i.sample.lightBeacon != 0;
+    if (i.type == "block_out") return true;
+    return i.type == "gsx_service" && i.data.is_object() && i.data.value("state", "") == "requested";
+}
 
 std::int64_t ms(std::chrono::system_clock::duration d) {
     return std::chrono::duration_cast<std::chrono::milliseconds>(d).count();
@@ -103,9 +112,14 @@ ReplayTimeline::ReplayTimeline(std::vector<LogLine> lines) {
     // cut are kept at it, in log order, so the lamps open with the cockpit as it was.
     const auto state = [](const ReplayItem& i) { return i.route == ReplayRoute::Sample || i.type == "cockpit"; };
     std::int64_t shift = items_.front().offsetMs;
-    const auto event = std::find_if(items_.begin(), items_.end(), [&](const ReplayItem& i) { return !state(i); });
+    // From 0.18.0 a flight has its Start Recording marker; it starts 30 s before the first real event after it.
+    const auto marker = std::find_if(items_.begin(), items_.end(),
+                                     [](const ReplayItem& i) { return i.type == "flight_accepted"; });
+    const bool marked = marker != items_.end();
+    const auto event = marked ? std::find_if(marker, items_.end(), realEvent)
+                              : std::find_if(items_.begin(), items_.end(), [&](const ReplayItem& i) { return !state(i); });
     if (event != items_.end()) {
-        const std::int64_t cut = event->offsetMs - kLeadInMs;
+        const std::int64_t cut = event->offsetMs - (marked ? kMarkedLeadInMs : kLeadInMs);
         const auto after = std::find_if(items_.begin(), event, [&](const ReplayItem& i) { return i.offsetMs > cut; });
         // The last sample at or before the cut opens the replay.
         auto opening = after;

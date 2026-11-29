@@ -181,6 +181,37 @@ TEST(FlightReplay, StartsAfterThePreviousFlightsBlockIn) {
     EXPECT_EQ(t.timeAt(0), *parseUtc("2026-11-24T23:53:12.961Z"));          // 15 s before block out
 }
 
+// D-236: a flight with a Start Recording marker replays from 30 s before the first real event after it: a GSX request,
+// the beacon on, or block out. Doors and other GSX states don't count.
+TEST(FlightReplay, StartsThirtySecondsBeforeTheFirstRealEventAfterTheMarker) {
+    const ReplayTimeline t({line(0ms, "flight_accepted", {{"planned_flight_id", 1}}),
+                            line(1s, "telemetry", {{"on_ground", true}, {"beacon", false}}),
+                            line(2min, "gsx_service", {{"service", "boarding"}, {"state", "available"}}),
+                            line(3min, "door", {{"open", true}}),
+                            line(9min, "telemetry", {{"on_ground", true}, {"beacon", false}}),
+                            line(10min, "gsx_service", {{"service", "refuelling"}, {"state", "requested"}}),
+                            line(30min, "block_out", {{"flight_id", "F"}})});
+    ASSERT_FALSE(t.empty());
+    EXPECT_EQ(t.timeAt(0), t0 + 10min - 30s);
+    EXPECT_EQ(t.items().front().route, ReplayRoute::Sample);  // the sample at 9 min opens it
+}
+
+TEST(FlightReplay, BeaconCountsAsTheFirstRealEvent) {
+    const ReplayTimeline t({line(0ms, "flight_accepted", {{"planned_flight_id", 1}}),
+                            line(1s, "telemetry", {{"on_ground", true}, {"beacon", false}}),
+                            line(5min, "telemetry", {{"on_ground", true}, {"beacon", true}}),
+                            line(20min, "block_out", {{"flight_id", "F"}})});
+    EXPECT_EQ(t.timeAt(0), t0 + 5min - 30s);
+}
+
+// Flights from before 0.18.0 have no marker: D-178's 15 s before the first event stays.
+TEST(FlightReplay, WithoutAMarkerFifteenSecondsBeforeTheFirstEvent) {
+    const ReplayTimeline t({line(0ms, "telemetry", {{"on_ground", true}}),
+                            line(2min, "gsx_service", {{"service", "boarding"}, {"state", "available"}}),
+                            line(30min, "block_out", {{"flight_id", "F"}})});
+    EXPECT_EQ(t.timeAt(0), t0 + 2min - 15s);
+}
+
 // Deboarding before block out is the previous flight's (D-137); on Live it showed on that flight's Arrival.
 TEST(FlightReplay, DeboardingBeforeBlockOutIsSkipped) {
     const ReplayTimeline t({line(0ms, "gsx_service", {{"service", "deboarding"}, {"state", "performing"}}),

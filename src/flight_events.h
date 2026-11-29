@@ -20,9 +20,10 @@ namespace blocktime {
 
 // Every line of the flight's file from its start to the flight's block_in line, in log order. A line with another
 // flight's flight_id is dropped, lines that don't parse are skipped, and the file's flight_finished ends it (it's never
-// one of the lines). Empty when the flight has no block_in in the file (interrupted, or not there). With
-// `startAfterOtherFlights` the lines before another flight's block_in or flight_interrupted are dropped (the replay of a
-// retry, which shouldn't open on the interrupted attempt). With `withBlockInInstant` the lines logged in the same
+// one of the lines). Empty when the flight has no block_in in the file (interrupted, or not there). The lines before
+// another flight's block_in or flight_interrupted are dropped once the file has had a flight_accepted (a retry shares
+// its attempt's Start Recording and starts after it, D-236), and always with `startAfterOtherFlights` (the replay of
+// an old flight split from the daily logs, D-177). With `withBlockInInstant` the lines logged in the same
 // instant after block_in come too: the recorder logs phase_changed arrived there (the replay, whose pill reaches
 // Arrival; milestone 12).
 std::vector<LogLine> loadFlightLines(const std::filesystem::path& flightFile, std::string_view logFlightId,

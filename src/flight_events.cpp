@@ -16,6 +16,7 @@ std::vector<LogLine> loadFlightLines(const std::filesystem::path& flightFile, st
                                      bool startAfterOtherFlights, bool withBlockInInstant) {
     std::vector<LogLine> flight;
     bool open = false;
+    bool marked = false;  // a Start Recording marker came first: a retry starts after the attempt's end (D-236)
     std::optional<std::chrono::system_clock::time_point> blockedIn;  // withBlockInInstant: block in's instant
     std::ifstream in(flightFile, std::ios::binary);
     std::string text;
@@ -26,6 +27,7 @@ std::vector<LogLine> loadFlightLines(const std::filesystem::path& flightFile, st
         if (!ts) continue;
         LogLine line{*ts, j.value("type", ""), j.value("data", nlohmann::json::object())};
         if (line.type == "flight_finished") break;  // the file's end, never one of the flight's lines
+        if (line.type == "flight_accepted") marked = true;
         const std::string id = line.data.is_object() ? line.data.value("flight_id", "") : "";
         if (blockedIn) {
             if (line.ts != *blockedIn) break;
@@ -33,7 +35,8 @@ std::vector<LogLine> loadFlightLines(const std::filesystem::path& flightFile, st
             continue;
         }
         if (!id.empty() && id != logFlightId) {
-            if (startAfterOtherFlights && !open && (line.type == "block_in" || line.type == "flight_interrupted")) {
+            if ((startAfterOtherFlights || marked) && !open &&
+                (line.type == "block_in" || line.type == "flight_interrupted")) {
                 flight.clear();
             }
             continue;
