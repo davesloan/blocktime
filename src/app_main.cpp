@@ -571,7 +571,7 @@ int main(int argc, char* argv[]) {
     AddAircraftModel addAircraft(planningDb, airline.catalog(), blocktime::defaultRatesFile(), claude);
     // The aircraft screen (D-241): New screenshot and Return.
     AircraftModel aircraft(planningDb, airline.catalog(), claude);
-    YourFlightModel plannedFlight(planningDb, bridge, flightTarget, logDir, blocktime::defaultRatesFile());
+    YourFlightModel plannedFlight(planningDb, bridge, flightTarget, appEvents, logDir, blocktime::defaultRatesFile());
     // Dispatch on Your Flight (D-233): the form, the report, Import, Accept.
     DispatchModel dispatch(planningDb, airlineIcao, blocktime::defaultRatesFile(), planner, bridge, appEvents,
                            plannedFlight);

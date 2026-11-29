@@ -49,9 +49,10 @@ std::string feedText(std::string_view type, const nlohmann::json& d) {
     if (type == "arrival_gate") return "ARRIVAL GATE  " + str(d, "gate") + "  (" + str(d, "result") + ")";
     if (type == "flight_accepted") {
         const bool atBlockOut = d.contains("at_block_out") && d["at_block_out"].is_boolean() && d["at_block_out"];
-        return "FLIGHT ACCEPTED  " + str(d, "origin") + " → " + str(d, "destination") +
+        return "STARTED RECORDING  " + str(d, "origin") + " → " + str(d, "destination") +
                (atBlockOut ? "  (at block out)" : "");
     }
+    if (type == "flight_finished") return "STOPPED RECORDING";
     return "";
 }
 

@@ -28,6 +28,8 @@ Card {
     property bool showDebrief: false
     // The Replay button (D-175): on Flights and on Live, not in the replay window itself.
     property bool replayable: false
+    // Under the buttons when Done for now or At Gate Turnaround was held back: GSX deboarding hasn't finished (D-253).
+    property string endWarning: ""
 
     readonly property var debrief: card.summary.debrief ?? ({})
     readonly property bool measured: card.debrief.measured ?? false
@@ -95,6 +97,17 @@ Card {
             text: "At Gate Turnaround"
             onClicked: card.turnaround()
         }
+    }
+
+    Text {
+        Layout.fillWidth: true
+        visible: card.showActions && card.endWarning !== ""
+        text: card.endWarning
+        horizontalAlignment: Text.AlignRight
+        color: Theme.warn
+        wrapMode: Text.WordWrap
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.fontSizeBody
     }
 
     DebriefPanel {

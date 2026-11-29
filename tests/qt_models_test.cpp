@@ -641,7 +641,8 @@ TEST(YourFlightModel, CancelClears) {
     planVip(db, "2026-11-23T14:00:00Z");
     FakePlanner planner;
     RecorderBridge bridge;
-    YourFlightModel m(db, bridge, g_target, kNoLog, kRatesFile);
+    AppEventQueue events;
+    YourFlightModel m(db, bridge, g_target, events, kNoLog, kRatesFile);
     int changed = 0;
     QObject::connect(&m, &YourFlightModel::flightChanged, [&] { ++changed; });
     m.cancelFlight();
@@ -722,9 +723,23 @@ protected:
     }
 
     std::unique_ptr<YourFlightModel> model() {
-        return std::make_unique<YourFlightModel>(db_, bridge_, target_, dir_, kRatesFile);
+        return std::make_unique<YourFlightModel>(db_, bridge_, target_, events_, dir_, kRatesFile);
     }
 
+    // The flight_finished lines the model asked the recorder to write (D-253).
+    std::vector<LogEvent> finished() {
+        std::vector<LogEvent> out;
+        for (auto& e : events_.drain()) {
+            if (e.type == "flight_finished") out.push_back(std::move(e));
+        }
+        return out;
+    }
+
+    void deboarding(const char* state) {
+        bridge_.applyFlightEvent("gsx_service", {{"service", "deboarding"}, {"state", state}});
+    }
+
+    AppEventQueue events_;
     db::Database db_ = test::testAirline();
     FakePlanner planner_;
     RecorderBridge bridge_;
@@ -952,6 +967,71 @@ TEST_F(LiveFlight, DeboardingRecordedWhenItEnds) {
     EXPECT_EQ(q.integer(0), 1);
 }
 
+// D-253: leaving the summary ends the flight's log file.
+TEST_F(LiveFlight, DoneForNowWritesFinished) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    events_.drain();
+    m->doneForNow();
+    const auto f = finished();
+    ASSERT_EQ(f.size(), 1u);
+    EXPECT_EQ(f[0].data["reason"], "done_for_now");
+    EXPECT_EQ(f[0].data["flight_id"], kLiveOut);
+    EXPECT_EQ(f[0].data["planned_flight_id"], plannedId_);
+}
+
+TEST_F(LiveFlight, TurnaroundWritesFinished) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    m->turnaround();
+    const auto f = finished();
+    ASSERT_EQ(f.size(), 1u);
+    EXPECT_EQ(f[0].data["reason"], "turnaround");
+}
+
+// D-253: with deboarding unfinished, the first press only warns; the same button again goes ahead.
+TEST_F(LiveFlight, DeboardingWarnsFirst) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    deboarding("performing");
+    m->doneForNow();
+    EXPECT_TRUE(finished().empty());
+    EXPECT_EQ(m->endWarning(), "This stops recording. GSX deboarding hasn't finished, so it won't be part of this "
+                               "flight. Press again to go ahead.");
+    EXPECT_EQ(m->summaryFlightId(), kLiveOut);
+    m->doneForNow();
+    EXPECT_EQ(finished().size(), 1u);
+    EXPECT_EQ(m->endWarning(), "");
+    EXPECT_EQ(m->summaryFlightId(), "");
+}
+
+TEST_F(LiveFlight, WarningIsPerButton) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    deboarding("requested");
+    m->doneForNow();
+    m->turnaround();  // another button: it warns again
+    EXPECT_TRUE(finished().empty());
+    EXPECT_NE(m->endWarning(), "");
+    m->turnaround();
+    EXPECT_EQ(finished().size(), 1u);
+}
+
+TEST_F(LiveFlight, NoWarningWhenDeboardingDone) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    deboarding("performing");
+    deboarding("completed");
+    m->doneForNow();
+    EXPECT_EQ(finished().size(), 1u);
+    EXPECT_EQ(m->endWarning(), "");
+}
+
 TEST_F(LiveFlight, DoneForNowClearsTheSummary) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
@@ -1115,7 +1195,7 @@ TEST_F(LiveFlight, RefusedReleaseNeedsANewRelease) {  // review finding 1
 
 TEST_F(LiveFlight, UnreadableRatesDontSettle) {  // review finding 2
     write({liveOut(plannedId_), liveIn()});
-    YourFlightModel m(db_, bridge_, target_, dir_, dir_ / "no-rates.yaml");
+    YourFlightModel m(db_, bridge_, target_, events_, dir_, dir_ / "no-rates.yaml");
     int settled = 0;
     QObject::connect(&m, &YourFlightModel::settled, [&] { ++settled; });
     m.checkFlown();
@@ -3474,7 +3554,7 @@ namespace {
 class Dispatch : public TempLog {
 protected:
     std::unique_ptr<YourFlightModel> your() {
-        return std::make_unique<YourFlightModel>(db_, bridge_, target_, dir_, ratesFile_);
+        return std::make_unique<YourFlightModel>(db_, bridge_, target_, events_, dir_, ratesFile_);
     }
     std::unique_ptr<DispatchModel> dispatchOn(YourFlightModel& y) {
         return std::make_unique<DispatchModel>(db_, "XLY", ratesFile_, planner_, bridge_, events_, y);
@@ -3585,6 +3665,34 @@ TEST_F(Dispatch, FormToReportToAccept) {
     EXPECT_EQ(queued[0].data["at_block_out"], false);
     ASSERT_TRUE(target_.get().has_value());
     EXPECT_TRUE(target_.get()->accepted);
+}
+
+// D-253: cancelling a started flight ends its log file; one never started has none to end.
+TEST_F(Dispatch, CancelAcceptedWritesFinished) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatchAndImport(*d);
+    d->accept();
+    const auto planned = y->view()->id;
+    events_.drain();
+    d->cancelFlight();
+    EXPECT_FALSE(y->view().has_value());
+    const auto queued = events_.drain();
+    ASSERT_EQ(queued.size(), 1u);
+    EXPECT_EQ(queued[0].type, "flight_finished");
+    EXPECT_EQ(queued[0].data["reason"], "cancelled");
+    EXPECT_EQ(queued[0].data["flight_id"], "");
+    EXPECT_EQ(queued[0].data["planned_flight_id"], planned);
+}
+
+TEST_F(Dispatch, CancelUnacceptedWritesNothing) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatchAndImport(*d);
+    events_.drain();
+    d->cancelFlight();
+    EXPECT_FALSE(y->view().has_value());
+    EXPECT_TRUE(events_.drain().empty());
 }
 
 // Review Focus 1: a re-import after Accept that the check refuses changes nothing.

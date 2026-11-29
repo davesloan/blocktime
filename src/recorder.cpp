@@ -350,7 +350,7 @@ int Recorder::run(const std::atomic<bool>& stop) {
         // failed write like the rest.
         for (const LogEvent& e : appEvents_.drain()) {
             logHistory(e.type, e.data);
-            if (e.type == "arrival_gate" || e.type == "flight_accepted") {
+            if (e.type == "arrival_gate" || e.type == "flight_accepted" || e.type == "flight_finished") {
                 observer.onLine(utcTimestamp().substr(11, 8) + "  " + feedText(e.type, e.data), false);
             }
             observer.onFlightEvent(e.type, e.data);

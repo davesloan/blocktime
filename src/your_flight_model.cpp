@@ -24,8 +24,9 @@ QString q(const std::string& s) { return QString::fromStdString(s); }
 }  // namespace
 
 YourFlightModel::YourFlightModel(db::Database& db, RecorderBridge& bridge, FlightTargetSlot& target,
-                                 std::filesystem::path logDir, std::filesystem::path ratesFile, QObject* parent)
-    : FlightSource(parent), db_(db), bridge_(bridge), target_(target), logDir_(std::move(logDir)),
+                                 AppEventQueue& appEvents, std::filesystem::path logDir, std::filesystem::path ratesFile,
+                                 QObject* parent)
+    : FlightSource(parent), db_(db), bridge_(bridge), target_(target), appEvents_(appEvents), logDir_(std::move(logDir)),
       ratesFile_(std::move(ratesFile)), settlement_(db_, logDir_, ratesFile_) {
     connect(&bridge_, &RecorderBridge::connectionChanged, this, &YourFlightModel::changed);
     connect(&bridge_, &RecorderBridge::connectionChanged, this, &YourFlightModel::notRecordingChanged);
@@ -35,9 +36,16 @@ YourFlightModel::YourFlightModel(db::Database& db, RecorderBridge& bridge, Fligh
     // Deboarding ends after the flight is settled; its row goes on that flight then (D-137).
     connect(&bridge_, &RecorderBridge::flightEvent, this, [this](const QString& type, const QVariantMap& data) {
         const QString state = data.value("state").toString();
-        if (type == "gsx_service" && data.value("service").toString() == "deboarding" &&
-            (state == "completed" || state == "available")) {
-            recordDeboardings(db_, logDir_);
+        if (type != "gsx_service" || data.value("service").toString() != "deboarding") return;
+        if (state == "completed" || state == "available") recordDeboardings(db_, logDir_);
+        // Ending the flight while this is true warns first (D-253).
+        const bool unfinished = state == "requested" || state == "performing";
+        if (unfinished == deboardingUnfinished_) return;
+        deboardingUnfinished_ = unfinished;
+        if (!unfinished && !endWarning_.isEmpty()) {
+            warnedFor_.clear();
+            endWarning_.clear();
+            emit changed();
         }
     });
     flight_ = currentPlannedFlight(db_);
@@ -69,6 +77,7 @@ void YourFlightModel::onBlockEvent(const QString& type) {
         notice_ = q(flight_->origin) + QString::fromUtf8("–") + q(flight_->destination) + " interrupted and discarded";
     } else if (type == "block_out") {
         notice_.clear();
+        deboardingUnfinished_ = false;
     }
     emit changed();
     emit notRecordingChanged();
@@ -92,13 +101,34 @@ void YourFlightModel::settle(bool blockInSeen) {
     notice_.clear();
     settledLines_ = std::move(outcome.lines);
     summaryRegistration_ = q(outcome.registration);
+    summaryPlannedFlightId_ = flight_ ? flight_->id : 0;
     reload();
     summaryFlightId_ = q(outcome.settled->logFlightId);  // after reload(), which clears it only while a flight is planned
     emit changed();
     emit settled(summaryFlightId_);
 }
 
+bool YourFlightModel::mayEnd(const QString& button) {
+    if (deboardingUnfinished_ && warnedFor_ != button) {
+        warnedFor_ = button;
+        endWarning_ = "This stops recording. GSX deboarding hasn't finished, so it won't be part of this flight. "
+                      "Press again to go ahead.";
+        emit changed();
+        return false;
+    }
+    warnedFor_.clear();
+    endWarning_.clear();
+    return true;
+}
+
+void YourFlightModel::writeFinished(const char* reason, std::int64_t plannedFlightId, const QString& flightId) {
+    appEvents_.push("flight_finished",
+                    {{"planned_flight_id", plannedFlightId}, {"flight_id", flightId.toStdString()}, {"reason", reason}});
+}
+
 void YourFlightModel::doneForNow() {
+    if (!mayEnd("done_for_now")) return;
+    if (!summaryFlightId_.isEmpty()) writeFinished("done_for_now", summaryPlannedFlightId_, summaryFlightId_);
     summaryFlightId_.clear();
     bridge_.showNextLeg();
     emit changed();
@@ -106,7 +136,9 @@ void YourFlightModel::doneForNow() {
 }
 
 void YourFlightModel::turnaround() {
+    if (!mayEnd("turnaround")) return;
     const QString registration = summaryRegistration_;
+    if (!summaryFlightId_.isEmpty()) writeFinished("turnaround", summaryPlannedFlightId_, summaryFlightId_);
     summaryFlightId_.clear();
     bridge_.showNextLeg();
     emit changed();
@@ -168,12 +200,16 @@ void YourFlightModel::cancelFlight() {
         emit changed();
         return;
     }
+    // A started flight's log file ends with it (D-253); one never started has none.
+    const bool started = flight_ && flight_->acceptedAt.has_value();
+    const std::int64_t plannedId = flight_ ? flight_->id : 0;
     std::string error;
     if (!cancelPlannedFlight(db_, &error)) {
         message_ = q(error);
         emit changed();
         return;
     }
+    if (started) writeFinished("cancelled", plannedId, {});
     reload();
 }
 

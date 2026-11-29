@@ -651,7 +651,7 @@ QVariantMap DispatchModel::selection() const {
 }
 
 QString DispatchModel::hint() const {
-    if (!imported()) return "Import the SimBrief plan to see what this flight earns and costs. Accept unlocks then.";
+    if (!imported()) return "Import the SimBrief plan to see what this flight earns and costs. Start Recording unlocks then.";
     return "Click a line on the board, or a slice of the ring, to see how it was worked out.";
 }
 

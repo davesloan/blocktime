@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The dispatch report's working column (D-234): a hint until a line is picked, then the line, its amount, how it was
-// worked out and what changed since the last import; Accept flight and Cancel flight at the bottom.
+// worked out and what changed since the last import; Start Recording and Cancel flight at the bottom (D-253).
 
 pragma ComponentBehavior: Bound
 
@@ -133,7 +133,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: !working.model.accepted
         enabled: working.model.imported && !working.model.locked && !working.model.busy
-        text: "Accept flight"
+        text: "Start Recording"
         opacity: enabled ? 1 : 0.35
         onClicked: working.model.accept()
 

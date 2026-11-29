@@ -171,6 +171,7 @@ Item {
                     mapUserAgent: page.mapUserAgent
                     showActions: !page.replaying
                     replayable: !page.replaying
+                    endWarning: page.yourFlight !== null ? page.yourFlight.endWarning : ""
                     onTurnaround: page.yourFlight?.turnaround()
                     onDone: page.yourFlight?.doneForNow()
                     onReplay: page.flights.replay(page.flightSource.summaryFlightId)
