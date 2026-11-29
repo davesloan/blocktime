@@ -54,6 +54,9 @@ milestones now, a small set computed from the database; the distance past the th
   failure there can't lose the runways; the touchdown's distance past the landing threshold and its signed offset from
   the centreline are logged in `landing_runway` and stored (migration 14). Information only, never scored (D-122).
   The aim-point zone drawn is 1,000–2,000 ft past the threshold. New flights only.
+- **D-264 (Dave, Accepted): every time on screen in the PC's local time** ("a nice record of when I actually flew
+  the flight in the sim"), in the dashboard's `10:23 AM` form, with local dates too; storage and the log stay UTC.
+  Supersedes D-263's OUT · IN in UTC.
 - **D-263 (Claude, Proposed): the calls in this plan.** Listed under "Calls made in this plan" below.
 
 ## Calls made in this plan (D-263, Proposed, for Dave)
@@ -70,8 +73,8 @@ milestones now, a small set computed from the database; the distance past the th
   against the plan's ramp fuel less fuel on record); the profit "−$60 vs the dispatch report ($8,760)". A cost's tag is
   the change in what was paid (`+$30` = paid $30 more); the profit's is signed.
 - **Readouts:** BLOCK against the plan's block time; FUEL USED (fuel out − fuel in) against SimBrief's taxi + enroute
-  burn (the stored OFP's `fuel.taxi` plus `enroute_burn_lb`; without `fuel.taxi`, the burn alone); OUT · IN in UTC
-  with the `Z`, under it the plan's cruise level and the flown distance. A sub line is amber when the flight used more
+  burn (the stored OFP's `fuel.taxi` plus `enroute_burn_lb`; without `fuel.taxi`, the burn alone); OUT · IN in local time
+  (D-264), under it the plan's cruise level and the flown distance. A sub line is amber when the flight used more
   than the plan, muted otherwise.
 - **Cash** on the progress card: the ledger's sum up to and including this flight's last money line, so an old flight
   on Flights shows the cash as it was then. Hours likewise: the flights blocked in up to this one.
@@ -89,13 +92,13 @@ milestones now, a small set computed from the database; the distance past the th
 
 1. **An old flight on Flights** (settled before dispatch, before D-262, before measuring): no accepted breakdown, no
    threshold distance, no runway name, maybe no debrief. The summary must still draw: ledger lines without tags, the
-   centreline-only drawing, "No debrief". Tests in Tasks 4, 9 and 10.
+   centreline-only drawing, "No debrief". Tests in Tasks 4, 10 and 11.
 2. **A delivery flight** (no fares, a loss): the settled ring is the costs, no fares row, the centre says "Loss"; the
-   profit tag compares two losses. Test in Task 9.
+   profit tag compares two losses. Test in Task 10.
 3. **A diversion:** the arrival count is for the airport landed at, the readouts still compare with the plan, the
-   destination altimeter's "not checked" lamp shows its reason. Test in Task 8.
+   destination altimeter's "not checked" lamp shows its reason. Test in Task 9.
 4. **A flight whose plan row has no `fuel.taxi`** in its OFP (or a flight with no `flight_plan` row): FUEL USED shows
-   no plan line rather than a wrong one. Test in Task 7.
+   no plan line rather than a wrong one. Test in Task 8.
 5. **A touchdown before the threshold** (negative distance) or on a runway with no threshold read: "120 ft short of
    the threshold" / no distance, never a crash or a 0 shown as measured. Tests in Tasks 3 and 5.
 
@@ -105,7 +108,7 @@ milestones now, a small set computed from the database; the distance past the th
 
 **Files:**
 - Modify: `docs/dispatch.md` (the summary's milestones settled;
-  the touchdown measured; "As built (milestone 17)" left for Task 13), `docs/debrief.md` §3 (the touchdown distance
+  the touchdown measured; "As built (milestone 17)" left for Task 14), `docs/debrief.md` §3 (the touchdown distance
   and signed offset, information only) and §6 (point at `dispatch.md` for the new look).
 
 - [ ] **Step 1:** make the three docs say what D-261 and D-262 settled.
@@ -291,7 +294,45 @@ milestones now, a small set computed from the database; the distance past the th
 - [ ] **Step 4:** run them; expected PASS.
 - [ ] **Step 5:** commit: `The debrief's lamps, rules and the score's working in core (D-235)`.
 
-### Task 6: The track in altitude colours
+### Task 6: Local times everywhere (D-264)
+
+**Files:**
+- Create: `src/local_time.h/.cpp` (in `blocktime-core`)
+- Modify: `src/flight_list_model.h/.cpp` (the list's date and out/in, the summary's date and times, the replay note's
+  date), `src/flight_stages.cpp` (its `hhmmZ`), `src/dispatch_model.cpp` ("PLAN · GENERATED 2:02 PM"),
+  `qml/FlightPanel.qml` (`utcHhmm` becomes local, `Qt.formatTime(d, "h:mm AP")`), `src/review_writer.cpp` (the
+  debrief's input: clock times local, and one line saying so with the UTC offset, so a time Claude quotes matches the
+  screens; `blocktime-debrief` prints the same)
+- Test: `tests/local_time_test.cpp`, the existing `flight_stages`, `review_writer` and qt `FlightListModel` tests
+- Docs: `docs/design.md` (a line under the UI conventions: every time shown is the PC's local time), `docs/debrief.md`
+  §5 (the input's times)
+
+**Interfaces:**
+- Produces, in `local_time.h`:
+  - `std::string localClock(std::string_view isoUtc, const std::chrono::time_zone* zone = std::chrono::current_zone());`
+    — "10:23 AM", the dashboard's `h:mm AP` form; "" for an instant it can't parse.
+  - `std::string localDate(std::string_view isoUtc, const std::chrono::time_zone* zone = std::chrono::current_zone());`
+    — "25 Nov 2026" (English month names whatever Windows is set to, as today).
+  - `std::string localDayMonth(std::string_view isoUtc, const std::chrono::time_zone* zone = std::chrono::current_zone());` — "25 Nov".
+  - `std::string utcOffsetText(std::string_view isoUtc, const std::chrono::time_zone* zone = std::chrono::current_zone());` — "UTC−8".
+- Every function in the files above that formats a time takes the zone the same way, so tests pass
+  `std::chrono::locate_zone("America/Los_Angeles")` and don't depend on the machine's zone. `FlightListModel` takes the
+  zone in its constructor (default `current_zone()`).
+- Unchanged: storage and the event log stay UTC (D-081); the airport-local rules (day or night loads, D-084) still use
+  the airport's zone.
+
+- [ ] **Step 1: Write the failing tests** — `LocalTime.ClockInZone` (2026-11-25T18:23:00Z in Los Angeles → "10:23
+  AM"); `LocalTime.DateCrossesMidnight` (2026-11-26T06:30:00Z → "25 Nov 2026", "25 Nov", "10:30 PM");
+  `LocalTime.SummerOffset` (2026-07-01T19:00:00Z → "12:00 PM", "UTC−7"); `LocalTime.Unparsable` ("" and "garbage" →
+  ""); then change the existing tests that expect "…Z" times to the Los Angeles local text.
+- [ ] **Step 2:** run them; expected FAIL.
+- [ ] **Step 3: Implement** with `std::chrono::zoned_time` (MSVC reads Windows' time zone data, D-084) and switch each
+  file above to it.
+- [ ] **Step 4:** run both test suites; expected PASS. `--demo --grab` of Flights: the list and the summary read
+  "10:23 AM"; no "Z" left on any screen (`grep` the QML and the model files for `+ "Z"` / `u'Z'`).
+- [ ] **Step 5:** commit: `Every time on screen in the PC's local time (D-264)`.
+
+### Task 7: The track in altitude colours
 
 **Files:**
 - Create: `src/track_bands.h/.cpp` (in `blocktime-core`'s source list)
@@ -311,7 +352,7 @@ milestones now, a small set computed from the database; the distance past the th
   **Step 4:** run; expected PASS.
 - [ ] **Step 5:** commit: `The track split into altitude bands for the summary's map`.
 
-### Task 7: The summary's readouts and progress
+### Task 8: The summary's readouts and progress
 
 **Files:**
 - Create: `src/flight_summary.h/.cpp`
@@ -319,7 +360,8 @@ milestones now, a small set computed from the database; the distance past the th
 - Test: `tests/flight_summary_test.cpp`
 
 **Interfaces:**
-- Consumes: `FlightView` (`airline_queries.h`), `slotsEarned`, `hoursForSlot`, `kMaxSlots` (`leasing.h`).
+- Consumes: `FlightView` (`airline_queries.h`), `slotsEarned`, `hoursForSlot`, `kMaxSlots` (`leasing.h`),
+  `localClock` (Task 6; `summaryReadouts` takes the zone as its last parameter, defaulting to `current_zone()`).
 - Produces:
   - `struct PlanFacts { long long estBlockS = 0; std::optional<int> burnLb; int cruiseAltitudeFt = 0; };`
     `std::optional<PlanFacts> flightPlanFacts(db::Database&, std::string_view logFlightId);` — burn is the OFP's
@@ -327,7 +369,7 @@ milestones now, a small set computed from the database; the distance past the th
   - `struct Readout { std::string label, value, unit, sub; bool over = false; };`
     `std::vector<Readout> summaryReadouts(const FlightView&, const std::optional<PlanFacts>&, std::optional<double> distanceNm);`
     — three: {"BLOCK", "1:48", "", "plan 1:44 · +4m", true}, {"FUEL USED", "6,040", "lb", "plan 5,899 · +141", true},
-    {"OUT · IN", "10:23Z · 12:11Z", "", "FL400 · 365 nm", false}. "on plan" when the difference is 0; sub "" when
+    {"OUT · IN", "10:23 AM · 12:11 PM", "", "FL400 · 365 nm", false}. "on plan" when the difference is 0; sub "" when
     the plan part is missing (the distance alone when only that is known).
   - `std::optional<double> hoursFlownAsOf(db::Database&, std::string_view logFlightId);` (block hours of flights
     blocked in at or before it) and `Cents cashAfterFlight(db::Database&, std::string_view logFlightId);` (ledger sum
@@ -348,7 +390,7 @@ milestones now, a small set computed from the database; the distance past the th
 - [ ] **Step 2:** run; expected FAIL. **Step 3:** implement. **Step 4:** run; expected PASS.
 - [ ] **Step 5:** commit: `The summary's readouts, hours and cash as of the flight`.
 
-### Task 8: Milestones
+### Task 9: Milestones
 
 **Files:**
 - Create: `src/flight_milestones.h/.cpp`
@@ -371,7 +413,7 @@ milestones now, a small set computed from the database; the distance past the th
   this flight's). **Step 4:** run; expected PASS.
 - [ ] **Step 5:** commit: `Milestones on the summary, worked out from the flights (D-261)`.
 
-### Task 9: The settled money and what moved since dispatch
+### Task 10: The settled money and what moved since dispatch
 
 **Files:**
 - Create: `src/settled_money.h/.cpp`
@@ -409,7 +451,7 @@ milestones now, a small set computed from the database; the distance past the th
   working's facts use `fuel_out_lb` as the fuel at block out and `locked = true`. **Step 4:** run; expected PASS.
 - [ ] **Step 5:** commit: `The settled money with its workings and what moved since dispatch (D-235)`.
 
-### Task 10: `FlightListModel::summary` grows the new parts
+### Task 11: `FlightListModel::summary` grows the new parts
 
 **Files:**
 - Modify: `src/flight_list_model.h/.cpp`; `src/money_lines_qml.h/.cpp` if the board/ring conversion from
@@ -417,8 +459,8 @@ milestones now, a small set computed from the database; the distance past the th
 - Test: `tests/qt/flight_list_model_test.cpp` (blocktime-qt-tests)
 
 **Interfaces:**
-- Consumes: Tasks 4–9.
-- Produces — keys added to `summary(row)` (existing keys stay, so nothing else breaks until Task 11 drops their use):
+- Consumes: Tasks 4–10.
+- Produces — keys added to `summary(row)` (existing keys stay, so nothing else breaks until Task 12 drops their use):
   - `readouts`: `[{label, value, unit, sub, over}]`
   - `scoreCard`: `{measured, scoreText, scoreFraction (0–1), stars (int), sinkText "−562 fpm · 1.41 G", touchdownText}`
   - `progress`: `{hoursText, shareText, slotText, fromFraction, shareFraction, cashText "$5.21M", resultText "+$8,700", resultTone "income"|"loss"}`
@@ -448,7 +490,7 @@ milestones now, a small set computed from the database; the distance past the th
   expected PASS.
 - [ ] **Step 5:** commit: `The summary map carries readouts, progress, settled money and the debrief's stages`.
 
-### Task 11: The money card shared, and the summary restyled (QML)
+### Task 12: The money card shared, and the summary restyled (QML)
 
 **Files:**
 - Create: `qml/MoneyCard.qml` (ring + board + working panel, lifted from `DispatchReport.qml`), `qml/WorkingPanel.qml`
@@ -476,7 +518,7 @@ milestones now, a small set computed from the database; the distance past the th
   acceptance and one without) at 1920×1010, saved under `debug/screenshots/` (not committed).
 - [ ] **Step 4:** commit: `The Flight Summary restyled: map, score, progress and the settled money (D-235)`.
 
-### Task 12: The debrief page (QML)
+### Task 13: The debrief page (QML)
 
 **Files:**
 - Create: `qml/DebriefPage.qml` (replaces `DebriefPanel.qml`, which is deleted along with `CheckList.qml` if nothing
@@ -499,7 +541,7 @@ milestones now, a small set computed from the database; the distance past the th
   nothing that writes. Pictures under `debug/screenshots/`.
 - [ ] **Step 5:** commit: `The debrief page: score working, review with more, lamps under the stages, the landing (D-235)`.
 
-### Task 13: Docs, version, review
+### Task 14: Docs, version, review
 
 **Files:**
 - Modify: `CMakeLists.txt` (0.20.0), `docs/dispatch.md` ("As built (milestone 17)"), `docs/debrief.md` §6,

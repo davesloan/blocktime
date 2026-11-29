@@ -4396,7 +4396,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-263 — Milestone 17's plan: the calls
 - Date: 2026-11-28
-- Status: Proposed
+- Status: Proposed (OUT · IN in UTC superseded by D-264)
 - Decided by: Claude
 - Area: app, design
 - Decision: (`docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`, "Calls made in this plan")
@@ -4418,3 +4418,18 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: each has a plausible alternative a later session might otherwise change by accident.
 - Alternatives considered: absolute altitude bands (a short hop would never show blue); storing the settled
   quantities; the cash today on every old flight.
+
+## D-264 — Every time on screen in the PC's local time
+- Date: 2026-11-28
+- Status: Accepted
+- Decided by: Dave (local time everywhere); Claude (the form, the debrief's input, what stays UTC)
+- Area: app
+- Decision: Every clock time and date BlockTime shows is in the PC's own time zone, in the dashboard's form
+  ("10:23 AM", "25 Nov 2026"): the Flights list, the summary and debrief, the dispatch report's plan time, the stage
+  lines and the dev panel, joining the dashboard, which already did. The debrief's input to Claude gives local times
+  too, with one line naming the UTC offset, so a time quoted in the review matches the screens. Storage and the event
+  log stay UTC (D-081), and the airport-local rules (D-084) keep using the airport's zone. Supersedes D-263's OUT · IN
+  in UTC. Built in milestone 17 (its plan's Task 6).
+- Why: Dave: "it would be a nice record of when I actually flew the flight in the sim." The flight's date is his day,
+  not UTC's (a late evening flight was showing the next day).
+- Alternatives considered: UTC with a Z, as aviation does (what Flights showed); the airports' local times.
