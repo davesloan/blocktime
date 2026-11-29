@@ -163,12 +163,22 @@ std::vector<LogEvent> FlightTracker::onSample(const PhaseSample& s) {
         const auto* change = std::get_if<PhaseChanged>(&e);
         if (change && change->phase == Phase::TaxiIn) {
             const RunwayName n = nameRunway(runwayList(), landingRoll_);
-            events.push_back({"landing_runway",
-                              {{"flight_id", flightId_},
-                               {"airport", n.icao},
-                               {"runway", n.runway},
-                               {"off_centreline_m", round1(n.offCentrelineM)},
-                               {"off_heading_deg", round1(n.offHeadingDeg)}}});
+            nlohmann::json data = {{"flight_id", flightId_},
+                                   {"airport", n.icao},
+                                   {"runway", n.runway},
+                                   {"off_centreline_m", round1(n.offCentrelineM)},
+                                   {"off_heading_deg", round1(n.offHeadingDeg)}};
+            // D-262: the touchdown on the runway. Without a sim-frame touchdown (a replay) the roll's first point,
+            // within a second or so of contact, stands in.
+            const std::optional<RollPoint> at =
+                touchdownAt_ ? touchdownAt_ : landingRoll_.empty() ? std::nullopt : std::optional(landingRoll_.front());
+            if (n.matched && at) {
+                if (const auto spot = touchdownSpot(*n.matched, n.primaryEnd, at->lat, at->lon)) {
+                    data["touchdown_past_threshold_m"] = std::round(spot->pastThresholdM);
+                    data["touchdown_off_centreline_m"] = round1(spot->offCentrelineM);
+                }
+            }
+            events.push_back({"landing_runway", std::move(data)});
             landingRoll_.clear();
         }
     }
@@ -235,6 +245,7 @@ std::vector<LogEvent> FlightTracker::onFastSample(const FastSample& s) {
     if (!detector_ || !fast_) return {};
     std::vector<LogEvent> events;
     if (const auto t = touchdown_.onSample(s)) {
+        touchdownAt_ = RollPoint{t->lat, t->lon};
         events.push_back({"touchdown",
                           {{"flight_id", flightId_},
                            {"time", formatUtc(t->time)},
@@ -279,6 +290,7 @@ void FlightTracker::onFlightEnded() {
     landingRoll_.clear();
     liftoffLogged_ = false;
     touchdown_.reset();
+    touchdownAt_.reset();
     fast_ = false;
     bouncesDone_ = false;
     logged_.reset();

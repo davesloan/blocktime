@@ -72,10 +72,11 @@ RunwayName nameRunway(const std::vector<AirportRunways>& airports, const std::ve
             struct End {
                 double heading;
                 int number, designator;
+                bool primary;
             };
-            for (const End& end : {End{r.headingDeg, r.primaryNumber, r.primaryDesignator},
+            for (const End& end : {End{r.headingDeg, r.primaryNumber, r.primaryDesignator, true},
                                    End{std::fmod(r.headingDeg + 180.0, 360.0), r.secondaryNumber,
-                                       r.secondaryDesignator}}) {
+                                       r.secondaryDesignator, false}}) {
                 const double offHeading = angleBetween(track, end.heading);
                 if (offHeading > kRunwayMaxOffHeadingDeg) continue;
                 const double h = end.heading * kDegToRad;
@@ -87,7 +88,7 @@ RunwayName nameRunway(const std::vector<AirportRunways>& airports, const std::ve
                 const double offset = sum / static_cast<double>(roll.size());
                 if (offset > bestOffset) continue;
                 bestOffset = offset;
-                best = {airport.icao, runwayEndName(end.number, end.designator), offset, offHeading};
+                best = {airport.icao, runwayEndName(end.number, end.designator), offset, offHeading, r, end.primary};
             }
         }
     }
@@ -109,6 +110,16 @@ nlohmann::json toJson(const AirportRunways& airport) {
         addThresholds(runways.back(), r);
     }
     return {{"icao", airport.icao}, {"runways", runways}};
+}
+
+std::optional<TouchdownSpot> touchdownSpot(const Runway& r, bool primaryEnd, double lat, double lon) {
+    const auto displaced = displacedThresholdM(r, primaryEnd);
+    if (!displaced) return std::nullopt;
+    const double h = (primaryEnd ? r.headingDeg : r.headingDeg + 180.0) * kDegToRad;
+    const EastNorth q = project(lat, lon, r.lat, r.lon);
+    const double along = q.e * std::sin(h) + q.n * std::cos(h);  // from the centre, along the landing direction
+    const double threshold = -r.lengthM / 2.0 + *displaced;
+    return TouchdownSpot{along - threshold, q.e * std::cos(h) - q.n * std::sin(h)};
 }
 
 std::optional<double> displacedThresholdM(const Runway& r, bool primaryEnd) {

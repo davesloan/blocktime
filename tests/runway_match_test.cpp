@@ -193,3 +193,55 @@ TEST(RunwayMatch, MergeThresholdsMatchesOnNumbers) {
     ASSERT_EQ(again["runways"].size(), 1u);  // only runways with a threshold read
     EXPECT_EQ(again["runways"][0]["primary_number"], 14);
 }
+
+// D-262: where the wheels touched, against the landing threshold. A runway at (0, 0), heading 090, 3,000 m long; its
+// 09 threshold displaced 300 m, its 27 threshold not. Metres to degrees at the equator, on geo.h's sphere.
+namespace {
+
+constexpr double kMPerDegLon = 6371000.0 * std::numbers::pi / 180.0, kMPerDegLat = kMPerDegLon;  // distanceMeters' sphere
+
+Runway equatorRunway() {
+    Runway r = twoEnds(9, 0, 27, 0);
+    r.headingDeg = 90;
+    r.primaryThreshold = Pavement{300, 1};
+    r.secondaryThreshold = Pavement{0, 1};
+    return r;
+}
+
+}  // namespace
+
+TEST(RunwayMatch, TouchdownPastDisplacedThreshold) {
+    const auto spot = touchdownSpot(equatorRunway(), true, -5 / kMPerDegLat, -800 / kMPerDegLon);
+    ASSERT_TRUE(spot);
+    EXPECT_NEAR(spot->pastThresholdM, 400, 1);
+    EXPECT_NEAR(spot->offCentrelineM, 5, 0.5);  // south is right of 090
+}
+
+TEST(RunwayMatch, TouchdownOnSecondaryEnd) {
+    const auto spot = touchdownSpot(equatorRunway(), false, -3 / kMPerDegLat, 1000 / kMPerDegLon);
+    ASSERT_TRUE(spot);
+    EXPECT_NEAR(spot->pastThresholdM, 500, 1);
+    EXPECT_NEAR(spot->offCentrelineM, -3, 0.5);  // south is left of 270
+}
+
+TEST(RunwayMatch, TouchdownShortOfThreshold) {
+    const auto spot = touchdownSpot(equatorRunway(), true, 0, -1300 / kMPerDegLon);
+    ASSERT_TRUE(spot);
+    EXPECT_NEAR(spot->pastThresholdM, -100, 1);
+}
+
+TEST(RunwayMatch, TouchdownWithoutThreshold) {
+    Runway r = equatorRunway();
+    r.secondaryThreshold.reset();
+    EXPECT_FALSE(touchdownSpot(r, false, 0, 0));
+}
+
+TEST(RunwayMatch, NameRunwayKeepsTheRunwayAndEnd) {
+    const RunwayName n = nameRunway(allAirports(), roll("replay-kbfi-kpdx.csv", false));
+    ASSERT_EQ(n.runway, "10R");
+    ASSERT_TRUE(n.matched);
+    const int number = n.primaryEnd ? n.matched->primaryNumber : n.matched->secondaryNumber;
+    const int designator = n.primaryEnd ? n.matched->primaryDesignator : n.matched->secondaryDesignator;
+    EXPECT_EQ(runwayEndName(number, designator), "10R");
+    EXPECT_FALSE(nameRunway(allAirports(), {}).matched);
+}

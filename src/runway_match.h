@@ -48,7 +48,19 @@ struct RollPoint {
 struct RunwayName {
     std::string icao, runway;  // runway "14R"; "" = none fits
     double offCentrelineM = 0, offHeadingDeg = 0;
+    std::optional<Runway> matched;  // the runway named, and which of its ends (D-262)
+    bool primaryEnd = true;
 };
+
+// Where the wheels touched (D-262): along the landing direction from the landing threshold (negative: short of it),
+// and sideways from the centreline, right of the landing direction positive.
+struct TouchdownSpot {
+    double pastThresholdM = 0, offCentrelineM = 0;
+};
+
+// The landing threshold is the runway's end (its centre less half its LENGTH along the landing heading) moved in by
+// that end's displaced threshold. nullopt when that end's threshold wasn't read.
+std::optional<TouchdownSpot> touchdownSpot(const Runway& r, bool primaryEnd, double lat, double lon);
 
 inline constexpr double kRunwayMaxOffHeadingDeg = 20.0;  // D-126
 inline constexpr double kRunwayMaxOffCentrelineM = 75.0;

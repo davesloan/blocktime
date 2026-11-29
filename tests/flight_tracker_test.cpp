@@ -4,6 +4,7 @@
 //
 // FlightTracker: one flight's phases, runways, touchdown and altimeter as log events (Task 5 of milestone 7).
 
+#include <cmath>
 #include <chrono>
 #include <fstream>
 #include <string>
@@ -125,6 +126,25 @@ TEST(FlightTracker, LandingRunwayAtTaxiIn) {
     ASSERT_TRUE(landing);
     EXPECT_EQ(landing->data["airport"], "KPDX");
     EXPECT_EQ(landing->data["runway"], "10R");
+    // No thresholds read: no touchdown spot (D-262).
+    EXPECT_FALSE(landing->data.contains("touchdown_past_threshold_m"));
+    EXPECT_FALSE(landing->data.contains("touchdown_off_centreline_m"));
+}
+
+TEST(FlightTracker, LandingRunwayLogsTouchdownSpot) {
+    FlightTracker t;
+    AirportRunways kpdx{"KPDX", airport("KPDX").runways};
+    for (Runway& r : kpdx.runways) r.primaryThreshold = r.secondaryThreshold = Pavement{0, 0};
+    t.setThresholds(thresholdsJson(kpdx));
+    const auto events = replayKbfiKpdx(t);
+    const LogEvent* landing = find(events, "landing_runway");
+    ASSERT_TRUE(landing);
+    ASSERT_TRUE(landing->data.contains("touchdown_past_threshold_m"));
+    // The replay has no sim-frame touchdown, so the landing roll's first point stands in: well down 10R.
+    const double past = landing->data["touchdown_past_threshold_m"].get<double>();
+    EXPECT_GT(past, 0);
+    EXPECT_LT(past, 3000);
+    EXPECT_LT(std::abs(landing->data["touchdown_off_centreline_m"].get<double>()), 10.0);
 }
 
 TEST(FlightTracker, FastSamplingWindow) {

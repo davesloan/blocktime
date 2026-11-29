@@ -89,6 +89,7 @@ private:
     std::optional<LinedUpDetector> linedUp_;
     std::string flightId_;
     std::vector<RollPoint> takeoffRoll_, landingRoll_;
+    std::optional<RollPoint> touchdownAt_;  // the touchdown's first frame on the ground (D-262)
     bool liftoffLogged_ = false;
     TouchdownCapture touchdown_;
     bool fast_ = false;
