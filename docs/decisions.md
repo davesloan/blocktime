@@ -4179,7 +4179,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-253 — Start Recording and an end marker: the flight is what lies between them
 - Date: 2026-11-28
-- Status: Accepted (Dave, 2026-11-28); the details marked (Claude) are Proposed. Built in milestone 16b (0.19.0).
+- Status: Accepted (Dave, 2026-11-28); the details marked (Claude) are Proposed. Built in milestone 16b (0.19.0); closing BlockTime on the summary ends the flight too, D-260.
 - Decided by: Dave + Claude
 - Area: recorder, app
 - Decision: A flight in the log runs from an explicit start to an explicit end, as in the VA trackers Dave has used
@@ -4341,3 +4341,21 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: a splitter in the app run at first start (Dave: no); every block out opening a file when
   none is open (Dave: can't happen); naming a file for its first line; cutting split windows at the next flight's
   lead-in (would cut a quick turnaround's deboarding).
+
+## D-260 — Closing BlockTime on the summary ends the flight's log file
+- Date: 2026-11-28
+- Status: Accepted
+- Decided by: Dave (closing writes the end marker); Claude (no warning for unfinished deboarding, the reason name)
+- Area: app, recorder
+- Decision: When BlockTime closes while a flown flight's summary is showing (after block in, before Done for now or
+  At Gate Turnaround), it writes `flight_finished` with reason `app_closed` before the recorder stops; the recorder
+  writes the app's queued lines on its way out. Closing before block out leaves the flight's file open, so the flight
+  carries on at the next start (D-237). A GSX deboarding still running isn't part of the flight, as after Done for
+  now's second press, but closing doesn't warn first: holding the window open for it isn't worth it. Only a crash or
+  power cut after block in now leaves a flown flight's file open; the next Start Recording ends it (D-253's
+  `next_start`), and only if Start Recording is also forgotten does the next flight's pre-flight land in the old file.
+- Why: Dave often closes BlockTime at the gate. Without this, the next day's lines went into the last flight's file
+  and a forgotten Start Recording left the new flight without its pre-flight (milestone 16b's review, I1).
+- Alternatives considered: copying the old file's lines after its block in into the next flight's file; closing a
+  flown flight's file at the next startup (would also cut a deboarding still running across a restart); accepting it.
+

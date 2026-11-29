@@ -1032,6 +1032,35 @@ TEST_F(LiveFlight, NoWarningWhenDeboardingDone) {
     EXPECT_EQ(m->endWarning(), "");
 }
 
+// D-260: closing BlockTime on the summary ends the flight's file, so the next start is clean.
+TEST_F(LiveFlight, ClosingOnTheSummaryWritesFinished) {
+    write({liveOut(plannedId_), liveIn()});
+    auto m = model();
+    m->checkFlown();
+    deboarding("performing");  // closing doesn't warn: the deboarding just isn't part of the flight
+    events_.drain();
+    m->appClosing();
+    const auto f = finished();
+    ASSERT_EQ(f.size(), 1u);
+    EXPECT_EQ(f[0].data["reason"], "app_closed");
+    EXPECT_EQ(f[0].data["flight_id"], kLiveOut);
+    EXPECT_EQ(f[0].data["planned_flight_id"], plannedId_);
+}
+
+// Before block in the flight carries on in its file at the next start (a planned flight, Start Recording pressed or
+// not); after Done for now its file is already closed.
+TEST_F(LiveFlight, ClosingWithoutTheSummaryWritesNothing) {
+    auto m = model();
+    m->appClosing();
+    EXPECT_TRUE(finished().empty());
+    write({liveOut(plannedId_), liveIn()});
+    m->checkFlown();
+    m->doneForNow();
+    events_.drain();
+    m->appClosing();
+    EXPECT_TRUE(finished().empty());
+}
+
 TEST_F(LiveFlight, DoneForNowClearsTheSummary) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();

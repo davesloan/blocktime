@@ -63,6 +63,10 @@ public:
     // pressing the same one again goes ahead.
     Q_INVOKABLE void doneForNow();
     Q_INVOKABLE void turnaround();
+    // BlockTime is closing: a summary still showing ends its flight's log file (flight_finished app_closed, D-260),
+    // without the deboarding warning, so the next start is clean. Called before the recorder stops; it writes the
+    // queued line on its way out. Before block in the flight's file stays open and carries on at the next start.
+    void appClosing();
     // The dispatch form is open (a new flight, or Change flight).
     Q_INVOKABLE void setFormOpen(bool open);
 

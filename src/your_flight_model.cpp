@@ -126,6 +126,12 @@ void YourFlightModel::writeFinished(const char* reason, std::int64_t plannedFlig
                     {{"planned_flight_id", plannedFlightId}, {"flight_id", flightId.toStdString()}, {"reason", reason}});
 }
 
+void YourFlightModel::appClosing() {
+    if (summaryFlightId_.isEmpty()) return;
+    writeFinished("app_closed", summaryPlannedFlightId_, summaryFlightId_);
+    summaryFlightId_.clear();
+}
+
 void YourFlightModel::doneForNow() {
     if (!mayEnd("done_for_now")) return;
     if (!summaryFlightId_.isEmpty()) writeFinished("done_for_now", summaryPlannedFlightId_, summaryFlightId_);

@@ -185,7 +185,7 @@ Flights shows it too.
   the marker, and a retry starting after its interrupted attempt. Accept flight became **Start Recording**; Done for
   now and At Gate Turnaround end the flight with a `flight_finished` marker, warning first under the buttons (the same
   button again goes ahead) while GSX deboarding is unfinished, since it won't be part of the flight. Cancel flight
-  after Start Recording ends it too.
+  after Start Recording ends it too, and so does closing BlockTime on the summary (D-260), with no warning.
 - **Fully loaded** in the load rolling (§9): every seat; cargo to max payload after bags, trimmed as §9 step 5 says.
   The flights-per-month setting that hides it at 30+ (D-220) comes with the money item; until then it's always offered
   on free flights.

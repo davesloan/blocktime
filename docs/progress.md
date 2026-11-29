@@ -68,12 +68,15 @@ the summary's buttons, and the first flight recorded into its own file. On Dave'
 6. The new flight appears in Flights and replays from 30 s before its first GSX request, beacon or block out.
 **0.18.1 must not be run again:** its lines would go only to the daily logs.
 
-**For Dave:** I1 from the review: if Done for now was never pressed (BlockTime closed at the gate) and Start Recording
-is then forgotten, the next flight's pre-flight lands in the previous flight's file and the new one starts at its
-marker. Options: accept it; copy the old file's tail after its block in as the lead-in; or close a finished flight's
-file at startup. D-257's business/first detail, D-258's hint and cursor and D-259's calls are Proposed.
+**Then (D-260, Dave's answer to the review's I1):** closing BlockTime on the summary writes `flight_finished`
+`app_closed` before the recorder stops, so the next start is clean; before block out the flight's file stays open. A
+deboarding still running then isn't part of the flight, with no warning. Only a crash after block in leaves a flown
+flight's file open. 1,130 tests in debug and release. On the next flight: close BlockTime on the summary and reopen
+it; the flight's file in `events\flights` ends with `"reason":"app_closed"` and the next lines go to `events\between`.
 
-**Next step:** Dave's answer on I1, then milestone 17 (the summary and the debrief restyled) in a new session.
+**For Dave:** D-257's business/first detail, D-258's hint and cursor and D-259's calls are Proposed.
+
+**Next step:** milestone 17 (the summary and the debrief restyled) in a new session.
 
 ---
 

@@ -14,7 +14,8 @@ In `%LOCALAPPDATA%\BlockTime\events\` (`BlockTime-dev` for the debug build, D-22
   a new flight file (ending an open one with `flight_finished` `next_start` first); a `flight_finished` closes it.
   Everything else goes to the open flight's file, or to today's between file.
 - **A flight file is open** while its last readable line isn't `flight_finished`. The log reopens it at startup, so a
-  restart after Start Recording keeps writing to it.
+  restart after Start Recording keeps writing to it. Closing BlockTime on the summary ends the file (`app_closed`,
+  D-260), so only a crash after block in leaves a flown flight's file open; the next Start Recording ends it.
 - **Readers** find a flight's file by name: `flightLogFor` (the newest file started no later than an hour after the
   flight id, the brake release, whose text has that `block_out`: a flight accepted at block out gets its marker once
   the release is confirmed, after the id) and `flightLogForPlanned` (the newest `-pN` file started at or after the plan).

@@ -33,6 +33,7 @@
 #include <cstring>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <optional>
 #include <string>
@@ -507,8 +508,11 @@ int main(int argc, char* argv[]) {
     }
 
     // Closing the window ends the recording like Ctrl+C does: an open flight is logged as interrupted
-    // (recorder_exit) and recorder_stopped is written before the process exits.
+    // (recorder_exit) and recorder_stopped is written before the process exits. First, a flight on its summary gets
+    // its end marker (D-260): the recorder writes the app's queued lines before it stops.
+    std::function<void()> beforeStop;
     const auto stopRecorder = [&] {
+        if (beforeStop) beforeStop();
         stop = true;
         if (worker.joinable()) worker.join();
     };
@@ -576,6 +580,7 @@ int main(int argc, char* argv[]) {
     DispatchModel dispatch(planningDb, airlineIcao, blocktime::defaultRatesFile(), planner, bridge, appEvents,
                            plannedFlight);
     if (!flyRegistration.isEmpty()) dispatch.openForAirplane(flyRegistration);
+    beforeStop = [&plannedFlight] { plannedFlight.appClosing(); };
     // The dashboard header (D-151, D-180): the planned flight, kept once settled; a summary already showing at startup
     // comes from the database. --demo shows its own.
     std::optional<DashboardHeader> liveHeader;
