@@ -69,6 +69,7 @@ add_library(blocktime-core STATIC
   src/track_bands.cpp
   src/flight_summary.cpp
   src/flight_milestones.cpp
+  src/settled_money.cpp
   src/error_log.cpp
   src/event_log.cpp
   src/event_outbox.cpp

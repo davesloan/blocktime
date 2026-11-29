@@ -23,6 +23,8 @@
 #include "flight_settlement.h"
 #include "flight_milestones.h"
 #include "flight_summary.h"
+#include "settled_money.h"
+#include "dispatch_report.h"
 #include "log_fixture.h"
 #include "settlement_coordinator.h"
 #include "planned_flight.h"
@@ -1185,4 +1187,140 @@ TEST_F(Milestones, UnmeasuredFlight) {
     copy("later", 1, "KSHT");
     EXPECT_EQ(flightMilestones(db_, "later"), (std::vector<std::string>{"First arrival at KSHT"}));
     EXPECT_TRUE(flightMilestones(db_, "no such flight").empty());
+}
+
+// D-235, D-263: the settled money with its workings, and what moved since the dispatch report.
+namespace {
+
+const SettledChange* change(const SettledMoney& m, const std::string& id) {
+    for (const SettledChange& c : m.changes) {
+        if (c.id == id) return &c;
+    }
+    return nullptr;
+}
+
+FlightView viewOf(db::Database& db, const std::string& logId) {
+    for (const FlightView& f : listFlights(db)) {
+        if (f.logFlightId == logId) return f;
+    }
+    ADD_FAILURE() << "no flight " << logId;
+    return {};
+}
+
+}  // namespace
+
+TEST_F(Settlement, SettledMoneyReworkedEqualsLedger) {
+    const auto id = planVipWithPlan(21000);
+    acceptNow(Rates{});
+    writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    const FlightView f = viewOf(db_, kOut);
+    const SettledMoney m = settledMoney(db_, f);
+    EXPECT_TRUE(m.workings);
+    EXPECT_EQ(m.money.totalCents, f.totalCents);
+    ASSERT_EQ(m.money.costs.size(), f.costs.size());
+    for (std::size_t i = 0; i < f.costs.size(); ++i) {
+        EXPECT_EQ(m.money.costs[i].category, f.costs[i].category);
+        EXPECT_EQ(m.money.costs[i].cents, f.costs[i].cents) << f.costs[i].category;
+    }
+    ASSERT_TRUE(m.lines.contains("pilots"));
+    ASSERT_FALSE(m.lines.at("pilots").empty());
+    EXPECT_NE(m.lines.at("pilots")[0].find(" h "), std::string::npos) << m.lines.at("pilots")[0];
+}
+
+TEST_F(Settlement, SettledMoneyShorterBlockMovesCrew) {
+    const auto id = planVipWithPlan(21000);  // planned block 10,320 s
+    const Preview accepted = acceptNow(Rates{});
+    // Flown 10,236 s: 1 minute shorter than planned.
+    writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    const SettledMoney m = settledMoney(db_, viewOf(db_, kOut));
+    const SettledChange* pilots = change(m, "pilots");
+    ASSERT_NE(pilots, nullptr);
+    EXPECT_TRUE(pilots->tag.starts_with("−$")) << pilots->tag;  // paid less
+    EXPECT_TRUE(pilots->why.ends_with("vs the dispatch report: 1 minute shorter than planned")) << pilots->why;
+    EXPECT_EQ(change(m, "vip_fares"), nullptr);
+    EXPECT_EQ(change(m, "landing_fee"), nullptr);
+    const SettledChange* profit = change(m, "profit");
+    ASSERT_NE(profit, nullptr);
+    EXPECT_TRUE(profit->why.ends_with("vs the dispatch report (" + formatMoneyFull(accepted.totalCents) + ")"))
+        << profit->why;
+}
+
+TEST_F(Settlement, SettledMoneyMoreFuelAdded) {
+    const auto id = planVipWithPlan(21000);  // 21,000 lb planned with nothing on board
+    acceptNow(Rates{});
+    writeLog({blockOut(kOut, id, 21600), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    const SettledMoney m = settledMoney(db_, viewOf(db_, kOut));
+    const SettledChange* fuel = change(m, "fuel");
+    ASSERT_NE(fuel, nullptr);
+    EXPECT_EQ(fuel->tag, "+$245");  // 600 lb more at $41 / 100 lb, the two lines each rounded to $5
+    EXPECT_TRUE(fuel->why.ends_with("600 lb more fuel added than planned")) << fuel->why;
+    ASSERT_TRUE(m.lines.contains("fuel"));
+    EXPECT_EQ(m.lines.at("fuel")[0], "21,600 lb block fuel");
+}
+
+TEST_F(Settlement, SettledMoneyBeforeDispatchHasNoWorkings) {
+    const auto id = planDelivery();
+    writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    const FlightView f = viewOf(db_, kOut);
+    const SettledMoney m = settledMoney(db_, f);
+    EXPECT_FALSE(m.workings);
+    EXPECT_TRUE(m.changes.empty());
+    EXPECT_EQ(m.money.totalCents, f.totalCents);
+    for (const MoneyLine& c : f.costs) {
+        ASSERT_TRUE(m.lines.contains(c.category));
+        EXPECT_EQ(m.lines.at(c.category),
+                  (std::vector<std::string>{"Settled before the dispatch report: no working kept."}));
+    }
+}
+
+TEST_F(Settlement, SettledMoneyMismatchFallsBack) {
+    const auto id = planVipWithPlan(21000);
+    acceptNow(Rates{});
+    writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    ASSERT_TRUE(db_.exec("UPDATE flight SET fuel_out_lb = fuel_out_lb + 5000", &error)) << error;
+    const FlightView f = viewOf(db_, kOut);
+    const SettledMoney m = settledMoney(db_, f);
+    EXPECT_FALSE(m.workings);
+    EXPECT_TRUE(m.changes.empty());
+    EXPECT_EQ(m.money.totalCents, f.totalCents);  // the ledger's, never re-worked amounts
+}
+
+TEST_F(Settlement, SettledMoneyDeliveryLoss) {
+    // A delivery with a plan and an acceptance: no fares, a loss.
+    const auto id = planDelivery();
+    SimbriefPlan p;
+    p.requestId = "r1";
+    p.generatedAt = "2026-11-23T10:05:00Z";
+    p.units = "lbs";
+    p.originRunway = "14R";
+    p.destinationRunway = "27";
+    p.cruiseAltitudeFt = 41000;
+    p.estBlockS = 9000;
+    p.rampFuelLb = 21000;
+    p.enrouteBurnLb = 10493;
+    p.estLandingWeightLb = 120000;
+    p.originTransitionAltitudeFt = 18000;
+    p.destinationTransitionLevelFt = 18000;
+    std::string error;
+    ASSERT_TRUE(storeSimbriefPlan(db_, id, p, "{}", "2026-11-23T10:06:00Z", &error)) << error;
+    acceptNow(Rates{});
+    writeLog({blockOut(kOut, id, 21000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});  // the plan's fuel
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    const SettledMoney m = settledMoney(db_, viewOf(db_, kOut));
+    EXPECT_TRUE(m.workings);
+    EXPECT_TRUE(ring(m.money).loss);
+    for (const BoardRow& r : boardRows(m.money)) EXPECT_NE(r.tone, BoardRow::Tone::Income);
+    const SettledChange* profit = change(m, "profit");
+    ASSERT_NE(profit, nullptr);  // 2:50 flown against 2:30 planned
+    EXPECT_TRUE(profit->tag.starts_with("−$")) << profit->tag;
 }
