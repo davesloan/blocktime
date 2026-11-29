@@ -16,13 +16,14 @@
 
 #include "event_log.h"
 #include "flight_replay.h"
+#include "log_fixture.h"
 
 using namespace std::chrono;
 using namespace blocktime;
 
 namespace {
 
-const std::filesystem::path kStrippedFixtureDir = BLOCKTIME_SOURCE_DIR "/tests/data/flight-klas-ksan";
+const std::filesystem::path kStrippedFixtureDir = test::kKlasKsanDir;
 
 std::filesystem::path tempLogDir(const char* name) {
     auto dir = std::filesystem::temp_directory_path() / "blocktime-flight-replay" / name;
@@ -47,20 +48,12 @@ std::vector<std::int64_t> offsets(const ReplayTimeline& t) {
 
 }  // namespace
 
-TEST(FlightReplay, LogFilesIncludeTheDayBefore) {
-    const auto dir = tempLogDir("days");
-    for (const char* d : {"2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26"}) {
-        touch(dir / ("events-" + std::string(d) + ".jsonl"));
-    }
-    const auto files = replayLogFiles(dir, "2026-11-25T00:10:00.000Z");
-    ASSERT_EQ(files.size(), 3u);
-    EXPECT_EQ(files[0].filename(), "events-2026-11-24.jsonl");
-    EXPECT_EQ(files[2].filename(), "events-2026-11-26.jsonl");
-}
-
+// Logs are never deleted (D-224); a flight's replay needs its own file (D-237).
 TEST(FlightReplay, LogAvailable) {
     const auto dir = tempLogDir("available");
-    touch(dir / "events-2026-11-25.jsonl");
+    test::writeFlightFile(
+        dir, "2026-11-25T18:20:00Z", 1,
+        {R"({"ts":"2026-11-25T18:43:15.064Z","type":"block_out","data":{"flight_id":"2026-11-25T18:43:04.053Z"}})"});
     EXPECT_TRUE(replayLogAvailable(dir, "2026-11-25T18:43:04.053Z"));
     EXPECT_FALSE(replayLogAvailable(dir, "2026-11-24T23:53:16.837Z"));
 }
@@ -176,12 +169,12 @@ TEST(FlightReplay, OffsetOfPhaseAndTime) {
 // not on the previous leg's final approach (its telemetry carries no flight id).
 TEST(FlightReplay, StartsAfterThePreviousFlightsBlockIn) {
     const auto dir = tempLogDir("previous");
-    std::ofstream(dir / "events-2026-11-24.jsonl")
-        << R"({"ts":"2026-11-24T23:24:14.000Z","type":"telemetry","data":{"on_ground":true}})" << "\n"
-        << R"({"ts":"2026-11-24T23:30:25.944Z","type":"block_in","data":{"flight_id":"A"}})" << "\n"
-        << R"({"ts":"2026-11-24T23:31:00.000Z","type":"telemetry","data":{"on_ground":true}})" << "\n"
-        << R"({"ts":"2026-11-24T23:53:27.961Z","type":"block_out","data":{"flight_id":"2026-11-24T23:53:16.837Z","time":"2026-11-24T23:53:16.837Z"}})" << "\n"
-        << R"({"ts":"2026-11-25T00:52:00.000Z","type":"block_in","data":{"flight_id":"2026-11-24T23:53:16.837Z","time":"2026-11-25T00:52:00.000Z"}})" << "\n";
+    test::writeFlightFile(dir, "2026-11-24T23:24:14Z", 1,
+                          {R"({"ts":"2026-11-24T23:24:14.000Z","type":"telemetry","data":{"on_ground":true}})",
+                           R"({"ts":"2026-11-24T23:30:25.944Z","type":"block_in","data":{"flight_id":"A"}})",
+                           R"({"ts":"2026-11-24T23:31:00.000Z","type":"telemetry","data":{"on_ground":true}})",
+                           R"({"ts":"2026-11-24T23:53:27.961Z","type":"block_out","data":{"flight_id":"2026-11-24T23:53:16.837Z","time":"2026-11-24T23:53:16.837Z"}})",
+                           R"({"ts":"2026-11-25T00:52:00.000Z","type":"block_in","data":{"flight_id":"2026-11-24T23:53:16.837Z","time":"2026-11-25T00:52:00.000Z"}})"});
     const ReplayTimeline t = loadReplay(dir, "2026-11-24T23:53:16.837Z");
     ASSERT_EQ(t.items().size(), 3u);
     EXPECT_EQ(t.items().front().ts, *parseUtc("2026-11-24T23:31:00.000Z"));  // the gate, as the opening sample

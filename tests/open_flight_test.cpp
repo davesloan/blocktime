@@ -42,8 +42,10 @@ protected:
     void TearDown() override { fs::remove_all(dir_); }
 
     // Writes one file; each line ends with '\n' unless `tornTail` is given, which is appended without one.
+    // In the flights folder (D-237): a flight file's name, or any other name.
     void file(const std::string& name, std::initializer_list<std::string> lines, const std::string& tornTail = "") {
-        std::ofstream out(dir_ / name, std::ios::binary);
+        fs::create_directories(dir_ / "flights");
+        std::ofstream out(dir_ / "flights" / name, std::ios::binary);
         for (const auto& l : lines) out << l << '\n';
         out << tornTail;
     }
@@ -59,56 +61,45 @@ TEST_F(OpenFlight, EmptyOrMissingDirHasNone) {
 }
 
 TEST_F(OpenFlight, BlockOutAloneIsOpen) {
-    file("events-2026-11-22.jsonl", {telemetry(), blockOut("A"), telemetry()});
+    file("flight-2026-11-22T160000Z-p1.jsonl", {telemetry(), blockOut("A"), telemetry()});
     EXPECT_EQ(findOpenFlight(dir_), "A");
 }
 
 TEST_F(OpenFlight, BlockInClosesIt) {
-    file("events-2026-11-22.jsonl", {blockOut("A"), telemetry(), blockIn("A")});
+    file("flight-2026-11-22T160000Z-p1.jsonl", {blockOut("A"), telemetry(), blockIn("A")});
     EXPECT_EQ(findOpenFlight(dir_), std::nullopt);
 }
 
 TEST_F(OpenFlight, InterruptedClosesIt) {
-    file("events-2026-11-22.jsonl", {blockOut("A"), interrupted("A"), telemetry()});
+    file("flight-2026-11-22T160000Z-p1.jsonl", {blockOut("A"), interrupted("A"), telemetry()});
     EXPECT_EQ(findOpenFlight(dir_), std::nullopt);
 }
 
 TEST_F(OpenFlight, SecondFlightOpenAfterFirstClosed) {
-    file("events-2026-11-22.jsonl", {blockOut("A"), blockIn("A"), telemetry(), blockOut("B"), telemetry()});
+    file("flight-2026-11-22T160000Z-p1.jsonl", {blockOut("A"), blockIn("A"), telemetry(), blockOut("B"), telemetry()});
     EXPECT_EQ(findOpenFlight(dir_), "B");
 }
 
-TEST_F(OpenFlight, FoundInYesterdaysFile) {
-    file("events-2026-11-21.jsonl", {blockOut("A"), telemetry()});
-    file("events-2026-11-22.jsonl", {telemetry(), telemetry()});
-    EXPECT_EQ(findOpenFlight(dir_), "A");
-}
-
-TEST_F(OpenFlight, NewestFileWins) {
-    file("events-2026-11-21.jsonl", {blockOut("A")});
-    file("events-2026-11-22.jsonl", {interrupted("A")});
+// Only the newest flight file counts: a flight never leaves its file (D-237).
+TEST_F(OpenFlight, OnlyTheNewestFileCounts) {
+    file("flight-2026-11-21T160000Z-p1.jsonl", {blockOut("A"), telemetry()});
+    file("flight-2026-11-22T160000Z-p2.jsonl", {telemetry(), telemetry()});
     EXPECT_EQ(findOpenFlight(dir_), std::nullopt);
 }
 
 TEST_F(OpenFlight, TornLastLineIsSkipped) {
-    file("events-2026-11-22.jsonl", {blockOut("A")}, R"({"ts":"2026-11-22T17:0)");
+    file("flight-2026-11-22T160000Z-p1.jsonl", {blockOut("A")}, R"({"ts":"2026-11-22T17:0)");
     EXPECT_EQ(findOpenFlight(dir_), "A");
 }
 
 TEST_F(OpenFlight, TornBlockLineIsSkipped) {
-    file("events-2026-11-22.jsonl", {blockOut("A")}, R"({"ts":"2026-11-22T17:06:15.671Z","type":"block_in","da)");
+    file("flight-2026-11-22T160000Z-p1.jsonl", {blockOut("A")},
+         R"({"ts":"2026-11-22T17:06:15.671Z","type":"block_in","da)");
     EXPECT_EQ(findOpenFlight(dir_), "A");
 }
 
 TEST_F(OpenFlight, OtherFilesIgnored) {
     file("notes.txt", {blockOut("A")});
-    file("events-2026-11-22.jsonl.bak", {blockOut("B")});
+    file("events-2026-11-22.jsonl", {blockOut("B")});  // an old daily log in the wrong folder
     EXPECT_EQ(findOpenFlight(dir_), std::nullopt);
-}
-
-TEST_F(OpenFlight, LookbackIsLimited) {
-    file("events-2026-11-01.jsonl", {blockOut("A")});
-    for (int day = 2; day <= 8; ++day) file(std::format("events-2026-11-{:02}.jsonl", day), {telemetry()});
-    EXPECT_EQ(findOpenFlight(dir_), std::nullopt);
-    EXPECT_EQ(findOpenFlight(dir_, 8), "A");
 }

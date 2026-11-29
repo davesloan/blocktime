@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include "log_fixture.h"
 #include "status_lines.h"
 
 using namespace blocktime;
@@ -275,7 +276,7 @@ TEST(StatusLines, KsanKsjcFixture) {
     StatusContext c = sanJose();
     c.departureRunway = "";
     s.setContext(c);
-    std::ifstream in(BLOCKTIME_SOURCE_DIR "/tests/data/flight-ksan-ksjc/events-2026-11-25.jsonl");
+    std::ifstream in(test::fixtureLog(test::kKsanKsjcDir));
     std::string line;
     Texts seen;
     while (std::getline(in, line)) {

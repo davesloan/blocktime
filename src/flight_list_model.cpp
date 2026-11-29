@@ -116,7 +116,7 @@ void FlightListModel::reload() {
     if (worker_.joinable()) worker_.join();
     worker_ = std::jthread([this, dir = logDir_](std::stop_token stop) {
         auto result = std::make_shared<std::vector<blocktime::FlightRecord>>(
-            blocktime::loadFlightHistory(dir, blocktime::kFlightHistoryFiles, stop));
+            blocktime::loadFlightHistory(dir, stop));
         if (stop.stop_requested()) return;
         QMetaObject::invokeMethod(
             this,

@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include "log_fixture.h"
 #include "geo.h"
 #include "route_progress.h"
 #include "simbrief.h"
@@ -91,7 +92,7 @@ TEST(RouteProgress, KsanKsjcFixture) {
     route.push_back({37.3626, -121.929});
     RouteProgress r(route);
 
-    std::ifstream in(BLOCKTIME_SOURCE_DIR "/tests/data/flight-ksan-ksjc/events-2026-11-25.jsonl");
+    std::ifstream in(test::fixtureLog(test::kKsanKsjcDir));
     std::string line;
     bool airborne = false;
     int samples = 0;

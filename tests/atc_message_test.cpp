@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include "log_fixture.h"
 #include "atc_message.h"
 
 using namespace blocktime;
@@ -18,7 +19,7 @@ namespace {
 
 // The data of the fixture's atc_exchange line whose entry has this id.
 nlohmann::json exchange(long long id) {
-    std::ifstream in(BLOCKTIME_SOURCE_DIR "/tests/data/flight-ksan-ksjc/events-2026-11-25.jsonl", std::ios::binary);
+    std::ifstream in(test::fixtureLog(test::kKsanKsjcDir), std::ios::binary);
     std::string text;
     while (std::getline(in, text)) {
         const auto j = nlohmann::json::parse(text, nullptr, false);

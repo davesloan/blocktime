@@ -64,7 +64,7 @@ void ReviewWriter::start(const QString& logFlightId, std::vector<LogLine> lines)
     }
 
     ReviewInput in;
-    in.events = !lines.empty() ? std::move(lines) : loadFlightEvents(logDir_, id, kFlightHistoryFiles);
+    in.events = !lines.empty() ? std::move(lines) : loadFlightEvents(logDir_, id);
     if (in.events.empty()) return finish(logFlightId, "The flight's event log is gone");
     const auto measured = loadMeasurements(db_);
     in.measurements = measured.at(id);

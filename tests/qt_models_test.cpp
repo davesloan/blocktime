@@ -60,6 +60,7 @@
 #include "event_log.h"
 #include "recorder_bridge.h"
 #include "test_airline.h"
+#include "log_fixture.h"
 
 using namespace blocktime;
 namespace fs = std::filesystem;
@@ -102,10 +103,17 @@ protected:
     }
     void TearDown() override { fs::remove_all(dir_); }
 
+    // The lines as one flight file (D-237), started at logStart_ for planned flight logPlanned_.
     void write(const std::vector<std::string>& lines, bool append = false) {
-        std::ofstream out(dir_ / "events-2026-11-22.jsonl", append ? std::ios::binary | std::ios::app : std::ios::binary);
+        fs::create_directories(blocktime::flightsDir(dir_));
+        std::ofstream out(blocktime::flightsDir(dir_) /
+                              blocktime::flightLogName(*blocktime::parseUtc(logStart_), logPlanned_),
+                          append ? std::ios::binary | std::ios::app : std::ios::binary);
         for (const auto& l : lines) out << l << '\n';
     }
+
+    std::string logStart_ = "2026-11-22T00:00:00Z";
+    std::int64_t logPlanned_ = 1;
 
     // One complete flight per entry: tail, departure hour (UTC), block time in seconds.
     void flights(const std::vector<std::tuple<std::string, int, int>>& list) {
@@ -693,6 +701,8 @@ protected:
         const auto id = createPlannedFlight(db_, f, &error);
         ASSERT_TRUE(id.has_value()) << error;
         plannedId_ = *id;
+        logStart_ = kLivePlannedAt;  // its file starts at Start Recording, after it was planned
+        logPlanned_ = plannedId_;
         // A flight is only recorded with a plan imported (D-250).
         SimbriefPlan p;
         p.requestId = "r1";
@@ -1000,7 +1010,7 @@ TEST_F(LiveFlight, FlightListReplayNote) {
     list.reloadBlocking();
     ASSERT_EQ(list.count(), 1);
     EXPECT_EQ(list.summary(0)["replayNote"].toString(), "");
-    for (const auto& f : fs::directory_iterator(dir_)) fs::remove(f.path());
+    fs::remove_all(blocktime::flightsDir(dir_));
     EXPECT_EQ(list.summary(0)["replayNote"].toString(), "The log for 22 Nov is no longer on this PC");
 }
 
@@ -1781,18 +1791,7 @@ class Debrief : public LiveFlight {
 protected:
     void SetUp() override {
         LiveFlight::SetUp();
-        std::ifstream in(BLOCKTIME_SOURCE_DIR "/tests/data/flight-klas-ksan/events-2026-11-24.jsonl", std::ios::binary);
-        std::ofstream out(dir_ / "events-2026-11-24.jsonl", std::ios::binary);
-        const std::string from = "\"planned_flight_id\":1,";
-        std::string l;
-        while (std::getline(in, l)) {
-            const auto at = l.find(from);
-            if (at != std::string::npos) {
-                l.replace(at, from.size(), "\"planned_flight_id\":" + std::to_string(plannedId_) + ",");
-            }
-            out << l << "\n";
-        }
-        out.close();
+        test::copyFixtureAs(test::kKlasKsanDir, dir_, plannedId_);
         std::string error;
         ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
     }
@@ -1833,7 +1832,7 @@ TEST_F(Debrief, WritesOnceAfterSettling) {
 TEST_F(Debrief, UsesTheLinesSettlementRead) {
     const auto lines = loadFlightEvents(dir_, kDebriefFlight);
     ASSERT_FALSE(lines.empty());
-    std::filesystem::remove(dir_ / "events-2026-11-24.jsonl");
+    std::filesystem::remove_all(blocktime::flightsDir(dir_));
     ReviewWriter w(db_, dir_, client_);
     w.onSettled(kDebriefFlight, lines);
     ASSERT_EQ(client_.bodies.size(), 1u);
@@ -1957,9 +1956,10 @@ TEST_F(Debrief, SummaryShowsTheWrittenReview) {
 }
 
 TEST_F(Debrief, RetryFindsALogOlderThanAWeek) {
-    // Logs are kept 30 days: a flight with eight newer daily logs can still be reviewed.
-    for (int day = 25; day <= 30; ++day) std::ofstream(dir_ / std::format("events-2026-11-{}.jsonl", day));
-    for (int day = 1; day <= 2; ++day) std::ofstream(dir_ / std::format("events-2026-12-0{}.jsonl", day));
+    // Logs are never deleted (D-224): a flight with many newer flight files can still be reviewed (D-237).
+    for (int day = 1; day <= 9; ++day) {
+        std::ofstream(blocktime::flightsDir(dir_) / std::format("flight-2026-12-0{}T100000Z-p9.jsonl", day));
+    }
     ReviewWriter w(db_, dir_, client_);
     w.retry(kDebriefFlight);
     EXPECT_EQ(client_.bodies.size(), 1u);
@@ -2165,7 +2165,7 @@ TEST(ReplaySession, WritesNothing) {
     fs::remove_all(dir);
     fs::create_directories(dir);
     fs::copy(kReplayFixtureDir, dir, fs::copy_options::recursive);
-    const fs::path file = dir / "events-2026-11-25.jsonl";
+    const fs::path file = test::fixtureLog(dir);
     const auto size = fs::file_size(file);
     const auto written = fs::last_write_time(file);
     {
@@ -2174,7 +2174,8 @@ TEST(ReplaySession, WritesNothing) {
     }
     EXPECT_EQ(fs::file_size(file), size);
     EXPECT_EQ(fs::last_write_time(file), written);
-    EXPECT_EQ(std::distance(fs::directory_iterator(dir), fs::directory_iterator()), 1);
+    EXPECT_EQ(std::distance(fs::directory_iterator(dir), fs::directory_iterator()), 1);  // flights/ only
+    EXPECT_EQ(std::distance(fs::directory_iterator(blocktime::flightsDir(dir)), fs::directory_iterator()), 1);
 }
 
 TEST(ReplaySession, TimerPlaysUntilPaused) {
@@ -2582,8 +2583,10 @@ TEST(ReplaySession, BlockInPlaysWhatCameWithIt) {
     const fs::path dir = fs::temp_directory_path() / "blocktime-replay-arrived";
     fs::remove_all(dir);
     fs::create_directories(dir);
-    std::ifstream in(kReplayFixtureDir / "events-2026-11-25.jsonl");
-    std::ofstream out(dir / "events-2026-11-25.jsonl");
+    const fs::path fixture = test::fixtureLog(kReplayFixtureDir);
+    fs::create_directories(blocktime::flightsDir(dir));
+    std::ifstream in(fixture);
+    std::ofstream out(blocktime::flightsDir(dir) / fixture.filename());
     std::string line;
     while (std::getline(in, line)) {
         out << line << "\n";

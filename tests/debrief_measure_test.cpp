@@ -8,14 +8,17 @@
 #include <algorithm>
 #include <functional>
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <string>
 
 #include <gtest/gtest.h>
 
 #include "debrief_measure.h"
+#include "debrief_score.h"
 #include "event_log.h"
 #include "flight_events.h"
+#include "log_fixture.h"
 
 using namespace std::chrono;
 using namespace blocktime;
@@ -325,8 +328,7 @@ TEST(DebriefMeasure, LandingFactsFromNullFields) {
 // 1021.7 hPa (ATIS November's 30.17) at 17:41:35.786: 84 s. Before D-254 it was read 60 s after the marker, still on
 // STD, and stored as 8.5 hPa off.
 TEST(DebriefMeasure, KbfiKpdxDestinationBaroLate) {
-    const auto lines =
-        loadFlightEvents(BLOCKTIME_SOURCE_DIR "/tests/data/flight-kbfi-kpdx", "2026-11-28T17:22:56.027Z");
+    const auto lines = loadFlightEvents(test::kKbfiKpdxDir, "2026-11-28T17:22:56.027Z");
     ASSERT_FALSE(lines.empty());
     const auto m = measureFlight(lines, false);
     expectEveryPartOnce(m);
@@ -391,3 +393,44 @@ TEST(DebriefMeasure, DestinationBaroLateUsesTheAtisBeforeTheLatest) {
     const auto m = measureFlight(descentWith({{-60, 1013.2}, {50, 1021.7}}, {{-120, "30.17"}, {40, "30.21"}}), false);
     EXPECT_EQ(*value(m, "destination_baro_late_s"), 50);
 }
+
+// Review Focus 5 (milestone 16b): a flight now starts at Start Recording, which can be hours before pushback, not 30
+// min before block out. An hour of earlier gate lines in front of the KBFI → KPDX leg scores exactly the same.
+TEST(DebriefMeasure, LongPreFlightMeasuresTheSame) {
+    constexpr const char* kId = "2026-11-28T17:22:56.027Z";
+    const auto scored = [](const std::vector<LogLine>& lines) {
+        std::vector<std::string> out;
+        for (const CheckOutcome& c : scoreFlight(measureFlight(lines, false)).checks) {
+            out.push_back(c.label + " | " + c.detail + " | " + std::to_string(static_cast<int>(c.state)) + " | " +
+                          std::to_string(c.points));
+        }
+        return out;
+    };
+    const auto original = loadFlightEvents(test::kKbfiKpdxDir, kId);
+    ASSERT_FALSE(original.empty());
+
+    std::vector<std::string> raw;
+    std::ifstream in(test::fixtureLog(test::kKbfiKpdxDir), std::ios::binary);
+    for (std::string text; std::getline(in, text);) raw.push_back(text);
+    std::vector<std::string> earlier;  // the first 20 lines without a flight id, an hour earlier
+    for (const std::string& text : raw) {
+        auto j = nlohmann::ordered_json::parse(text);
+        if (j["data"].contains("flight_id")) continue;
+        j["ts"] = formatUtc(*parseUtc(j["ts"].get<std::string>()) - hours(1));
+        earlier.push_back(j.dump());
+        if (earlier.size() == 20) break;
+    }
+    const auto dir = std::filesystem::temp_directory_path() / "blocktime-long-preflight";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(flightsDir(dir));
+    const auto file = flightsDir(dir) / "flight-2026-11-28T155638Z-p1.jsonl";
+    {
+        std::ofstream out(file, std::ios::binary);
+        for (const std::string& l : earlier) out << l << "\n";
+        for (const std::string& l : raw) out << l << "\n";
+    }
+    const auto longer = loadFlightLines(file, kId);
+    ASSERT_EQ(longer.size(), original.size() + earlier.size());
+    EXPECT_EQ(scored(longer), scored(original));
+}
+

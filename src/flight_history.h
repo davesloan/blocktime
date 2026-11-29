@@ -40,16 +40,15 @@ struct FlightRecord {
     std::vector<TrackPoint> track;   // block out position, telemetry, block in position; thinned
 };
 
-inline constexpr std::size_t kFlightHistoryFiles = 30;  // daily log files read
 inline constexpr std::size_t kMaxTrackPoints = 2000;
 inline constexpr double kTrackMinSpacingM = 25.0;  // a sample closer than this to the last kept point is dropped
 
-// Newest flight first. Reads the last `maxFiles` daily logs in `dir`, oldest to newest, as one stream, so a flight
-// that crosses UTC midnight is one flight. A block_out opens a flight; the telemetry after it is its track; a
-// block_in or flight_interrupted with the same flight_id closes it. A block_out while a flight is open closes the
-// open one as Interrupted with reason "unclosed". Lines that don't parse are skipped (D-036).
+// Newest flight first. Reads every flight file in `eventsDir` (D-237), oldest first, each on its own. A block_out opens
+// a flight; the telemetry after it is its track; a block_in or flight_interrupted with the same flight_id closes it. A
+// block_out while a flight is open, or the end of a file other than the newest, closes the open one as Interrupted
+// with reason "unclosed"; one still open at the end of the newest file is in progress. A flight in two files (the old
+// logs' split windows overlap, D-259) is listed once, from the first. Lines that don't parse are skipped (D-036).
 // If `stop` is requested, it returns early with an empty result (the app's worker thread is being shut down).
-std::vector<FlightRecord> loadFlightHistory(const std::filesystem::path& dir,
-                                            std::size_t maxFiles = kFlightHistoryFiles, std::stop_token stop = {});
+std::vector<FlightRecord> loadFlightHistory(const std::filesystem::path& eventsDir, std::stop_token stop = {});
 
 }  // namespace blocktime

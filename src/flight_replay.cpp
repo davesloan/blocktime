@@ -10,6 +10,7 @@
 #include <unordered_set>
 
 #include "event_log.h"
+#include "flight_logs.h"
 #include "telemetry_json.h"
 
 namespace blocktime {
@@ -17,8 +18,6 @@ namespace blocktime {
 namespace {
 
 constexpr std::int64_t kLeadInMs = 15'000;  // how long before the first event the replay starts (D-178)
-
-std::string dayOf(std::string_view flightId) { return std::string(flightId.substr(0, 10)); }
 
 std::int64_t ms(std::chrono::system_clock::duration d) {
     return std::chrono::duration_cast<std::chrono::milliseconds>(d).count();
@@ -40,20 +39,8 @@ std::optional<int> hoursMinutes(std::string_view at) {
 
 }  // namespace
 
-std::vector<std::filesystem::path> replayLogFiles(const std::filesystem::path& dir, std::string_view flightId) {
-    const auto out = parseUtc(flightId);
-    if (!out) return {};
-    const std::string from = formatUtc(*out - std::chrono::hours(24)).substr(0, 10);
-    std::vector<std::filesystem::path> files = dailyLogFiles(dir);
-    std::erase_if(files, [&](const std::filesystem::path& f) {
-        return f.filename().string().substr(7, 10) < from;  // events-YYYY-MM-DD.jsonl
-    });
-    return files;
-}
-
-bool replayLogAvailable(const std::filesystem::path& dir, std::string_view flightId) {
-    std::error_code ec;
-    return std::filesystem::exists(dir / ("events-" + dayOf(flightId) + ".jsonl"), ec);
+bool replayLogAvailable(const std::filesystem::path& eventsDir, std::string_view flightId) {
+    return flightLogFor(eventsDir, flightId).has_value();
 }
 
 ReplayRoute replayRoute(std::string_view type) {
@@ -174,7 +161,7 @@ std::optional<std::int64_t> ReplayTimeline::offsetOf(std::string_view at) const 
 
 ReplayTimeline loadReplay(const std::filesystem::path& dir, std::string_view flightId) {
     // Not from the previous leg's arrival, when it ended inside the 30 minutes before block out.
-    return ReplayTimeline(loadFlightEvents(replayLogFiles(dir, flightId), flightId, true, true));
+    return ReplayTimeline(loadFlightEvents(dir, flightId, true, true));
 }
 
 std::int64_t ReplayClock::advance(std::chrono::milliseconds wall) {

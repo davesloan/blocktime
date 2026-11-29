@@ -19,6 +19,7 @@
 
 #include "airline_queries.h"
 #include "event_log.h"
+#include "flight_logs.h"
 #include "gsx_timeline.h"
 #include "telemetry_json.h"
 
@@ -55,15 +56,10 @@ int pounds(double lb) { return std::max(0, static_cast<int>(std::lround(lb))); }
 }  // namespace
 
 std::optional<FlownFlight> findFlownFlight(const std::filesystem::path& logDir, std::int64_t plannedFlightId,
-                                           std::string_view plannedAt, const std::set<std::string>& alreadySettled,
-                                           std::size_t maxFiles) {
-    std::vector<std::filesystem::path> files = dailyLogFiles(logDir);  // oldest first
-    // A flight planned a week ago and flown today is still found (review 1.2): the files from its planned day on.
-    if (plannedAt.size() >= 10) {
-        const std::string first = "events-" + std::string(plannedAt.substr(0, 10));
-        std::erase_if(files, [&first](const std::filesystem::path& f) { return f.filename().string() < first; });
-    }
-    if (files.size() > maxFiles) files.erase(files.begin(), files.end() - static_cast<std::ptrdiff_t>(maxFiles));
+                                           std::string_view plannedAt, const std::set<std::string>& alreadySettled) {
+    // The planned flight's file, however long ago it was planned (review 1.2): a flight never leaves it (D-237).
+    std::vector<std::filesystem::path> files;
+    if (const auto file = flightLogForPlanned(logDir, plannedFlightId, plannedAt)) files.push_back(file->path);
 
     std::map<std::string, FlownFlight> attempts;  // this planned flight's open block_outs, by flight_id
     GsxTimeline gsx;
@@ -289,16 +285,18 @@ std::optional<SettledFlight> settleFlight(db::Database& db, const PlannedFlightV
     return settled;
 }
 
-int recordDeboardings(db::Database& db, const std::filesystem::path& logDir, std::size_t maxFiles) {
-    std::vector<std::filesystem::path> files = dailyLogFiles(logDir);  // oldest first
-    if (files.size() > maxFiles) files.erase(files.begin(), files.end() - static_cast<std::ptrdiff_t>(maxFiles));
+int recordDeboardings(db::Database& db, const std::filesystem::path& eventsDir) {
+    std::vector<FlightLogFile> files = flightLogFiles(eventsDir);  // oldest first
+    if (files.size() > kDeboardingFiles) {
+        files.erase(files.begin(), files.end() - static_cast<std::ptrdiff_t>(kDeboardingFiles));
+    }
 
     db::Statement insert(db, "INSERT OR IGNORE INTO flight_service (flight_id, service, started_at, ended_at)"
                              " SELECT flight_id, 'deboarding', ?, ? FROM flight WHERE log_flight_id = ?");
     int added = 0;
-    GsxTimeline gsx;
-    for (const auto& file : files) {
-        std::ifstream in(file, std::ios::binary);
+    for (const FlightLogFile& file : files) {
+        GsxTimeline gsx;  // each flight's own: its block in, then its deboarding
+        std::ifstream in(file.path, std::ios::binary);
         std::string line;
         while (std::getline(in, line)) {
             if (!isTimingLine(line) && !isFlightLine(line)) continue;

@@ -47,15 +47,13 @@ struct FlownFlight {
     std::vector<LogLine> lines;
 };
 
-// Reads the daily logs in `logDir` from plannedAt's day on (a flight is never in an older file), at most the last
-// maxFiles of them, oldest first, as one stream. The first block_out with this
+// Reads the planned flight's file in `eventsDir` (flightLogForPlanned, D-237). The first block_out with this
 // planned_flight_id, released after `plannedAt` and not in `alreadySettled`, that is followed by a block_in with its
 // flight_id is the flown flight. An interrupted attempt is skipped (D-108). Lines that don't parse are skipped.
 // Its phases are the phase_changed events with its flight_id; its services are those a GsxTimeline, fed every block,
 // gsx_service and sim session line, gives the block out (D-138).
 std::optional<FlownFlight> findFlownFlight(const std::filesystem::path& logDir, std::int64_t plannedFlightId,
-                                           std::string_view plannedAt, const std::set<std::string>& alreadySettled,
-                                           std::size_t maxFiles = SIZE_MAX);
+                                           std::string_view plannedAt, const std::set<std::string>& alreadySettled);
 
 struct SettledFlight {
     std::string logFlightId, arrivalIcao;
@@ -75,9 +73,11 @@ std::optional<SettledFlight> settleFlight(db::Database& db, const PlannedFlightV
 
 // Adds each completed GSX deboarding in the log to the settled flight whose block_in came before it (D-137): deboarding
 // happens after block in, when the flight is already settled. Rows that exist are skipped (INSERT OR IGNORE on the
-// UNIQUE), so it can run at startup and whenever a deboarding ends. Returns the rows added.
-int recordDeboardings(db::Database& db, const std::filesystem::path& logDir,
-                      std::size_t maxFiles = kOpenFlightLookbackFiles);
+// UNIQUE), so it can run at startup and whenever a deboarding ends. Reads the newest kDeboardingFiles flight files, each
+// on its own: a deboarding after the flight's flight_finished is in a between-flights file and isn't recorded (D-253).
+// Returns the rows added.
+inline constexpr std::size_t kDeboardingFiles = 3;
+int recordDeboardings(db::Database& db, const std::filesystem::path& eventsDir);
 
 // The current planned flight and its flown flight, if the log has one not yet settled. `withLines` also loads the
 // flight's log lines for the debrief (the slow part).

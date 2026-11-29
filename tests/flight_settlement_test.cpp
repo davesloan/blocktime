@@ -20,6 +20,7 @@
 #include "flight_events.h"
 #include "accepted_breakdown.h"
 #include "flight_settlement.h"
+#include "log_fixture.h"
 #include "settlement_coordinator.h"
 #include "planned_flight.h"
 #include "test_airline.h"
@@ -95,8 +96,14 @@ protected:
     }
     void TearDown() override { fs::remove_all(dir_); }
 
-    void writeLog(const std::vector<std::string>& lines, const std::string& day = "2026-11-23") {
-        std::ofstream out(dir_ / ("events-" + day + ".jsonl"), std::ios::binary | std::ios::app);
+    // Appends to the latest planned flight's file (D-237), started just after kPlannedAt. `day` only says when the
+    // lines were written: a flight file isn't daily.
+    void writeLog(const std::vector<std::string>& lines, const std::string& /*day*/ = "2026-11-23") {
+        db::Statement q(db_, "SELECT coalesce(max(planned_flight_id), 1) FROM planned_flight");
+        const std::int64_t planned = q.next() ? q.integer(0) : 1;
+        fs::create_directories(flightsDir(dir_));
+        std::ofstream out(flightsDir(dir_) / flightLogName(*parseUtc(kPlannedAt) + std::chrono::seconds(1), planned),
+                          std::ios::binary | std::ios::app);
         for (const std::string& l : lines) out << l << "\n";
     }
 
@@ -756,17 +763,7 @@ namespace {
 constexpr const char* kFixtureFlight = "2026-11-24T23:53:16.837Z";
 
 // The KLAS-KSAN fixture (tests/data/README.md) as this test's log, flown as planned flight `id`.
-void copyFixture(const fs::path& dir, std::int64_t id) {
-    std::ifstream in(BLOCKTIME_SOURCE_DIR "/tests/data/flight-klas-ksan/events-2026-11-24.jsonl", std::ios::binary);
-    std::ofstream out(dir / "events-2026-11-24.jsonl", std::ios::binary);
-    const std::string from = "\"planned_flight_id\":1,";
-    std::string l;
-    while (std::getline(in, l)) {
-        const auto at = l.find(from);
-        if (at != std::string::npos) l.replace(at, from.size(), "\"planned_flight_id\":" + std::to_string(id) + ",");
-        out << l << "\n";
-    }
-}
+void copyFixture(const fs::path& dir, std::int64_t id) { test::copyFixtureAs(test::kKlasKsanDir, dir, id); }
 
 }  // namespace
 

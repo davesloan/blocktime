@@ -4,11 +4,9 @@
 
 #include "open_flight.h"
 
-#include "event_log.h"
+#include "flight_logs.h"
 
-#include <algorithm>
 #include <fstream>
-#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -48,17 +46,11 @@ std::optional<LastFlightEvent> lastFlightEvent(const std::filesystem::path& file
 
 }  // namespace
 
-std::optional<std::string> findOpenFlight(const std::filesystem::path& dir, std::size_t maxFiles) {
-    std::vector<std::filesystem::path> files = dailyLogFiles(dir);
-    std::reverse(files.begin(), files.end());  // newest first
-    if (files.size() > maxFiles) files.resize(maxFiles);
-
-    for (const auto& file : files) {
-        if (auto last = lastFlightEvent(file)) {
-            if (last->type == "block_out") return last->flightId;
-            return std::nullopt;
-        }
-    }
+std::optional<std::string> findOpenFlight(const std::filesystem::path& eventsDir) {
+    const auto files = flightLogFiles(eventsDir);
+    if (files.empty()) return std::nullopt;
+    const auto last = lastFlightEvent(files.back().path);
+    if (last && last->type == "block_out") return last->flightId;
     return std::nullopt;
 }
 

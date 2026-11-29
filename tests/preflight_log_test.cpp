@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include "log_fixture.h"
 #include "event_log.h"
 #include "preflight_log.h"
 
@@ -27,7 +28,7 @@ struct Line {
 };
 
 std::vector<Line> ksanKsjc() {
-    std::ifstream in(BLOCKTIME_SOURCE_DIR "/tests/data/flight-ksan-ksjc/events-2026-11-25.jsonl", std::ios::binary);
+    std::ifstream in(test::fixtureLog(test::kKsanKsjcDir), std::ios::binary);
     std::vector<Line> lines;
     for (std::string text; std::getline(in, text);) {
         const auto j = json::parse(text, nullptr, false);

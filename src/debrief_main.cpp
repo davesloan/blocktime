@@ -35,8 +35,6 @@ using namespace blocktime;
 
 namespace {
 
-constexpr std::size_t kAllFiles = 1000;  // every daily log in the folder
-
 std::string header(const std::vector<LogLine>& lines, const std::string& id) {
     std::string tail, title, out, in;
     for (const LogLine& l : lines) {
@@ -92,7 +90,7 @@ int main(int argc, char* argv[]) {
                      "[--claude]\n";
         return 2;
     }
-    const std::vector<LogLine> lines = loadFlightEvents(logDir, flight, kAllFiles);
+    const std::vector<LogLine> lines = loadFlightEvents(logDir, flight);
     if (lines.empty()) {
         std::cerr << "Flight " << flight << " isn't in " << logDir.string() << " (or has no block_in).\n";
         return 1;

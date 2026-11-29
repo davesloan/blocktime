@@ -7,12 +7,14 @@
 #include <algorithm>
 #include <fstream>
 #include <optional>
+#include <set>
 #include <string_view>
 #include <utility>
 
 #include <nlohmann/json.hpp>
 
 #include "event_log.h"
+#include "flight_logs.h"
 #include "geo.h"
 
 namespace blocktime {
@@ -76,16 +78,18 @@ std::optional<TrackPoint> position(const nlohmann::json& data) {
 
 }  // namespace
 
-std::vector<FlightRecord> loadFlightHistory(const std::filesystem::path& dir, std::size_t maxFiles,
-                                            std::stop_token stop) {
-    std::vector<std::filesystem::path> files = dailyLogFiles(dir);
-    if (files.size() > maxFiles) files.erase(files.begin(), files.end() - static_cast<std::ptrdiff_t>(maxFiles));
-
+std::vector<FlightRecord> loadFlightHistory(const std::filesystem::path& eventsDir, std::stop_token stop) {
+    const std::vector<FlightLogFile> files = flightLogFiles(eventsDir);
     std::vector<FlightRecord> flights;  // oldest first while reading
-    std::optional<OpenFlight> open;
+    std::set<std::string> listed;
+    const auto keep = [&](FlightRecord r) {
+        if (listed.insert(r.flightId).second) flights.push_back(std::move(r));
+    };
 
-    for (const auto& file : files) {
-        std::ifstream in(file, std::ios::binary);
+    for (std::size_t f = 0; f < files.size(); ++f) {
+        std::optional<OpenFlight> open;  // a flight never leaves its file (D-237)
+        std::string lastTs;  // the last line read: where an unclosed flight ended
+        std::ifstream in(files[f].path, std::ios::binary);
         std::string line;
         while (std::getline(in, line)) {
             if (stop.stop_requested()) return {};
@@ -103,6 +107,7 @@ std::vector<FlightRecord> loadFlightHistory(const std::filesystem::path& dir, st
             const auto& data = *dataIt;
             const std::string type = text(j, "type");
             const std::string ts = text(j, "ts");
+            lastTs = ts;
 
             if (type == "telemetry" && open) {
                 if (const auto p = position(data)) {
@@ -114,7 +119,7 @@ std::vector<FlightRecord> loadFlightHistory(const std::filesystem::path& dir, st
                     open->rec.end = FlightEnd::Interrupted;
                     open->rec.endReason = "unclosed";
                     open->rec.endTime = ts;
-                    flights.push_back(open->finish());
+                    keep(open->finish());
                 }
                 open.emplace();
                 auto& r = open->rec;
@@ -145,12 +150,17 @@ std::vector<FlightRecord> loadFlightHistory(const std::filesystem::path& dir, st
                     r.endReason = text(data, "reason");
                     r.endTime = ts;
                 }
-                flights.push_back(open->finish());
+                keep(open->finish());
                 open.reset();
             }
         }
+        if (open && f + 1 < files.size()) {
+            open->rec.end = FlightEnd::Interrupted;
+            open->rec.endReason = "unclosed";
+            open->rec.endTime = lastTs;
+        }
+        if (open) keep(open->finish());
     }
-    if (open) flights.push_back(open->finish());
 
     std::reverse(flights.begin(), flights.end());
     return flights;

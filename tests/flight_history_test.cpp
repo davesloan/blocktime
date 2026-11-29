@@ -59,40 +59,30 @@ protected:
     }
     void TearDown() override { fs::remove_all(dir_); }
 
+    // A file in the flights folder (D-237).
     void file(const std::string& name, const std::vector<std::string>& lines) {
-        std::ofstream out(dir_ / name, std::ios::binary);
+        fs::create_directories(dir_ / "flights");
+        std::ofstream out(dir_ / "flights" / name, std::ios::binary);
         for (const auto& l : lines) out << l << '\n';
     }
 
     fs::path dir_;
 };
 
-constexpr const char* kDay = "events-2026-11-22.jsonl";
+constexpr const char* kDay = "flight-2026-11-22T210000Z-p1.jsonl";
 const std::string kA = "2026-11-22T21:28:23.001Z";
 const std::string kB = "2026-11-22T22:40:00.000Z";
 
 }  // namespace
 
-TEST_F(FlightHistory, DailyLogFilesOldestFirstOnlyDailyNames) {
-    file("events-2026-11-23.jsonl", {});
-    file("events-2026-11-22.jsonl", {});
-    file("events-2026-11-2x.jsonl", {});
-    file("notes.txt", {});
-    const auto files = dailyLogFiles(dir_);
-    ASSERT_EQ(files.size(), 2u);
-    EXPECT_EQ(files[0].filename(), "events-2026-11-22.jsonl");
-    EXPECT_EQ(files[1].filename(), "events-2026-11-23.jsonl");
-}
-
-TEST_F(FlightHistory, DailyLogFilesCopeWithNamesOutsideTheCodePage) {
+TEST_F(FlightHistory, CopesWithNamesOutsideTheCodePage) {
     // Anyone can drop a file into the log folder ("Open log folder"). A name the ANSI code page can't hold made
     // path::string() throw, which would end the app (review finding #6).
-    std::ofstream(dir_ / L"日本語.txt", std::ios::binary) << "x";
-    file(kDay, {});
-    std::vector<fs::path> files;
-    EXPECT_NO_THROW(files = dailyLogFiles(dir_));
-    ASSERT_EQ(files.size(), 1u);
-    EXPECT_EQ(files[0].filename(), kDay);
+    file(kDay, {blockOut(kA, 32.73, -117.2), blockIn(kA, "2026-11-22T21:55:00.000Z", 32.74, -117.2)});
+    std::ofstream(dir_ / "flights" / L"日本語.txt", std::ios::binary) << "x";
+    std::vector<FlightRecord> flights;
+    EXPECT_NO_THROW(flights = loadFlightHistory(dir_));
+    EXPECT_EQ(flights.size(), 1u);
 }
 
 TEST_F(FlightHistory, CompleteFlight) {
@@ -166,13 +156,13 @@ TEST_F(FlightHistory, UnclosedFlightBeforeNewBlockOut) {
     EXPECT_EQ(flights[1].track.size(), 2u);
 }
 
+// A flight file isn't daily (D-237): a flight across UTC midnight is in one file.
 TEST_F(FlightHistory, CrossesUtcMidnight) {
     const std::string id = "2026-11-22T23:50:00.000Z";
-    file("events-2026-11-22.jsonl", {blockOut(id, 32.73, -117.2), tel("2026-11-22T23:55:00.000Z", 32.74, -117.2),
-                                     tel("2026-11-22T23:59:00.000Z", 32.75, -117.2)});
-    file("events-2026-11-23.jsonl", {tel("2026-11-23T00:01:00.000Z", 32.76, -117.2),
-                                     tel("2026-11-23T00:05:00.000Z", 32.77, -117.2),
-                                     blockIn(id, "2026-11-23T00:20:00.000Z", 32.78, -117.2)});
+    file("flight-2026-11-22T233000Z-p1.jsonl",
+         {blockOut(id, 32.73, -117.2), tel("2026-11-22T23:55:00.000Z", 32.74, -117.2),
+          tel("2026-11-22T23:59:00.000Z", 32.75, -117.2), tel("2026-11-23T00:01:00.000Z", 32.76, -117.2),
+          tel("2026-11-23T00:05:00.000Z", 32.77, -117.2), blockIn(id, "2026-11-23T00:20:00.000Z", 32.78, -117.2)});
     const auto flights = loadFlightHistory(dir_);
     ASSERT_EQ(flights.size(), 1u);
     EXPECT_EQ(flights[0].end, FlightEnd::BlockIn);
@@ -245,15 +235,46 @@ TEST_F(FlightHistory, CloseSamplesSkipped) {
     EXPECT_NEAR(flights[0].distanceNm, 60 / kMetersPerNm, 1e-6);
 }
 
-TEST_F(FlightHistory, OnlyLastNFiles) {
-    const std::string a = "2026-11-20T10:00:00.000Z", b = "2026-11-21T10:00:00.000Z", c = "2026-11-22T10:00:00.000Z";
-    file("events-2026-11-20.jsonl", {blockOut(a, 32.73, -117.2), blockIn(a, "2026-11-20T11:00:00.000Z", 32.74, -117.2)});
-    file("events-2026-11-21.jsonl", {blockOut(b, 32.73, -117.2), blockIn(b, "2026-11-21T11:00:00.000Z", 32.74, -117.2)});
-    file("events-2026-11-22.jsonl", {blockOut(c, 32.73, -117.2), blockIn(c, "2026-11-22T11:00:00.000Z", 32.74, -117.2)});
-    const auto flights = loadFlightHistory(dir_, 2);
+// D-237 dropped the 30-file limit: every flight file is read.
+TEST_F(FlightHistory, ListsEveryFlightFile) {
+    for (int day = 1; day <= 31; ++day) {
+        const std::string id = std::format("2026-10-{:02}T10:00:00.000Z", day);
+        file(std::format("flight-2026-10-{:02}T093000Z-p1.jsonl", day),
+             {blockOut(id, 32.73, -117.2), blockIn(id, std::format("2026-10-{:02}T11:00:00.000Z", day), 32.74, -117.2)});
+    }
+    const auto flights = loadFlightHistory(dir_);
+    ASSERT_EQ(flights.size(), 31u);
+    EXPECT_EQ(flights[0].flightId, "2026-10-31T10:00:00.000Z");
+}
+
+// The old logs' split windows overlap (D-259): a short interrupted attempt can be in the next flight's file too.
+TEST_F(FlightHistory, RepeatedAttemptListedOnce) {
+    const std::string a = "2026-11-22T10:00:00.000Z", b = "2026-11-22T10:20:00.000Z";
+    const std::vector<std::string> attempt = {blockOut(a, 32.73, -117.2), tel("2026-11-22T10:05:00.000Z", 32.74, -117.2),
+                                              interrupted(a, "2026-11-22T10:10:00.000Z", "sim_quit")};
+    file("flight-2026-11-22T093000Z-p1.jsonl", attempt);
+    std::vector<std::string> retry = attempt;
+    retry.push_back(blockOut(b, 32.73, -117.2));
+    retry.push_back(blockIn(b, "2026-11-22T11:00:00.000Z", 32.74, -117.2));
+    file("flight-2026-11-22T095000Z-p1.jsonl", retry);
+    const auto flights = loadFlightHistory(dir_);
     ASSERT_EQ(flights.size(), 2u);
-    EXPECT_EQ(flights[0].flightId, c);
-    EXPECT_EQ(flights[1].flightId, b);
+    EXPECT_EQ(flights[0].flightId, b);
+    EXPECT_EQ(flights[1].flightId, a);
+    EXPECT_EQ(flights[1].end, FlightEnd::Interrupted);
+}
+
+// A flight still open when an older file ends was never closed; in the newest file it's the flight in progress.
+TEST_F(FlightHistory, OpenAtTheEndOfAnOlderFileIsUnclosed) {
+    file("flight-2026-11-21T093000Z-p1.jsonl", {blockOut("2026-11-21T10:00:00.000Z", 32.73, -117.2),
+                                                tel("2026-11-21T10:05:00.000Z", 32.74, -117.2)});
+    file("flight-2026-11-22T093000Z-p2.jsonl", {blockOut(kA, 32.73, -117.2)});
+    const auto flights = loadFlightHistory(dir_);
+    ASSERT_EQ(flights.size(), 2u);
+    EXPECT_EQ(flights[0].end, FlightEnd::Open);
+    EXPECT_EQ(flights[1].end, FlightEnd::Interrupted);
+    EXPECT_EQ(flights[1].endReason, "unclosed");
+    EXPECT_EQ(flights[1].endTime, "2026-11-21T10:05:00.000Z");
 }
 
 TEST_F(FlightHistory, StopRequestedReturnsWithoutReading) {
@@ -261,7 +282,7 @@ TEST_F(FlightHistory, StopRequestedReturnsWithoutReading) {
     file(kDay, {blockOut(kA, 32.73, -117.2), blockIn(kA, "2026-11-22T21:55:00.000Z", 32.74, -117.2)});
     std::stop_source stop;
     stop.request_stop();
-    EXPECT_TRUE(loadFlightHistory(dir_, kFlightHistoryFiles, stop.get_token()).empty());
+    EXPECT_TRUE(loadFlightHistory(dir_, stop.get_token()).empty());
     EXPECT_EQ(loadFlightHistory(dir_).size(), 1u);  // without a stop it reads as before
 }
 

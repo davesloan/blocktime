@@ -1,5 +1,11 @@
 # Test data
 
+Each recorded flight below is an events folder in 0.19.0's layout (D-237): its one flight file is under `flights/`,
+named for its first line and planned flight 1. The three were split by hand in milestone 16b from the daily logs they
+used to be (`events-YYYY-MM-DD.jsonl`), with the window the stored checks were measured with: from 30 minutes before
+block out, ending with an added `flight_finished` of reason `split` (D-259). `tools/make_*_fixture.py` still write a
+daily log: a new fixture made with them needs the same split.
+
 ## `flight-klas-ksan/`
 
 The debrief's real-flight fixture (milestone 10): Dave's BBJ2 leg KLAS → KSAN of 2026-11-24 (log flight id

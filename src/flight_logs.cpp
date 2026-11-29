@@ -76,7 +76,7 @@ std::string flightLogName(Time started, std::optional<std::int64_t> plannedFligh
 std::string betweenLogName(std::string_view utcDate) { return "between-" + std::string(utcDate) + ".jsonl"; }
 
 std::optional<FlightLogFile> parseFlightLogName(const std::filesystem::path& file) {
-    // Wide strings: path::string() throws for a name the ANSI code page can't hold (event_log.cpp's isDailyLog).
+    // Wide strings: path::string() throws for a name the ANSI code page can't hold (review finding #6).
     const std::wstring name = file.filename().wstring();
     constexpr std::wstring_view prefix = L"flight-", suffix = L".jsonl";
     // flight-YYYY-MM-DDTHHMMSSZ: 7 + 18 characters before the optional -pN.
