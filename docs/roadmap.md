@@ -258,7 +258,8 @@ its own plan in `docs/plans/` first.
    and an end marker** (D-253): Accept flight is renamed Start Recording; Done for now and At Gate Turnaround write
    `flight_finished`, warning first while deboarding is unfinished; a flight accepted at block out starts after the
    last `flight_finished`.
-4. **Milestone 17 — the summary and the debrief restyled** (`docs/dispatch.md`, D-235). The map with the altitude
+4. **Milestone 17 — the summary and the debrief restyled** (`docs/dispatch.md`, D-235). Built (0.20.0, with local
+   times on screen, D-264). The map with the altitude
    track, the score and "what this flight moved forward" cards, the settled money with its changes from the dispatch
    report, the debrief with Claude's review (…more), the checks as lamps under the stages, and the landing. Planned
    (`docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`): milestones computed from the database (D-261), the

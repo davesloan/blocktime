@@ -215,8 +215,9 @@ lands ★3: 100 − 30 − 8 = **62**. (The spike itself missed check 6: measure
 
 ## 6. Where it shows
 
-> **Restyled after the MVP:** `docs/dispatch.md` (D-235) redesigns the debrief's screen, built in milestone 17. The
-> text below is the MVP's layout.
+> **Restyled after the MVP:** `docs/dispatch.md` (D-235) redesigns the debrief's screen, built in milestone 17
+> (0.20.0): a debrief page in place of the summary, with the checks as lamps under the six stages (each check's stage,
+> short name and rule come from `debrief_score.cpp`). The text below is the MVP's layout.
 
 **The Flight Summary** (Live at block in, and Flights for any flight with checks):
 

@@ -374,8 +374,8 @@ ATIS and ATC texts in it (`src/local_time.h`).
 
 > **Built in milestone 16 (0.18.0):** New Flight and planning are Your Flight's dispatch form and report
 > (`docs/dispatch.md`, D-233, D-234): Live is Your Flight, the planned flight panel is gone, and the money is
-> accepted before the flight (D-222). The rules below still hold; the screens are dispatch.md's. The summary's
-> restyle (13.7, D-235) is milestone 17.
+> accepted before the flight (D-222). The rules below still hold; the screens are dispatch.md's. The summary and
+> the debrief were restyled in milestone 17 (13.7, D-235).
 
 1. Dave clicks **Fly** on an airplane's Fleet card: Your Flight opens the dispatch form for it.
 2. He enters the destination's ICAO code. The app checks the runway length (section 4).
@@ -526,7 +526,10 @@ spot only for:
 
 ### 13.7 After the flight
 
-> **Redesigned after the MVP:** the summary and debrief in `docs/dispatch.md` (D-235), not built yet.
+> **Redesigned after the MVP, built in milestone 17 (0.20.0):** the summary and debrief in `docs/dispatch.md`
+> (D-235): the map with the track in altitude colours and readouts against the plan, the score and "what this flight
+> moved forward" cards, the settled money with what moved since dispatch, and a debrief page in place of the summary.
+> The history below is how it got there.
 
 - **Milestone 12 (D-154):** at block in the dashboard header stays at the top of Live, filled in (block in time,
   final block time, the whole arc coloured, Arrival in progress), with "Parked at …" and the shutdown checklist under

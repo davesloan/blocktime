@@ -213,6 +213,33 @@ Flights shows it too.
 - Flights settled before dispatch have no accepted breakdown: their summary shows no "moved since the dispatch
   report" tags.
 
+## As built (milestone 17, 0.20.0): the summary and the debrief
+
+What the build settled (D-261 to D-264, `docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`):
+
+- **One map for both screens.** `FlightListModel::summary(row)` carries the summary's and the debrief's parts, worked
+  out in core: `flight_summary.h` (readouts and progress), `flight_milestones.h`, `settled_money.h`, `track_bands.h`
+  and `debrief_score.h`'s check names, rules, `scoreBreakdown`, `nextStarText` and `touchdownLine`. Your Flight and
+  Flights read the same map; `trackRuns(row)` gives the track in altitude bands.
+- **The map's colours** by share of the flight's highest altitude (below 10% red, 40% yellow, 80% green, then blue;
+  the header's route line colours). A lone first point starts the next run.
+- **Readouts:** BLOCK against the plan's block time, FUEL USED against SimBrief's taxi + enroute burn (none when the
+  stored OFP has no `fuel.taxi`), OUT · IN in local time with the cruise level and flown distance. Amber when over.
+- **The progress card** reads hours and cash as they were after the flight (the flights blocked in up to it; the
+  ledger up to its last money line), so an old flight on Flights shows its own numbers. Milestones as D-261.
+- **The settled money** is the ledger's lines with workings rebuilt from the accepted breakdown (`settleAccepted`
+  with the stored block time and fuel). Any disagreement with the ledger shows the lines without workings or tags
+  ("The working couldn't be rebuilt for this flight."); flights settled before dispatch say no working was kept. A
+  cost's tag is what was paid more ("+$30", "−$225"); the profit's is signed. The board flips in once on Your Flight
+  (Settle Up), never on Flights.
+- **The money card** (`MoneyCard.qml`, `WorkingPanel.qml`, `money_card_qml.h`) is shared with the dispatch report.
+- **The debrief page** (`DebriefPage.qml`): the score card at its larger size with the breakdown and "Your last 10";
+  the review with "…more" (the review's landing and ATC parts) and its work-on chips; the checks as lamps under the
+  stages (a lamp without a name is just its bezel) with the clicked one's result, measurement and rule; the landing
+  with tiles and the runway drawn (no touchdown dot on flights measured before 0.20.0, D-262).
+- **Times on screen are local** (D-264); the stored data and Claude's input stay UTC.
+- The summary's side column goes under the map when the summary is narrower than 1,100 px.
+
 ## As built (milestone 16, 0.18.0)
 
 What the build settled (D-251, D-252):
