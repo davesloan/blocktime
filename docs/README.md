@@ -33,4 +33,5 @@ _Add a link here for every file created in `notes/`._
 - [simbrief-api.md](notes/simbrief-api.md) — the dispatch page's parameters, the OFP fetch (don't poll it), JSON v2 fields
 - [sayintentions-api.md](notes/sayintentions-api.md) — the two keys, getWX's real answer, assignGate and the ATC log for later
 - [claude-debrief.md](notes/claude-debrief.md) — the first real review calls: tokens, time, cost (about $0.05), and what the timeline must carry so Claude doesn't guess
+- [event-log-layout.md](notes/event-log-layout.md) — the event log's folders from 0.19.0, how the old daily logs were split by hand, and how to redo it
 - [probe-flight.md](notes/probe-flight.md) — `--probe`: GSX, PMDG switches and airport facility data for milestones 7–10; how to build it with the PMDG SDK headers

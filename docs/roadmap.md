@@ -250,7 +250,9 @@ its own plan in `docs/plans/` first.
    loads; Accept (and block out accepting a flight that wasn't); View Dispatch Report; money and Re-import locked at
    block out; Settle Up. Includes the review's `LiveStage` and `PlannedFlightModel` split (3.1, 3.2), the accepted
    state and reopening the form (4.5), and 4.6 and 4.7. Accept marks the flight's start in the log (D-236).
-   **Milestone 16b — one log file per flight** (D-237, D-250): the recorder writes each flight's lines to its own
+   **Milestone 16b — one log file per flight** (D-237, D-250). Built (0.19.0, plan
+   `docs/plans/2026-11-28-milestone-16b-flight-logs.md`; the split done by hand, D-259; with the ring's centre going
+   back to the summary, D-258, and fares rounded per passenger, D-257): the recorder writes each flight's lines to its own
    file from the Accept marker, the readers (settling, recovery, the debrief, the replay, Flights) move to it and
    start from the marker, and a one-time splitter copies the old daily logs, which stay untouched. **Start Recording
    and an end marker** (D-253): Accept flight is renamed Start Recording; Done for now and At Gate Turnaround write

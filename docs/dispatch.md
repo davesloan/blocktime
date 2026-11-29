@@ -74,9 +74,9 @@ at the start.
 5. **A re-import** changes fuel, route, block time and the money lines that follow, never the loads. Rows that changed
    flip; the rest stay still. After Accept it replaces the accepted breakdown (D-222) with the rates locked at
    acceptance, without asking again.
-6. **Accept** stores the breakdown and its rates (D-222) and puts Your Flight into Pre-Flight with the header.
-   **Cancel flight** stays available until block out. In the log, Accept writes `flight_accepted` with a snapshot,
-   the flight's start (D-236); the flight's own log file (D-237) comes in milestone 16b (D-250). A flight with a plan
+6. **Start Recording** (Accept until 16b, D-253) stores the breakdown and its rates (D-222) and puts Your Flight into
+   Pre-Flight with the header. **Cancel flight** stays available until block out. In the log, Start Recording writes
+   `flight_accepted` with a snapshot, the flight's start (D-236), which opens the flight's own log file (D-237). A flight with a plan
    imported but not accepted is accepted at block out, with that moment's breakdown and rates (D-250); without a
    plan it isn't recorded.
 7. **At block out** the money and Re-import lock (review finding 4.6): fuel is the fuel added (D-223), crew and
@@ -179,12 +179,13 @@ Flights shows it too.
   breakdown is stored (D-222), so the summary can compare against it after a restart.
 - **The import check** against the rolled loads (review 4.7), and Re-import refused after block out (review 4.6).
 - **Additional fuel** on the planned flight, sent to SimBrief.
-- **The log at Accept** (D-236): the `flight_accepted` marker and snapshot, in today's daily logs. Milestone 16b
-  (D-250, D-237): one log file per flight written by the recorder, the readers moved to it, the one-time splitter for
-  the old daily logs (kept untouched), and the replay and debrief starting from the marker (the replay 30 s before
-  the first GSX request, beacon or block out after it). Also in 16b (D-253): Accept flight becomes **Start
-  Recording**, and Done for now and At Gate Turnaround end the flight with a `flight_finished` marker, warning first
-  (a second press goes ahead) while deboarding is unfinished, since it would be lost.
+- **The log at Accept** (D-236): the `flight_accepted` marker and snapshot. Built in milestone 16b (0.19.0, D-237,
+  D-250, D-253, D-259): one log file per flight written by the recorder, the readers moved to it, the old daily logs
+  split by hand once (kept untouched), the replay starting 30 s before the first GSX request, beacon or block out after
+  the marker, and a retry starting after its interrupted attempt. Accept flight became **Start Recording**; Done for
+  now and At Gate Turnaround end the flight with a `flight_finished` marker, warning first under the buttons (the same
+  button again goes ahead) while GSX deboarding is unfinished, since it won't be part of the flight. Cancel flight
+  after Start Recording ends it too.
 - **Fully loaded** in the load rolling (§9): every seat; cargo to max payload after bags, trimmed as §9 step 5 says.
   The flights-per-month setting that hides it at 30+ (D-220) comes with the money item; until then it's always offered
   on free flights.

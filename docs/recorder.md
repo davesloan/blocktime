@@ -105,9 +105,10 @@ the sim reconnects.
   leaving a flight (main menu, restart, Escape → Quit). It doesn't come while flying, in the Escape menu or in
   active pause. Reason `sim_stopped`. Killing MSFS also logs `sim_stopped` first (about 5 s before the process is
   gone), so a sim kill shows as `sim_stopped`, not `sim_process_gone`.
-- **Recorder killed or power cut (D-048):** at the next start, after the single-instance check, the recorder looks
-  at up to 7 daily log files, newest first. If the last `block_out` / `block_in` / `flight_interrupted` line is a
-  `block_out`, it logs `flight_interrupted` for it with reason `recorder_crash`. Known gap: if the sim is still in
+- **Recorder killed or power cut (D-048):** at the next start, after the single-instance check, the recorder reads
+  the newest flight file (a flight never leaves its file, D-237). If its last `block_out` / `block_in` /
+  `flight_interrupted` line is a `block_out`, it logs `flight_interrupted` for it with reason `recorder_crash`, into
+  that file (the log reopens an unfinished flight file at startup). Known gap: if the sim is still in
   that flight, the next release and 10 m of taxi opens a new flight there, if the brake was set at the restart or
   is set later.
 
@@ -324,13 +325,21 @@ with none the runway is `""`. The offsets are logged as information only.
 
 ## Output: local event log
 
-- Append-only JSON Lines files, one per UTC day: `%LOCALAPPDATA%\BlockTime\events\events-YYYY-MM-DD.jsonl` (D-020).
-  The event types implemented so far are listed below.
-- **Planned for milestone 16, not built:** Accept writes `flight_accepted` with a snapshot (D-236), and each flight
-  gets its own file from Accept to the end of deboarding. Lines outside a flight go to a daily file, and a one-time
-  splitter copies the old daily logs, which stay untouched (D-237). From 16b the file ends at a `flight_finished`
-  marker (Done for now, At Gate Turnaround, the next Start Recording or a cancel), not at the end of deboarding, and a
-  flight accepted at block out starts after the last one (D-253).
+- Append-only JSON Lines files in `%LOCALAPPDATA%\BlockTime\events\` (D-020), one file per flight from 0.19.0
+  (D-237, D-253, D-259; `src/flight_logs.h`):
+  - `flights\flight-YYYY-MM-DDTHHMMSSZ-pN.jsonl`: one flight, from its `flight_accepted` line (Start Recording, or
+    block out for a flight that wasn't started) to its `flight_finished`. Named for the marker's time (UTC, to the
+    second) and the planned flight's id. An interrupted attempt and its retry share the file. A file whose last
+    line isn't `flight_finished` is the flight going on: the log reopens it at startup.
+  - `between\between-YYYY-MM-DD.jsonl`: every line outside a flight, one file per UTC day.
+  - `events-YYYY-MM-DD.jsonl`: the daily logs from before 0.19.0, never written again and never deleted (D-224).
+    They were split by hand into flight files once, in milestone 16b (`docs/notes/event-log-layout.md`).
+- **Only the log routes lines** (`EventLog`, D-008): a `flight_accepted` line ends an open flight with
+  `flight_finished` `next_start`, then opens a new file; with `at_block_out` true the new file first gets every
+  between-flights line logged after the newest flight file's last line, so a flight whose Start Recording was
+  forgotten still has its pre-flight (D-253). A `flight_finished` closes the file. A failed write changes nothing, so
+  the held line's retry (D-049) does the switch.
+- The event types implemented so far are listed below.
 - One record per event, each with a timestamp (UTC), event type, and payload.
 - Example event types: `sim_connected`, `sim_disconnected`, `block_out`, `phase_changed`, `level_off`,
   `touchdown`, `go_around`, `block_in`, `flight_interrupted`, `telemetry` (periodic live sample).
@@ -371,7 +380,8 @@ with none the runway is `""`. The offsets are logged as information only.
 | `telemetry` | A valid sample: on change, at most once a second; identical repeats are skipped. Includes `engines`, `eng_running` (per engine), `fuel_flow_pph` (total), from 0.8.0 `heading_true_deg` (logged only, D-129), from 0.9.0 `beacon` and `strobe` (`LIGHT BEACON`, `LIGHT STROBE`: the shutdown checklist, D-135), and from 0.10.0 `mach` (`AIRSPEED MACH`, D-140), `flaps_te_pct` (`TRAILING EDGE FLAPS LEFT PERCENT`, the Approach rule) and `flaps_handle` (`FLAPS HANDLE INDEX`, logged to learn whether it follows PMDG's lever; D-148) |
 | `telemetry_invalid` | Samples start being rejected as junk; `reason` says why |
 | `block_out` | The flight started: a matching parking brake release that was followed by 10 m of movement. `time`, `lat`, `lon`, `fuel_lb`, `fuel_gal` are from the release; also `flight_id` (= that time), `moved_m`, `atc_id`, `title`, `planned_flight_id`, `aircraft_folder`, and from 0.10.0 `parking`: the name of the nearest parking spot of the loaded airports within 40 m ("Gate D14", "Parking 70"), or "" (D-122, D-148) |
-| `flight_accepted` | From 0.18.0 (D-236, D-250): the flight's start, before `block_out`. `planned_flight_id`, `planned_at`, `registration`, `origin`, `destination`, `at_block_out`; no `flight_id` (the flight doesn't exist yet). Written by the app at Accept (`at_block_out: false`), then a `cockpit` snapshot and a `telemetry` line of the latest sample; or by the recorder just before `block_out` when the planned flight had a plan imported but wasn't accepted (`true`). Readers ignore it until milestone 16b |
+| `flight_accepted` | From 0.18.0 (D-236, D-250): the flight's start, before `block_out`. `planned_flight_id`, `planned_at`, `registration`, `origin`, `destination`, `at_block_out`; no `flight_id` (the flight doesn't exist yet). Written by the app at Start Recording (`at_block_out: false`), then a `cockpit` snapshot and a `telemetry` line of the latest sample; or by the recorder just before `block_out` when the planned flight had a plan imported but wasn't accepted (`true`). From 0.19.0 it opens the flight's file (D-237); the replay starts 30 s before the first GSX request, beacon on or block out after it (D-236) |
+| `flight_finished` | From 0.19.0 (D-253): the flight's end, the last line of its file. `planned_flight_id`, `flight_id` (`""` when it never blocked out), `reason`: `done_for_now`, `turnaround` (the summary's buttons), `cancelled` (Cancel flight after Start Recording), `next_start` (written by the log when Start Recording comes with a flight still open), `split` (added by the hand split of the old daily logs, D-259) |
 | `block_out_refused` | A release didn't match the planned flight, so no flight opened (D-088). From 0.18.0 a planned flight with no SimBrief plan imported has no target, so it's `no_planned_flight` (D-250). `reason` is `no_planned_flight`, `wrong_aircraft_type`, `wrong_airport` or `fuel_below_record`; the rest is what the check saw |
 | `block_in` | The flight ended: after landing, a brake set held until every engine was off. `time`, `lat`, `lon`, `fuel_lb`, `fuel_gal` are from the set; also `flight_id`, `shutdown_time`, `shutdown_fuel_lb`, `block_time_s`, and from 0.10.0 `parking` (as `block_out`) |
 | `flight_interrupted` | A flight ended without block in; `flight_id`, `reason`. The reason is the session's lost reason (`sim_quit`, `sim_process_gone`, ...), `recorder_exit`, `sim_stopped` (the flight was left: main menu, restart, or MSFS killed) or `recorder_crash` (logged on the next start for a flight a killed recorder left open). The flight is never resumed (D-046) |

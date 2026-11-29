@@ -3852,7 +3852,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-237 — One log file per flight; old logs split once and kept
 - Date: 2026-11-27
-- Status: Accepted (built in milestone 16b, D-250); when the file ends superseded by D-253
+- Status: Accepted (built in milestone 16b, 0.19.0; the splitter done by hand instead, D-259); when the file ends superseded by D-253
 - Decided by: Dave + Claude
 - Area: recorder
 - Decision: From Accept, the recorder writes the flight's lines to a file of its own. Only the recorder writes the
@@ -4179,7 +4179,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-253 — Start Recording and an end marker: the flight is what lies between them
 - Date: 2026-11-28
-- Status: Accepted (Dave, 2026-11-28); the details marked (Claude) are Proposed. Built in milestone 16b.
+- Status: Accepted (Dave, 2026-11-28); the details marked (Claude) are Proposed. Built in milestone 16b (0.19.0).
 - Decided by: Dave + Claude
 - Area: recorder, app
 - Decision: A flight in the log runs from an explicit start to an explicit end, as in the VA trackers Dave has used
@@ -4299,3 +4299,45 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: Dave couldn't find a way back to the summary once he'd picked a line.
 - Alternatives considered: a Back or Clear button in the working column; Escape; a click anywhere off the ring.
 
+
+## D-259 — Milestone 16b's calls: the log's folders, the routing, the hand split
+- Date: 2026-11-28
+- Status: Proposed (Claude), except the two marked Dave
+- Decided by: Dave + Claude
+- Area: recorder, app
+- Decision:
+  - **Folders.** `events\flights\flight-YYYY-MM-DDTHHMMSSZ-pN.jsonl` (the `flight_accepted` line's time to the second,
+    the planned flight's id) and `events\between\between-YYYY-MM-DD.jsonl` (UTC day). The old daily logs stay in
+    `events\` and are never written again. A flight file is named for its marker, not its first line: a flight
+    accepted at block out starts with older between-flights lines, and settling looks for a file started after the
+    flight was planned.
+  - **The routing lives in `EventLog`,** keyed on the line's type, so a held `flight_accepted` (D-049) switches files
+    when it's finally written and no line can fall between two files. A failed write leaves the routing as it was.
+  - **A flight file is open** while its last readable line isn't `flight_finished`; the log reopens the newest such
+    file at startup (a restart between Start Recording and block out, or a crash mid-flight).
+  - **Forgot Start Recording** (D-253's fallback): the new file first gets the between-flights lines logged after the
+    newest flight file's last line. Between-flights files only exist from 0.19.0, so no special case for the split.
+  - **`next_start`** is written by the log itself, into the old file, with the planned id from its name and the last
+    `flight_id` written since it opened (`""` after a reopen).
+  - **The split, by hand, once (Dave: no splitter code to write, test and strip out).** A file per old block_out:
+    from 30 minutes before it (the window the stored checks were measured with) to the next block_out, the flight's
+    own `flight_accepted` line after its end, or 2 hours after its block_in or interruption, whichever comes first, so
+    its deboarding comes along. Windows may overlap; lines are copied. Each file ends with an added `flight_finished`
+    of reason `split`. Fixtures and Dave's logs were split the same way (`docs/notes/event-log-layout.md`).
+  - **Block out keeps D-250's rule (Dave):** the recorder writes the marker only when the planned flight wasn't
+    accepted. No flight was planned at the upgrade, so none accepted on 0.18.x can reach block out on 0.19.0.
+  - **Flights reads every flight file** (D-237 drops the 30-file limit), each on its own, keeping the first record of a
+    `flight_id` (overlapping split windows can repeat a short interrupted attempt).
+  - **Deboarding** is recorded from the newest 3 flight files; one finishing after `flight_finished` isn't (D-253).
+  - **The ATC log fetch at block in needs no warning** (D-253 asked): it's one call at block in that returns in
+    seconds, and the summary's buttons only appear after settling.
+  - **D-236's two rules for marked flights are built here:** the replay starts 30 s before the first GSX request,
+    beacon on or block out after the marker (doors don't count), and once a file has had a marker, another flight's
+    end clears what came before (a retry starts after its attempt), in the debrief too. Files split from the old logs
+    have no marker before their flight and keep D-177 and D-178.
+- Why: one writer that decides by the line it writes can't lose a line between files; names that readers can match
+  without opening files keep lookups cheap. The split is one-time work that's safer done and checked by hand than
+  coded for every edge case.
+- Alternatives considered: a splitter in the app run at first start (Dave: no); every block out opening a file when
+  none is open (Dave: can't happen); naming a file for its first line; cutting split windows at the next flight's
+  lead-in (would cut a quick turnaround's deboarding).

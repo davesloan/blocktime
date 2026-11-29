@@ -271,7 +271,9 @@ D-226):
 
 | Path | What |
 |---|---|
-| `events\events-YYYY-MM-DD.jsonl` | The event log, one JSON object per line, one file per UTC day (D-020). Event types: `docs/recorder.md` |
+| `events\flights\` | The event log, one file per flight (`flight-…-pN.jsonl`, from Start Recording to Done for now or At Gate Turnaround), one JSON object per line (D-237). Event types: `docs/recorder.md` |
+| `events\between\` | The lines logged between flights, one file per UTC day |
+| `events\events-YYYY-MM-DD.jsonl` | The daily logs from before 0.19.0, kept: never deleted (D-224) |
 | `settings.json` | Your keys and IDs ([Keys and IDs](#keys-and-ids)). Never commit it |
 | `airline.yaml`, `rates.yaml` | Your airline and the rates ([Set up your airline](#set-up-your-airline)) |
 | `blocktime.db` | The airline database: airplanes, the money ledger, airports (`docs/database.md`). Back it up by copying it while the app is closed. An old Qt test database is renamed `blocktime.test-schema.db` on first start (D-086) |

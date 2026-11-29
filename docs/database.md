@@ -420,7 +420,7 @@ Fuel").
 ## Milestone 6's processes
 
 **Settling a flight (D-109, D-113).** The recorder logs `block_out` with the `planned_flight_id` it matched. The app
-settles the planned flight when the event log (the last 7 daily files) has such a `block_out`, released after the
+settles the planned flight when its own log file (D-237) has such a `block_out`, released after the
 flight was planned and not already a `flight`, followed by its `block_in`. An interrupted attempt is skipped, so the
 same planned flight can be flown again (D-108). The app looks on every block event and once at startup, so a crash
 between block in and settling only delays it. Settling is one transaction:
