@@ -65,6 +65,11 @@ std::set<std::string> settledLogFlightIds(db::Database& db);  // every flight's 
 
 // The sum of every flight's block time, in hours (D-114); nullopt if the read failed.
 std::optional<double> hoursFlown(db::Database& db);
+// The block hours of the flights blocked in up to and including this one (milestone 17's progress card, D-263);
+// nullopt when it isn't a settled flight.
+std::optional<double> hoursFlownAsOf(db::Database& db, std::string_view logFlightId);
+// The cash right after this flight settled: every ledger line up to its last money line (D-263). 0 when unknown.
+Cents cashAfterFlight(db::Database& db, std::string_view logFlightId);
 
 // A settled flight with its money, for the Flights screen and the summary (D-111).
 struct FlightView {

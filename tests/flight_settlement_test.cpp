@@ -20,6 +20,7 @@
 #include "flight_events.h"
 #include "accepted_breakdown.h"
 #include "flight_settlement.h"
+#include "flight_summary.h"
 #include "log_fixture.h"
 #include "settlement_coordinator.h"
 #include "planned_flight.h"
@@ -140,7 +141,7 @@ protected:
     }
 
     // A VIP flight of N814SX to KSAN with a plan of `rampFuelLb` and `extraFuelLb` extra fuel.
-    std::int64_t planVipWithPlan(int rampFuelLb, int extraFuelLb = 0) {
+    std::int64_t planVipWithPlan(int rampFuelLb, int extraFuelLb = 0, const std::string& ofpJson = "{}") {
         NewPlannedFlight f;
         f.airplaneId = loadFlightAirplane(db_, "N814SX")->airplaneId;
         f.originIcao = "KBFI";
@@ -168,7 +169,7 @@ protected:
         p.estLandingWeightLb = 120000;
         p.originTransitionAltitudeFt = 18000;
         p.destinationTransitionLevelFt = 18000;
-        EXPECT_TRUE(storeSimbriefPlan(db_, id.value_or(0), p, "{}", "2026-11-23T10:06:00Z", &error)) << error;
+        EXPECT_TRUE(storeSimbriefPlan(db_, id.value_or(0), p, ofpJson, "2026-11-23T10:06:00Z", &error)) << error;
         return id.value_or(0);
     }
 
@@ -1023,4 +1024,55 @@ TEST_F(Settlement, CoordinatorSettles) {
     EXPECT_EQ(o.registration, "N814SX");
     EXPECT_FALSE(c.pending());
     EXPECT_EQ(count("flight"), 1);
+}
+
+// Milestone 17 (D-263): the summary's plan facts and the hours and cash as of a settled flight.
+TEST_F(Settlement, SummaryPlanFacts) {
+    const auto id = planVipWithPlan(21000, 0, R"({"fuel":{"taxi":"300","enroute_burn":"10493"}})");
+    writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    const auto p = flightPlanFacts(db_, kOut);
+    ASSERT_TRUE(p);
+    EXPECT_EQ(p->estBlockS, 10320);
+    EXPECT_EQ(p->burnLb, 10793);
+    EXPECT_EQ(p->cruiseAltitudeFt, 41000);
+}
+
+TEST_F(Settlement, SummaryNoTaxiFuelNoBurn) {
+    const auto id = planVipWithPlan(21000);
+    writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    const auto p = flightPlanFacts(db_, kOut);
+    ASSERT_TRUE(p);
+    EXPECT_FALSE(p->burnLb);
+}
+
+TEST_F(Settlement, SummaryNoPlanRow) {
+    const auto id = planDelivery();
+    writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    EXPECT_FALSE(flightPlanFacts(db_, kOut));
+    EXPECT_FALSE(flightPlanFacts(db_, "no such flight"));
+}
+
+TEST_F(Settlement, HoursAndCashAsOfAFlight) {
+    const auto id = planDelivery();
+    writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    const Cents cashThen = cashCents(db_);
+    // A later flight (a copy of this one, two days on) and a later ledger line don't count for this flight.
+    ASSERT_TRUE(db_.exec("CREATE TEMP TABLE later AS SELECT * FROM flight;"
+                         "UPDATE later SET flight_id = NULL, log_flight_id = 'later',"
+                         " block_out_at = '2026-11-25T10:00:00Z', block_in_at = '2026-11-25T12:00:00Z';"
+                         "INSERT INTO flight SELECT * FROM later;"
+                         "INSERT INTO ledger_line (category, posted_at, amount_cents)"
+                         " VALUES ('maintenance', '2026-11-25T12:00:00Z', -50000);", &error)) << error;
+    EXPECT_NEAR(*hoursFlownAsOf(db_, kOut), 10236 / 3600.0, 1e-6);
+    EXPECT_NEAR(*hoursFlownAsOf(db_, "later"), 10236 / 3600.0 + 2.0, 1e-6);
+    EXPECT_EQ(cashAfterFlight(db_, kOut), cashThen);
+    EXPECT_EQ(cashCents(db_), cashThen - 50000);
 }

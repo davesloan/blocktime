@@ -67,6 +67,7 @@ add_library(blocktime-core STATIC
   src/dates.cpp
   src/local_time.cpp
   src/track_bands.cpp
+  src/flight_summary.cpp
   src/error_log.cpp
   src/event_log.cpp
   src/event_outbox.cpp
@@ -201,6 +202,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/dates_test.cpp
     tests/local_time_test.cpp
     tests/track_bands_test.cpp
+    tests/flight_summary_test.cpp
     tests/error_log_test.cpp
     tests/event_log_test.cpp
     tests/event_outbox_test.cpp
