@@ -15,8 +15,10 @@ namespace blocktime {
 
 namespace {
 
+// Charged by the block hour, so worked out again on the actual block time (D-109, D-284).
 bool isCrewLine(std::string_view category) {
-    return category == "pilots" || category == "flight_attendants" || category == "maintenance";
+    return category == "pilots" || category == "flight_attendants" || category == "maintenance" ||
+           category == "lease";
 }
 
 std::string hoursMinutes(int seconds) {
@@ -63,7 +65,7 @@ std::string boardLabel(std::string_view category, std::string_view ledgerLabel) 
         {"economy_fares", "Eco fares"},      {"business_fares", "Bus fares"},  {"first_fares", "1st fares"},
         {"flight_attendants", "Cabin crew"}, {"cargo_handling", "Cargo hdlg"}, {"atc", "ATC fees"},
         {"landing_fee", "Landing"},          {"gate", "Gate"},                 {"handling", "Grd crew"},
-        {"ga_services", "GA services"},      {"maintenance", "Maint fees"},    {"delivery_fee", "Delivery"},
+        {"ga_services", "GA services"},      {"maintenance", "Maint fees"},    {"self_delivery_bonus", "Bonus"},
     };
     const auto it = kShort.find(category);
     return std::string(it != kShort.end() ? it->second : ledgerLabel);
@@ -81,7 +83,8 @@ std::string boardText(const BoardRow& row, int tiles) {
 std::string ringFamily(std::string_view category) {
     if (category == "fuel") return "fuel";
     if (category == "profit") return "profit";
-    if (category == "handling" || isCrewLine(category)) return "crew";  // GRD CREW sits with the crew (D-274)
+    // GRD CREW sits with the crew (D-274), and the lease beside maintenance (D-294).
+    if (category == "handling" || isCrewLine(category)) return "crew";
     if (category == "landing_fee" || category == "gate" || category == "ga_services" || category == "cargo_handling") {
         return "airport";
     }

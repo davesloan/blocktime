@@ -22,7 +22,8 @@ constexpr const char* kNoWorking = "Settled before the dispatch report: no worki
 constexpr const char* kNotRebuilt = "The working couldn't be rebuilt for this flight.";
 
 bool chargedByTheHour(std::string_view category) {
-    return category == "pilots" || category == "flight_attendants" || category == "maintenance";
+    return category == "pilots" || category == "flight_attendants" || category == "maintenance" ||
+           category == "lease";
 }
 
 // "+$30", "−$60".

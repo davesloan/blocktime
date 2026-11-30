@@ -15,6 +15,7 @@
 #include "planned_flight.h"
 #include "pricing.h"
 #include "rates.h"
+#include "settled_money.h"
 
 using namespace blocktime;
 
@@ -318,12 +319,13 @@ TEST(DispatchReport, GroundCrewUnderCabinCrew) {
 TEST(DispatchReport, EveryLabelFitsTwentyTiles) {
     const std::vector<std::pair<std::string, std::string>> income{
         {"economy_fares", "Economy fares"}, {"business_fares", "Business fares"}, {"first_fares", "First fares"},
-        {"vip_fares", "VIP fares"},         {"charter", "Charter"},                {"cargo", "Cargo"}};
+        {"vip_fares", "VIP fares"},         {"charter", "Charter"},                {"cargo", "Cargo"},
+        {"self_delivery_bonus", "Self-Delivery Bonus"}};
     const std::vector<std::pair<std::string, std::string>> costs{
         {"fuel", "Fuel"},          {"landing_fee", "Landing fee"},     {"gate", "Departure / gate"},
         {"handling", "Ground crew"}, {"ga_services", "GA services"}, {"atc", "ATC / navigation"},
         {"catering", "Catering"},  {"cargo_handling", "Cargo handling"}, {"pilots", "Pilots"},
-        {"flight_attendants", "Flight attendants"}, {"maintenance", "Maintenance"}, {"delivery_fee", "Delivery fee"}};
+        {"flight_attendants", "Flight attendants"}, {"maintenance", "Maintenance"}, {"lease", "Lease"}};
     const auto check = [](const std::string& category, const std::string& ledgerLabel, BoardRow::Tone tone,
                           Cents cents) {
         const BoardRow row{category, boardLabel(category, ledgerLabel), boardValue(cents, tone), tone};
@@ -338,3 +340,34 @@ TEST(DispatchReport, EveryLabelFitsTwentyTiles) {
 }
 
 TEST(DispatchReport, HandlingIsCrew) { EXPECT_EQ(ringFamily("handling"), "crew"); }
+
+// Milestone 18 (D-294): the Lease line sits with the crew; a delivery's bonus is BONUS.
+TEST(DispatchReport, LeaseAndBonusBoardLabels) {
+    EXPECT_EQ(boardLabel("lease", "Lease"), "Lease");
+    EXPECT_EQ(boardLabel("self_delivery_bonus", "Self-Delivery Bonus"), "Bonus");
+    const std::string text = boardText({"lease", "Lease", "−$1,785", BoardRow::Tone::Cost});
+    EXPECT_TRUE(text.starts_with("LEASE")) << text;
+    EXPECT_EQ(boardText({"self_delivery_bonus", "Bonus", "+$1,000", BoardRow::Tone::Income}).substr(0, 5), "BONUS");
+}
+
+TEST(DispatchReport, LeaseInCrewRingFamily) { EXPECT_EQ(ringFamily("lease"), "crew"); }
+
+TEST(DispatchReport, LeaseChargedOnTheActualBlockTime) {
+    PriceInput in = passengers();
+    in.leaseCentsPerHour = 94000;
+    const Preview p = pricePreview(in, Rates{});
+    ASSERT_NE(find(p, "lease"), nullptr);
+    EXPECT_EQ(workingLines(*find(p, "lease"), {9200, 3300, 0, false}).back(), "Charged on the actual block time");
+}
+
+TEST(SettledMoney, LeaseChangeSaysMinutesLonger) {
+    PriceInput in = passengers();
+    in.planBlockS = 6840;
+    in.leaseCentsPerHour = 94000;
+    const Preview accepted = pricePreview(in, Rates{});
+    const Preview settled = settleAccepted(accepted, 2.0, 5900, 4100);
+    const auto changes = changesAtSettling(accepted, 6840, 5900, settled, 7200, 5900);
+    const auto lease = std::find_if(changes.begin(), changes.end(), [](const SettledChange& c) { return c.id == "lease"; });
+    ASSERT_NE(lease, changes.end());
+    EXPECT_EQ(lease->why, "+$95 vs the dispatch report: 6 minutes longer than planned");
+}
