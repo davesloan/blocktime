@@ -220,6 +220,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/loads_test.cpp
     tests/pricing_test.cpp
     tests/money_reset_test.cpp
+    tests/money_balance_test.cpp
     tests/rates_test.cpp
     tests/simbrief_test.cpp
     tests/atis_test.cpp
