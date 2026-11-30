@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<!-- BlockTime mockup, milestone 17b Task 1 (D-271): flat steam gauges with a thin ring, and the plan's fuel as a
+     solid green line. Values from Dave's screenshot of 2026-11-29: 288 kt M.78, 26,900 ft, −1,500 fpm, 22,310 lb.
+     Single file, no network. Drawing code taken from docs/images/dashboard-inflight-v2.html. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat gauges</title>
+<style>
+  :root { --bg: #0E1116; --surface: #161B22; --border: #262D37; --text: #E6EAF0; --text2: #8B95A3; --accent: #3B82F6; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Segoe UI", sans-serif; padding: 24px 28px; }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  p.lede { color: var(--text2); margin: 0 0 22px; max-width: 980px; line-height: 1.45; font-size: 14px; }
+  .version { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px 18px;
+             margin-bottom: 18px; }
+  .version h2 { font-size: 15px; margin: 0 0 2px; }
+  .version h2 b { color: var(--accent); margin-right: 8px; }
+  .version .what { color: var(--text2); font-size: 13px; margin: 0 0 12px; }
+  .row { display: flex; gap: 26px; flex-wrap: wrap; }
+  .gauge { width: 200px; text-align: center; }
+  .gauge svg { display: block; }
+  .glabel { color: #9AA3AF; font-size: 10px; font-weight: 600; letter-spacing: 1.2px; margin-top: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 920px), 1fr)); gap: 0; }
+  .today { opacity: .9; }
+</style>
+</head>
+<body>
+<h1>Flat steam gauges — pick a ring width and a face size</h1>
+<p class="lede">Each version drops the glare and the metal bezel and keeps the hub. The ring is #9AA3AF at the width
+  shown (screen pixels at the panel's 200 px gauge size). "Face enlarged" grows the black face out into the space the
+  old bezel took; "face as today" keeps today's face and draws the ring at its edge. The fuel gauge's plan mark is a
+  solid green line drawn like a major tick (13 long, 2.2 wide on the 220 face, #22C55E) — here at 21,900 lb, the plan's
+  fuel for this point. Today's look is at the bottom for comparison.</p>
+<div id="versions"></div>
+
+<script>
+const C = 110, R = 92;
+const pt = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+const unitsPerPx = 220 / 200;
+
+// The face: "old" = today's bezel and glare; otherwise a flat face with a ring of ringPx screen pixels.
+function face(id, v) {
+  if (v.old) {
+    return `<defs><linearGradient id="${id}bz" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7D8590"/>
+      <stop offset=".5" stop-color="#2A2F36"/><stop offset="1" stop-color="#7D8590"/></linearGradient></defs>
+      <circle cx="${C}" cy="${C}" r="106" fill="url(#${id}bz)"/>
+      <circle cx="${C}" cy="${C}" r="98" fill="#0B0C0D" stroke="#000" stroke-width="2"/>`;
+  }
+  const w = v.ringPx * unitsPerPx, outer = v.big ? 106 : 98, r = outer - w / 2;
+  return `<circle cx="${C}" cy="${C}" r="${outer}" fill="#0B0C0D"/>
+    <circle cx="${C}" cy="${C}" r="${r}" fill="none" stroke="#9AA3AF" stroke-width="${w}"/>`;
+}
+const glare = v => v.old ? `<rect x="22" y="28" width="140" height="96" rx="48" fill="url(#glare)"/>` : "";
+const glareDefs = `<defs><linearGradient id="glare" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"
+  stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
+function ticks(from, to, n, len, w) {
+  let s = "";
+  for (let i = 0; i <= n; i++) s += tick(from + (to - from) * i / n, len, w);
+  return s;
+}
+function tick(deg, len, w, colour = "#E8E8E8") {
+  const [x1, y1] = pt(R, deg), [x2, y2] = pt(R - len, deg);
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${colour}" stroke-width="${w}"/>`;
+}
+function num(deg, r, t, size = 15) {
+  const [x, y] = pt(r, deg);
+  return `<text x="${x}" y="${y + size * .36}" text-anchor="middle" fill="#F0F0F0" font-size="${size}"
+    font-family="Bahnschrift, 'Segoe UI', sans-serif" font-weight="600">${t}</text>`;
+}
+const SHADOW = `style="filter: drop-shadow(0 2px 2px rgba(0,0,0,.9))"`;
+const hub = `<circle cx="${C}" cy="${C}" r="8" fill="#22262B" stroke="#555C66" stroke-width="1.5"/>`;
+const needle = (deg, len = 80) => `<g transform="rotate(${deg} ${C} ${C})"><path d="M ${C-4} ${C+18} L ${C-2.4}
+  ${C-len+10} L ${C} ${C-len} L ${C+2.4} ${C-len+10} L ${C+4} ${C+18} Z" fill="#F4F4F4" ${SHADOW}/></g>`;
+const amberBug = deg => `<g transform="rotate(${deg} ${C} ${C})"><path d="M 104 16 L 116 16 L 116 24 L 110 30 L 104 24
+  Z" fill="#E0B030"/></g>`;
+function box(x, y, w, h, t, size = 16) {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#000" stroke="#3B4048"/>
+    <text x="${x + w / 2}" y="${y + h / 2 + size * .36}" text-anchor="middle" fill="#F4F4F4" font-size="${size}"
+    font-family="Consolas, monospace">${t}</text>`;
+}
+const caption = (y, t) => `<text x="${C}" y="${y}" text-anchor="middle" fill="#9AA3AF" font-size="9"
+  letter-spacing="1.5" font-family="'Segoe UI', sans-serif">${t}</text>`;
+function arc(from, to, colour, r = R - 3, w = 6) {
+  const [x1, y1] = pt(r, from), [x2, y2] = pt(r, to);
+  return `<path d="M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}" fill="none" stroke="${colour}" stroke-width="${w}"/>`;
+}
+const svg = (inner) => `<svg width="200" height="200" viewBox="0 0 220 220">${glareDefs}${inner}</svg>`;
+
+function speed(v, id) {
+  const a = k => -150 + 300 * k / 400;
+  let s = face(id, v) + ticks(a(0), a(400), 40, 7, 1.2) + ticks(a(0), a(400), 8, 13, 2.2);
+  for (let k = 50; k <= 400; k += 50) s += num(a(k), 66, String(k), k % 100 ? 11 : 14);
+  s += caption(C - 30, "KNOTS") + box(C - 24, C + 26, 48, 22, ".78", 15) + amberBug(a(290)) + needle(a(288)) + hub;
+  return svg(s + glare(v)) + `<div class="glabel">AIRSPEED</div>`;
+}
+function altitude(v, id) {
+  const alt = 26900;
+  let s = face(id, v) + ticks(0, 360, 50, 7, 1.2) + ticks(0, 360, 10, 13, 2.2);
+  for (let i = 0; i < 10; i++) s += num(i * 36, 70, String(i), 17);
+  s += caption(C - 30, "FEET") + box(C - 26, C + 30, 52, 18, "STD", 12);
+  const tt = alt / 100000 * 360, th = alt / 10000 * 360, hu = alt / 1000 * 360;
+  s += `<g transform="rotate(${tt} ${C} ${C})"><path d="M ${C-7} ${C+10} L ${C-6} ${C-34} L ${C} ${C-46}
+    L ${C+6} ${C-34} L ${C+7} ${C+10} Z" fill="#F4F4F4" ${SHADOW}/></g>`;
+  s += `<g transform="rotate(${th} ${C} ${C})"><path d="M ${C-4} ${C+14} L ${C-3.4} ${C-62} L ${C} ${C-72}
+    L ${C+3.4} ${C-62} L ${C+4} ${C+14} Z" fill="#F4F4F4" ${SHADOW}/></g>`;
+  s += `<g transform="rotate(${hu} ${C} ${C})"><path d="M ${C-1} ${C+24} L ${C-1} ${C-84} L ${C} ${C-90}
+    L ${C+1} ${C-84} L ${C+1} ${C+24} Z" fill="#F4F4F4" ${SHADOW}/><circle cx="${C}" cy="${C+24}" r="4.5"
+    fill="#F4F4F4"/></g>` + hub;
+  return svg(s + glare(v)) + `<div class="glabel">ALTITUDE</div>`;
+}
+function vsi(v, id) {
+  const map = x => { const ax = Math.min(Math.abs(x), 6), d = ax <= 1 ? ax * 60 : ax <= 2 ? 60 + (ax - 1) * 40
+                     : 100 + (ax - 2) * 17.5; return -90 + Math.sign(x) * d; };
+  let s = face(id, v);
+  [-6, -4, -2, -1, 0, 1, 2, 4, 6].forEach(x => s += tick(map(x), 14, 2.2) + num(map(x), 68, String(Math.abs(x)), 15));
+  for (let x = -6; x <= 6; x += .5) if (x % 1) s += tick(map(x), 7, 1.2);
+  s += `<text x="${C + 30}" y="${C - 14}" fill="#9AA3AF" font-size="10">UP</text>
+        <text x="${C + 30}" y="${C + 24}" fill="#9AA3AF" font-size="10">DN</text>`;
+  s += caption(C + 44, "FT/MIN × 1000") + needle(map(-1.5)) + hub;
+  return svg(s + glare(v)) + `<div class="glabel">VERTICAL SPEED</div>`;
+}
+function fuel(v, id) {
+  const top = 30000, a = lb => -120 + 240 * lb / top, plan = 21900;
+  let s = face(id, v) + arc(a(0), a(4000), "#C43A2C") + ticks(a(0), a(top), 36, 7, 1.2) + ticks(a(0), a(top), 6, 13, 2.2);
+  for (let i = 0; i <= 6; i++) s += num(a(i * 5000), 68, String(i * 5), 15);
+  s += caption(C + 26, "LB × 1000") + box(C - 30, C + 34, 60, 19, "22,310", 13);
+  s += v.old ? amberBug(a(plan)) : tick(a(plan), 13, 2.2, "#22C55E");
+  s += needle(a(22310)) + hub;
+  return svg(s + glare(v)) + `<div class="glabel">FUEL</div>`;
+}
+
+const versions = [];
+let n = 0;
+for (const big of [true, false]) for (const ringPx of [1.5, 2, 3]) {
+  n++;
+  versions.push({ key: String.fromCharCode(64 + n), ringPx, big,
+                  title: `Ring ${ringPx} px · face ${big ? "enlarged into the old bezel" : "as today"}` });
+}
+versions.push({ key: "T", old: true, title: "Today (0.20.0) — for comparison",
+                what: "Metal bezel, glare on the glass, amber chevron for the plan's fuel." });
+
+document.getElementById("versions").innerHTML = versions.map(v => {
+  const id = "v" + v.key;
+  const what = v.what ?? (v.big ? "The black face reaches the outer edge (212 across on the 220 face); the scale stays put, so "
+    + "there is a little more black around it." : "The face keeps today's 196 across; the ring sits where the bezel's inner edge was.");
+  return `<section class="version${v.old ? " today" : ""}"><h2><b>${v.key}</b>${v.title}</h2><p class="what">${what}</p>
+    <div class="row"><div class="gauge">${speed(v, id + "s")}</div><div class="gauge">${altitude(v, id + "a")}</div>
+    <div class="gauge">${vsi(v, id + "v")}</div><div class="gauge">${fuel(v, id + "f")}</div></div></section>`;
+}).join("");
+</script>
+</body>
+</html>
