@@ -29,8 +29,9 @@ struct BoardRow {
 // The income lines, the cost lines, then the profit. A preview with no income (a delivery) has no fares row.
 std::vector<BoardRow> boardRows(const Preview& money);
 
-// The label that fits 20 tiles: "Cabin crew" for flight_attendants, "Cargo hdlg", "ATC / nav", "Landing", "Gate",
-// "Handling", "GA services"; the ledger label for the rest. `ledgerLabel` is the line's own label.
+// The label that fits 20 tiles whole beside the widest value (D-274): "Eco fares", "Bus fares", "1st fares", "Cabin
+// crew" for flight_attendants, "Cargo hdlg", "ATC fees", "Maint fees", "Landing", "Gate", "Grd crew" for handling, "GA
+// services", "Delivery"; the ledger label for the rest. `ledgerLabel` is the line's own label.
 std::string boardLabel(std::string_view category, std::string_view ledgerLabel);
 
 // Exactly `tiles` characters: the label in capitals on the left, cut to leave one space before the value, and the
@@ -49,11 +50,15 @@ struct Ring {
     std::vector<RingSlice> slices;
 };
 
-// With a profit, the circle is the income: each cost in line order, then a profit slice for what's left. With a loss
-// (or no income), the circle is the costs and there's no profit slice. $0 lines get no slice.
+// With a profit, the circle is the income: each cost in the board's order (boardOrder), then a profit slice for
+// what's left. With a loss (or no income), the circle is the costs and there's no profit slice. $0 lines get no slice.
 Ring ring(const Preview& money);
 
-std::string ringFamily(std::string_view category);
+std::string ringFamily(std::string_view category);  // handling is "crew" (D-274)
+
+// The costs in the board's and the ring's order: handling moved to just after flight_attendants when both are there,
+// nothing else moved (D-274). The preview, pricing and the ledger keep their own order.
+std::vector<MoneyLine> boardOrder(const std::vector<MoneyLine>& costs);
 
 struct WorkingFacts {
     int rampFuelLb = 0, fuelOnRecordLb = 0, extraFuelLb = 0;

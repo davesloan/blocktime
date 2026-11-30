@@ -49,7 +49,7 @@ std::vector<BoardRow> boardRows(const Preview& p) {
         rows.push_back({m.category, boardLabel(m.category, m.label), boardValue(m.cents, BoardRow::Tone::Income),
                         BoardRow::Tone::Income});
     }
-    for (const MoneyLine& m : p.costs) {
+    for (const MoneyLine& m : boardOrder(p.costs)) {
         rows.push_back({m.category, boardLabel(m.category, m.label), boardValue(m.cents, BoardRow::Tone::Cost),
                         BoardRow::Tone::Cost});
     }
@@ -60,9 +60,10 @@ std::vector<BoardRow> boardRows(const Preview& p) {
 
 std::string boardLabel(std::string_view category, std::string_view ledgerLabel) {
     static const std::map<std::string_view, std::string_view> kShort{
-        {"flight_attendants", "Cabin crew"}, {"cargo_handling", "Cargo hdlg"}, {"atc", "ATC / nav"},
-        {"landing_fee", "Landing"},          {"gate", "Gate"},                 {"handling", "Handling"},
-        {"ga_services", "GA services"},
+        {"economy_fares", "Eco fares"},      {"business_fares", "Bus fares"},  {"first_fares", "1st fares"},
+        {"flight_attendants", "Cabin crew"}, {"cargo_handling", "Cargo hdlg"}, {"atc", "ATC fees"},
+        {"landing_fee", "Landing"},          {"gate", "Gate"},                 {"handling", "Grd crew"},
+        {"ga_services", "GA services"},      {"maintenance", "Maint fees"},    {"delivery_fee", "Delivery"},
     };
     const auto it = kShort.find(category);
     return std::string(it != kShort.end() ? it->second : ledgerLabel);
@@ -80,12 +81,24 @@ std::string boardText(const BoardRow& row, int tiles) {
 std::string ringFamily(std::string_view category) {
     if (category == "fuel") return "fuel";
     if (category == "profit") return "profit";
-    if (category == "landing_fee" || category == "gate" || category == "handling" || category == "ga_services" ||
-        category == "cargo_handling") {
+    if (category == "handling" || isCrewLine(category)) return "crew";  // GRD CREW sits with the crew (D-274)
+    if (category == "landing_fee" || category == "gate" || category == "ga_services" || category == "cargo_handling") {
         return "airport";
     }
-    if (isCrewLine(category)) return "crew";
     return "service";
+}
+
+std::vector<MoneyLine> boardOrder(const std::vector<MoneyLine>& costs) {
+    std::vector<MoneyLine> out = costs;
+    const auto byCategory = [&](std::string_view c) {
+        return std::find_if(out.begin(), out.end(), [&](const MoneyLine& m) { return m.category == c; });
+    };
+    auto handling = byCategory("handling");
+    if (handling == out.end() || byCategory("flight_attendants") == out.end()) return out;
+    const MoneyLine moved = *handling;
+    out.erase(handling);
+    out.insert(byCategory("flight_attendants") + 1, moved);
+    return out;
 }
 
 Ring ring(const Preview& p) {
@@ -103,7 +116,7 @@ Ring ring(const Preview& p) {
         r.slices.push_back({id, ringFamily(id), cents, at, sweep});
         at += sweep;
     };
-    for (const MoneyLine& m : p.costs) slice(m.category, -m.cents);
+    for (const MoneyLine& m : boardOrder(p.costs)) slice(m.category, -m.cents);
     if (!r.loss) slice("profit", p.totalCents);
     return r;
 }

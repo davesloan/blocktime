@@ -2,8 +2,11 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -129,10 +132,10 @@ TEST(Board, RowsAndText) {
     EXPECT_EQ(boardText({"x", "Flight attendants", "-$12,345", BoardRow::Tone::Cost}).size(), 20u);
     EXPECT_EQ(boardLabel("flight_attendants", "Flight attendants"), "Cabin crew");
     EXPECT_EQ(boardLabel("cargo_handling", "Cargo handling"), "Cargo hdlg");
-    EXPECT_EQ(boardLabel("atc", "ATC / navigation"), "ATC / nav");
+    EXPECT_EQ(boardLabel("atc", "ATC / navigation"), "ATC fees");
     EXPECT_EQ(boardLabel("landing_fee", "Landing fee"), "Landing");
     EXPECT_EQ(boardLabel("gate", "Departure / gate"), "Gate");
-    EXPECT_EQ(boardLabel("handling", "Ground handling"), "Handling");
+    EXPECT_EQ(boardLabel("handling", "Ground handling"), "Grd crew");
     EXPECT_EQ(boardLabel("pilots", "Pilots"), "Pilots");
     EXPECT_EQ(boardValue(-124000, BoardRow::Tone::Loss), "-$1,240");
     EXPECT_EQ(boardValue(876000, BoardRow::Tone::Profit), "$8,760");
@@ -278,3 +281,61 @@ TEST(WeightBars, NoScreenshotNoEmptyWeight) {
     EXPECT_FALSE(bars[0].limitLb.has_value());
     EXPECT_FALSE(bars[1].limitLb.has_value());
 }
+
+// Milestone 17b (R10, D-274): labels that fit the tiles whole, and GRD CREW with the crew.
+TEST(DispatchReport, ShortBoardLabels) {
+    const auto text = [](const char* category, const char* label) {
+        return boardText({category, boardLabel(category, label), "$1", BoardRow::Tone::Cost});
+    };
+    EXPECT_EQ(text("economy_fares", "Economy fares"), "ECO FARES         $1");
+    EXPECT_EQ(text("business_fares", "Business fares"), "BUS FARES         $1");
+    EXPECT_EQ(text("first_fares", "First fares"), "1ST FARES         $1");
+    EXPECT_EQ(text("atc", "ATC / navigation"), "ATC FEES          $1");
+    EXPECT_EQ(text("maintenance", "Maintenance"), "MAINT FEES        $1");
+    EXPECT_EQ(text("handling", "Ground handling"), "GRD CREW          $1");
+}
+
+TEST(DispatchReport, GroundCrewUnderCabinCrew) {
+    const Preview p = pricePreview(passengers(), Rates{});
+    const std::vector<BoardRow> rows = boardRows(p);
+    const auto cabin = std::find_if(rows.begin(), rows.end(), [](const BoardRow& r) { return r.label == "Cabin crew"; });
+    ASSERT_NE(cabin, rows.end());
+    ASSERT_NE(cabin + 1, rows.end());
+    EXPECT_EQ((cabin + 1)->id, "handling");
+    EXPECT_EQ(boardText(*(cabin + 1)).substr(0, 8), "GRD CREW");
+    // The ring's slices follow the board's cost rows.
+    std::vector<std::string> costRows, slices;
+    for (const BoardRow& r : rows) {
+        if (r.tone == BoardRow::Tone::Cost) costRows.push_back(r.id);
+    }
+    for (const RingSlice& s : ring(p).slices) {
+        if (s.id != "profit") slices.push_back(s.id);
+    }
+    EXPECT_EQ(slices, costRows);
+}
+
+// Every line a flight's preview can carry (pricing's and the delivery fee), at the widest value it could show, keeps
+// its whole label and one blank. Opening cash, lease and lease refund are never flight lines.
+TEST(DispatchReport, EveryLabelFitsTwentyTiles) {
+    const std::vector<std::pair<std::string, std::string>> income{
+        {"economy_fares", "Economy fares"}, {"business_fares", "Business fares"}, {"first_fares", "First fares"},
+        {"vip_fares", "VIP fares"},         {"charter", "Charter"},                {"cargo", "Cargo"}};
+    const std::vector<std::pair<std::string, std::string>> costs{
+        {"fuel", "Fuel"},          {"landing_fee", "Landing fee"},     {"gate", "Departure / gate"},
+        {"handling", "Ground handling"}, {"ga_services", "GA services"}, {"atc", "ATC / navigation"},
+        {"catering", "Catering"},  {"cargo_handling", "Cargo handling"}, {"pilots", "Pilots"},
+        {"flight_attendants", "Flight attendants"}, {"maintenance", "Maintenance"}, {"delivery_fee", "Delivery fee"}};
+    const auto check = [](const std::string& category, const std::string& ledgerLabel, BoardRow::Tone tone,
+                          Cents cents) {
+        const BoardRow row{category, boardLabel(category, ledgerLabel), boardValue(cents, tone), tone};
+        std::string label = row.label;
+        for (char& c : label) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        const std::string text = boardText(row);
+        EXPECT_EQ(text.substr(0, label.size()), label) << category;
+        EXPECT_LE(label.size() + 1 + row.value.size(), 20u) << category << ": " << text;
+    };
+    for (const auto& [category, label] : income) check(category, label, BoardRow::Tone::Income, 19999500);
+    for (const auto& [category, label] : costs) check(category, label, BoardRow::Tone::Cost, -9999500);
+}
+
+TEST(DispatchReport, HandlingIsCrew) { EXPECT_EQ(ringFamily("handling"), "crew"); }

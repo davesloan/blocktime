@@ -286,7 +286,7 @@ QtObject {
     // ATC blue; profit green).
     readonly property var ringFuel: ["#EF4444", "#F87171"]
     readonly property var ringAirport: ["#F97316", "#FDBA74", "#FB923C", "#EA580C", "#FED7AA"]
-    readonly property var ringCrew: ["#A855F7", "#C084FC", "#7C3AED"]
+    readonly property var ringCrew: ["#A855F7", "#C084FC", "#7C3AED", "#DDD6FE"]  // the fourth: GRD CREW (D-274)
     readonly property var ringService: ["#38BDF8", "#0EA5E9", "#7DD3FC"]
     readonly property var ringProfit: ["#22C55E"]
     readonly property int ringSize: 280
