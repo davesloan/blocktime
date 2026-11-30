@@ -22,6 +22,108 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-30 — Milestone 17b built: fixes from the first flights on 0.20.0 (0.21.0)
+
+**Done** (plan `docs/plans/2026-11-29-milestone-17b-fixes.md`, twenty tasks; D-266 to D-281):
+- **Log bugs:** displaced thresholds from `LENGTH` (MSFS 2020 reads `ENABLE` 0 everywhere, D-266); a GSX service
+  that goes requested → completed with no performing counts from the request (flight A's catering); ARR GATE falls
+  back to SayIntentions' gate when it matches no stand ("Terminal 2 Gate 18" reads "18"); RouteMap fits the track only
+  once the map is ready and sized (the summary stuck on San Diego).
+- **Dispatch report:** LOAD and PLAN the same height; the board's short labels (ECO FARES, BUS FARES, 1ST FARES,
+  ATC FEES, MAINT FEES, GRD CREW right under CABIN CREW, a fourth purple on the ring); rows wait blank and each tile
+  shows its character only when its flap ends. The working panel keeps the ledger's names.
+- **The runway sent to SimBrief** (D-270): the runways the spoken ATIS names for that use, else SI's lists, and the
+  one most into the METAR's wind (KMEM now gives 27, not 36L).
+- **Header:** TOC, step climb and TOD ticks at the plan's places, moving to where cruise, a step or descent began and
+  turning green (D-273, `route_marks.h`); the phase pill 3 px lower.
+- **In-flight panel:** ALTIMETER asides "SET AT FL195" and "STD AT 18,000" from the plan; the ATC card reads
+  "descend altitude 3,000 feet", "climb FL350" and "Descend via NOSA1B, to 3,000"; flat steam gauges with a 2 px ring
+  and the plan's fuel as a green line (D-271); lamps as 34 × 7 LED bars, off in #434C59, on the panel and the debrief
+  (D-272). Your Flight's summary fills a tall window (D-275).
+- **The log:** telemetry carries `wind_dir_deg` / `wind_kt` (D-267); a new `autopilot_panel` event with the PMDG MCP's
+  windows and modes, written once settled for 3 s (D-276).
+- **Debrief** (D-268): the request says when the autopilot was on at touchdown and how long after it came off, and the
+  sim's wind near 1,000 and 500 ft (logs from 0.21.0); the instructions praise the autopilot and an autoland and never
+  call ATC's wind against the sim's a fault. Each MCP change in the air is a timeline line.
+- **777-300ER Standard:** 12 first, 42 business, 316 economy (D-269). `tools\si-setvar.ps1`, the seat-belt probe
+  (D-277).
+
+**Working / verified:** debug and release build with no warnings; 1,268 tests pass in both (after the review fixes); qmllint shows only
+ReplayBar's old info line. `blocktime-debrief` on flight 9 still prints score 88; on flight C (`--prompt`) the request
+has "Autoland: the autopilot was engaged at touchdown and disconnected 7 s after." and no wind line (an old log); one
+`--claude` run on flight C praised it: "This was an autoland … exactly the low-workload, stable way to bring a two-crew
+jet in single-handed", with no centreline or wind remark (the stored review isn't replaced). Grabs on a scratch copy
+of the airline: the dispatch report on N781CR and N771CR (cards equal, the new labels), Flights' summary of flight 12
+(map framed KTPA–MMUN), flight 12's replay held in the climb (TOC and TOD white at the plan's places) and at approach
+(both green where cruise and descent began; it first showed a false step at TOC, now fixed), the flat gauges and the
+lamp strip in cruise, the debrief's lamps beside their rows, and the release build's panel. The board's flip was
+checked with an offscreen QML harness grabbing at 0, 120, 600 and 1,300 ms: no row shows numbers before its turn. The
+777 cabin SQL ran cleanly on the scratch copy (`foreign_key_check` empty, integrity ok, the form rolls first-class
+loads).
+
+**Review (one fresh reviewer, one fix pass):** no Critical or Important findings; nothing can lose log lines or touch
+money or stored history, and the telemetry layout change is guarded by the existing `static_assert`. Five Minor
+findings, all fixed with tests that failed first: step climbs now read the indicated altitude (true altitude drifted
+893 ft at FL330 on flight 11, enough to mark a step on a long-haul); without a route no flown tick is drawn at the
+origin; a summary settled before the session shows its ticks green; a deboarding that skips "performing" is stored
+(history); the telemetry wind's change thresholds are 5° / 2 kt so a jittering wind can't make a parked airplane
+write every second. After the fixes: 1,268 tests pass in debug and release, no warnings, qmllint clean.
+**Deferred minors:** none.
+
+**Unverified (no sim, or a grab can't click):** the telemetry wind and every MCP field (first read: heading, altitude,
+mach-vs-knots, the mode words, the 777's FPA mode); Your Flight's summary filling a 4K window (needs Settle Up);
+flight 11's summary map (Flights opens on the latest flight, so the San Diego bug wasn't reproduced; the guard is in
+anyway); a step-climb tick on a real flight; how often a parked airplane writes telemetry now that the wind is in it
+(it was about one line per 12 s); the seat-belt probe (the session's permission check refused even the
+sim-closed test call, so it has only been parsed).
+
+**On Dave's next flight he should see:**
+1. BlockTime shows v0.21.0. Before flying, run the 777 cabin SQL below (backup first) if he wants N771CR's 12 / 42 /
+   316 seats.
+2. Dispatch report: LOAD and PLAN the same height; the board's numbers appear only as each row's flip ends, with
+   ECO FARES / BUS FARES / 1ST FARES / ATC FEES / MAINT FEES, and GRD CREW right under CABIN CREW.
+3. The runway sent to SimBrief is the one the spoken ATIS names, the one most into the wind if it names several.
+4. Header: TOC and TOD ticks at the plan's places, each jumping to where cruise or descent began and turning green;
+   with a planned step climb, a step tick too. The pill sits 3 px lower. Flat gauges with a thin ring, a green fuel
+   plan line, and LED-bar lamps.
+5. In descent: ALTITUDE follows "descend altitude N feet"; ALTIMETER says "SET AT FL…". ARR GATE shows SI's gate even
+   when it matches no stand.
+6. The log has `autopilot_panel` lines when a window or a mode changes, and telemetry lines carry `wind_dir_deg` /
+   `wind_kt`. If a heading looks off by a factor or a mach reads as knots, tell Claude.
+7. After a landing on a runway with a displaced threshold (KSAN 27 has 1,808 ft), "past the threshold" is measured
+   from the real threshold.
+8. The debrief praises an autoland and doesn't call ATC's wind an inconsistency.
+9. **The seat-belt probe, in cruise:** with the seat-belt sign on, run `powershell -File tools\si-setvar.ps1 -Value 0`
+   and listen for 30 s for the cabin crew's "seatbelt sign off"; then `-Value 1` for "on". Tell Claude what was heard,
+   and whether SI also announced it on its own.
+10. At the gate, the log still has a telemetry line only every several seconds, not every second (the new wind
+    fields).
+
+The 777 cabin SQL (BlockTime closed; back up first with
+`Copy-Item "$env:LOCALAPPDATA\BlockTime\blocktime.db" "$env:LOCALAPPDATA\BlockTime\blocktime.before-777-cabins.db"`;
+settled flights keep their own `flight_cabin` rows):
+
+```sql
+BEGIN;
+DELETE FROM airplane_cabin WHERE airplane_id = (SELECT airplane_id FROM airplane WHERE registration = 'N771CR');
+INSERT INTO airplane_cabin (airplane_id, cabin_class, seats)
+  SELECT a.airplane_id, v.column1, v.column2
+  FROM airplane a, (VALUES ('first', 12), ('business', 42), ('economy', 316)) v
+  WHERE a.registration = 'N771CR';
+COMMIT;
+```
+
+**Waiting on Dave:**
+1. D-281 (Proposed): the calls made while building, listed there.
+2. Still open from the plan: "Handling" keeps its ledger name on the Money page; "scroll automatically" read as a
+   scrollbar when needed; at MMUN, was Gate 15 his choice or the same stand as SI's "Gate 18"?
+3. The seat-belt probe result (item 9); the R13 build waits on it.
+
+**Next step:**
+- Dave flies on 0.21.0 and reports; then milestone 18 (the money item) in a new session.
+
+---
+
 ## 2026-11-29 — Milestone 17b planned: fixes from the first flights on 0.20.0
 
 **Done:**
