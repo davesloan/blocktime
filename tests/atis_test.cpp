@@ -146,3 +146,36 @@ TEST(SayIntentions, ParsesAssignedGateAndParking) {
     EXPECT_FALSE(parseParking(R"({"error":"No parking found"})").has_value());
 }
 
+
+// Milestone 17b (D-270): the runway most into the wind among those in use.
+TEST(SayIntentions, PickRunwayByHeadwind) {
+    const std::vector<std::string> kmem{"36L", "36R", "27"};
+    EXPECT_EQ(pickRunway(kmem, Wind{false, false, 250, 16, 31}), "27");
+    EXPECT_EQ(pickRunway(kmem, Wind{false, false, 260, 14, 0}), "27");
+    EXPECT_EQ(pickRunway({"30L", "30R"}, Wind{true, false, 0, 0, 0}), "30L");
+    EXPECT_EQ(pickRunway({"30L", "30R"}, Wind{false, true, 0, 4, 0}), "30L");
+    EXPECT_EQ(pickRunway(kmem, std::nullopt), "36L");
+    EXPECT_EQ(pickRunway({}, Wind{false, false, 250, 16, 0}), "");
+}
+
+// KMEM, 2026-11-29: SI's fields (Charlie: departing 36L, 36R, 27) ran one ATIS ahead of the spoken Bravo (DPTG RWY 27).
+TEST(SayIntentions, OriginRunwayFromTheSpokenAtis) {
+    const char* body = R"({"airports":[{"airport":"KMEM","current":"B",
+        "atis":"MEMPHIS INTL ARPT, INFO BRAVO. 1907Z. ARVG RWYS 36C, 27. DPTG RWY 27. WIND 250 AT 16 GUSTING 31.",
+        "metar":"KMEM 291954Z 26014G37KT 10SM FEW031 SCT055 SCT070 16/09 A2960",
+        "active_runways_departing":"36L,36R,27","active_runways_arriving":"36C,36R,27"}]})";
+    EXPECT_EQ(parseAtisRunways(body, "KMEM", "KTPA").origin, "27");
+}
+
+TEST(SayIntentions, SiFieldsPickedByTheWind) {
+    const char* body = R"({"airports":[{"airport":"KMEM","atis":"",
+        "metar":"KMEM 291954Z 26014G37KT 10SM FEW031 16/09 A2960","active_runways_departing":"36L,36R,27"}]})";
+    EXPECT_EQ(parseAtisRunways(body, "KMEM", "KTPA").origin, "27");
+}
+
+// Review Focus 3: nothing to go on gives "" (SimBrief chooses), never a throw.
+TEST(SayIntentions, NoRunwayTextOrFieldsGivesNone) {
+    EXPECT_EQ(parseAtisRunways(R"({"airports":[{"airport":"KMEM","atis":"INFO ALFA. WIND CALM."}]})", "KMEM", "KTPA").origin,
+              "");
+    EXPECT_EQ(parseAtisRunways("<html>502</html>", "KMEM", "KTPA").origin, "");
+}

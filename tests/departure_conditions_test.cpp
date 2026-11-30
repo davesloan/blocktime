@@ -5,6 +5,9 @@
 // The Pre-Flight panel's departure conditions, read from SayIntentions' ATIS and its METAR (D-153, D-188). The texts
 // are the ones logged in the KSAN → KSJC fixture.
 
+#include <string>
+#include <vector>
+
 #include <gtest/gtest.h>
 
 #include "departure_conditions.h"
@@ -120,4 +123,37 @@ TEST(AtisWind, TowerWords) {
     const auto calm = atisWind("Lindbergh Tower, Runway 27, Winds calm. RNAV WNFLD, cleared for takeoff.");
     ASSERT_TRUE(calm.has_value());
     EXPECT_TRUE(calm->calm);
+}
+
+// Milestone 17b (D-270): the runways the spoken ATIS names, every phrase in Dave's logs.
+using Rwys = std::vector<std::string>;
+
+TEST(DepartureConditions, AtisRunwaysArvgAndDptg) {
+    EXPECT_EQ(atisRunwaysInUse(kKsanAtis, RunwayUse::Departing), (Rwys{"27"}));
+    EXPECT_EQ(atisRunwaysInUse(kKsanAtis, RunwayUse::Arriving), (Rwys{"27"}));
+    EXPECT_EQ(atisRunwaysInUse("INFO MIKE. ARVG AND DPTG RWYS 16L, 16R, 17. WIND", RunwayUse::Departing),
+              (Rwys{"16L", "16R", "17"}));
+    EXPECT_EQ(atisRunwaysInUse("INFO NOVEMBER. ARVG AND DPTG RWYS 10R, 10L, 3. WIND", RunwayUse::Arriving),
+              (Rwys{"10R", "10L", "03"}));
+    EXPECT_EQ(atisRunwaysInUse("INFO KILO. ARVG AND DPTG RWYS 12R, 12L. WIND", RunwayUse::Departing),
+              (Rwys{"12R", "12L"}));
+}
+
+TEST(DepartureConditions, AtisRunwaysSplitByUse) {
+    const char* bravo = "MEMPHIS INTL ARPT, INFO BRAVO. 1907Z. ARVG RWYS 36C, 27. DPTG RWY 27. WIND 250 AT 16 GUSTING 31.";
+    EXPECT_EQ(atisRunwaysInUse(bravo, RunwayUse::Departing), (Rwys{"27"}));
+    EXPECT_EQ(atisRunwaysInUse(bravo, RunwayUse::Arriving), (Rwys{"36C", "27"}));
+    EXPECT_EQ(atisRunwaysInUse("INFO CHARLIE. 1954Z. ARVG RWYS 36C, 36R, 27. DPTG RWYS 36L, 36R, 27. WIND",
+                               RunwayUse::Departing),
+              (Rwys{"36L", "36R", "27"}));
+    EXPECT_EQ(atisRunwaysInUse("INFO QUEBEC. ARVG RWYS 1L, 10. DPTG RWYS 1L, 1R, 10. WIND", RunwayUse::Departing),
+              (Rwys{"01L", "01R", "10"}));
+    EXPECT_EQ(atisRunwaysInUse("INFO FOXTROT. ARVG RWYS 26L, 19L, 19R. DPTG RWYS 26R, 19L, 19R. WIND",
+                               RunwayUse::Departing),
+              (Rwys{"26R", "19L", "19R"}));
+}
+
+TEST(DepartureConditions, AtisWithoutRunwaysGivesNone) {
+    EXPECT_TRUE(atisRunwaysInUse("INFO ALFA. WIND CALM. VIS 10.", RunwayUse::Departing).empty());
+    EXPECT_TRUE(atisRunwaysInUse("", RunwayUse::Arriving).empty());
 }

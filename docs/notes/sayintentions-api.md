@@ -30,6 +30,9 @@ Sources:
   `active_runways_arriving`, `closed_runways`, `preferred_runway_ga_departing`/`_arriving`, `currently_operating`,
   `runway_source`, wind fields, `altimeter`, `current` (the ATIS letter). Undocumented, so parse it loosely and fall
   back to no runway.
+- **`active_runways_departing` / `_arriving` can run one ATIS ahead of the spoken text** (KMEM, 2026-11-29): the
+  spoken Bravo said "DPTG RWY 27" while the fields already held Charlie's "36L,36R,27", and taking the first gave 36L
+  in a 250° wind. BlockTime reads the runways from the `atis` text first (D-270).
 - Loose types: a field can come back as a number in one call and a string in another (wind 240 vs "130"). Runways
   come as "9R" in one field and "09R" in another.
 - An airport without an ATIS: `"atis": ""`, runway and METAR fields still filled. An unknown ICAO: HTTP 200 with

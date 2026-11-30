@@ -4,6 +4,10 @@
 
 #include "sayintentions.h"
 
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
 #include <nlohmann/json.hpp>
 
 #include "url.h"
@@ -24,16 +28,28 @@ std::string field(const json& airport, const char* name) {
     return {};
 }
 
-std::string firstOf(const std::string& list) { return list.substr(0, list.find(',')); }
+std::vector<std::string> listRunways(const std::string& list) {
+    std::vector<std::string> out;
+    std::size_t start = 0;
+    while (start <= list.size()) {
+        const std::size_t comma = std::min(list.find(',', start), list.size());
+        if (std::string runway = normalizeRunway(list.substr(start, comma - start)); !runway.empty()) {
+            out.push_back(runway);
+        }
+        start = comma + 1;
+    }
+    return out;
+}
 
-std::string runwayFor(const json& root, std::string_view icao, const char* listField) {
+std::string runwayFor(const json& root, std::string_view icao, const char* listField, RunwayUse use) {
     const auto airports = root.find("airports");
     if (airports == root.end() || !airports->is_array()) return {};
     for (const json& a : *airports) {
         if (!a.is_object() || field(a, "airport") != icao) continue;
-        std::string runway = normalizeRunway(firstOf(field(a, listField)));
-        if (runway.empty()) runway = normalizeRunway(field(a, "active_runway"));
-        return runway;
+        std::vector<std::string> candidates = atisRunwaysInUse(field(a, "atis"), use);
+        if (candidates.empty()) candidates = listRunways(field(a, listField));
+        if (candidates.empty()) candidates = listRunways(field(a, "active_runway"));
+        return pickRunway(candidates, metarWind(field(a, "metar")));
     }
     return {};
 }
@@ -48,7 +64,26 @@ std::string getWxUrl(std::string_view apiKey, std::string_view origin, std::stri
 AtisRunways parseAtisRunways(std::string_view body, std::string_view origin, std::string_view destination) {
     const json root = json::parse(body, nullptr, false);
     if (root.is_discarded() || !root.is_object()) return {};
-    return {runwayFor(root, origin, "active_runways_departing"), runwayFor(root, destination, "active_runways_arriving")};
+    return {runwayFor(root, origin, "active_runways_departing", RunwayUse::Departing),
+            runwayFor(root, destination, "active_runways_arriving", RunwayUse::Arriving)};
+}
+
+std::string pickRunway(const std::vector<std::string>& candidates, const std::optional<Wind>& wind) {
+    if (candidates.empty()) return {};
+    if (!wind || wind->calm || wind->variable || wind->speedKt <= 0) return candidates.front();
+    const auto headwind = [&](const std::string& runway) {
+        const double heading = std::stoi(runway.substr(0, 2)) * 10.0;
+        return wind->speedKt * std::cos((wind->directionDeg - heading) * std::numbers::pi / 180.0);
+    };
+    std::string best = candidates.front();
+    double bestHeadwind = headwind(best);
+    for (const std::string& r : candidates) {
+        if (const double h = headwind(r); h > bestHeadwind + 1e-9) {
+            best = r;
+            bestHeadwind = h;
+        }
+    }
+    return best;
 }
 
 std::string getWxUrl(std::string_view apiKey, std::string_view icao) {

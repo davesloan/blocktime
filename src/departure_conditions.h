@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace blocktime {
 
@@ -38,5 +39,10 @@ std::string phoneticWord(std::string_view letter);
 std::string atisApproaches(std::string_view atisText);
 // The ATIS's runway list: "30L,30R" → "30L 30R".
 std::string runwayList(std::string_view atisRunways);
+
+// The runways the spoken ATIS names for a use (D-270): "ARVG AND DPTG RWYS 30L, 30R" (both uses), "ARVG RWYS 36C, 27",
+// "DPTG RWY 27"; normalised ("1L" → "01L"), in the ATIS's order. Empty without a phrase for that use.
+enum class RunwayUse { Departing, Arriving };
+std::vector<std::string> atisRunwaysInUse(std::string_view atisText, RunwayUse use);
 
 }  // namespace blocktime

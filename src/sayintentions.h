@@ -15,6 +15,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "departure_conditions.h"
+
 namespace blocktime {
 
 // The developer key isn't part of the URL: it goes in the X-Developer-Key header.
@@ -24,9 +26,15 @@ struct AtisRunways {
     std::string origin, destination;  // "" = none found; SimBrief chooses
 };
 
-// The origin's first departing runway and the destination's first arriving one, each falling back to
-// active_runway. Anything unreadable gives "".
+// The origin's departing runway and the destination's arriving one (D-270): the candidates are the runways the
+// spoken ATIS names for that use, else SI's active_runways_* list (it can run one ATIS ahead of the spoken text),
+// else active_runway; pickRunway chooses among them with the METAR's wind. Anything unreadable gives "".
 AtisRunways parseAtisRunways(std::string_view json, std::string_view origin, std::string_view destination);
+
+// The candidate most into the wind: the most headwind, speed × cos(wind − number × 10), the runway's number standing
+// in for its magnetic heading against the METAR's true wind (D-278). No wind, calm, variable or a tie gives the
+// first; gusts are ignored. No candidates gives "".
+std::string pickRunway(const std::vector<std::string>& candidates, const std::optional<Wind>& wind);
 
 // The text of an {"error": "..."} answer (a wrong key, a server error), or "" when there's none.
 std::string atisError(std::string_view json);

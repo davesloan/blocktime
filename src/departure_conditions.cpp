@@ -4,12 +4,15 @@
 
 #include "departure_conditions.h"
 
+#include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <format>
 #include <regex>
 #include <sstream>
 #include <vector>
+
+#include "sayintentions.h"
 
 namespace blocktime {
 
@@ -143,6 +146,28 @@ std::string runwayList(std::string_view atisRunways) {
         }
     }
     while (!out.empty() && out.back() == ' ') out.pop_back();
+    return out;
+}
+
+std::vector<std::string> atisRunwaysInUse(std::string_view atisText, RunwayUse use) {
+    static const std::regex phrase(
+        R"(\b(ARVG AND DPTG|ARVG|DPTG) RWYS? (\d{1,2}[LRC]?(?:(?:,\s*|\s+AND\s+)\d{1,2}[LRC]?)*))", std::regex::icase);
+    static const std::regex one(R"(\d{1,2}[LRC]?)", std::regex::icase);
+    const std::string text(atisText);
+    std::vector<std::string> out;
+    for (std::sregex_iterator it(text.begin(), text.end(), phrase), end; it != end; ++it) {
+        std::string kind = (*it)[1].str();
+        for (char& c : kind) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        const bool both = kind == "ARVG AND DPTG";
+        if (!both && (kind == "DPTG") != (use == RunwayUse::Departing)) continue;
+        const std::string list = (*it)[2].str();
+        for (std::sregex_iterator r(list.begin(), list.end(), one); r != end; ++r) {
+            std::string runway = r->str();
+            for (char& c : runway) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+            runway = normalizeRunway(runway);
+            if (!runway.empty() && std::find(out.begin(), out.end(), runway) == out.end()) out.push_back(runway);
+        }
+    }
     return out;
 }
 
