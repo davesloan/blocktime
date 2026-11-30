@@ -95,6 +95,10 @@ checkout. Update it whenever the steps change.
   event log. In the app or the sim, test the normal flow and the happy path; edge cases belong in unit tests, and
   only where a bug would cost more than a quick fix. Keep careful tests for what can't be undone: settling, the
   ledger, stored measurements, migrations and the event log's "nothing lost" rule.
+- **Audits and reviews: thoroughness over speed (D-280).** The fast pace above is for building. When Dave asks to
+  check his flights or logs for anything off, use the project skill `.claude/skills/flight-audit` (a coverage table,
+  then verified findings, before his request list). A code or technical review gets the same care: breadth and
+  verification over a quick list.
 - **Print it, don't point to it.** When work is ready for Dave to test (in the sim or not), print the numbered test
   steps with expected results in the reply itself. When decisions or questions wait on him, list each one there
   with enough context to answer it, not just its D-number. They also go in `docs/progress.md`, but the reply must
@@ -111,6 +115,11 @@ This file overrides the plugin's "invoke a skill on any 1% chance" rule. Use onl
   detection, log writing, crash recovery), and `verification-before-completion` before saying work is done.
   Without the sim, "done" means it builds with no warnings and the tests pass; in-sim checks still go to
   Dave via `docs/progress.md`.
+- **Every plan uses writing-plans' format (D-279),** including fix plans, plans drafted for comparison, and plans
+  written without invoking the skill: the header (Goal, Architecture, Tech Stack, Spec), Global Constraints, Review
+  Focus, then tasks with Files, Interfaces and checkbox steps (the failing test with its name and assertions, the
+  command to run it, the implementation, the passing run, the commit). Findings and Dave's answers go above the tasks;
+  a mockup or a probe Dave must answer is a task with a STOP step. Example: `docs/plans/2026-11-29-milestone-17b-fixes.md`.
 - **Before each milestone's final commit:** `requesting-code-review`, then `receiving-code-review` for the
   findings. No pull requests and no feature branches: work is committed straight to `main` (D-038).
 - **One Claude Code session per milestone (D-121).** The session that finishes a milestone pushes `main` to `origin`;
@@ -206,6 +215,7 @@ to every row (a type's role) isn't polymorphism.
 
 ```
 CLAUDE.md            ← you are here
+.claude/skills/      ← project skills (flight-audit: the post-flight log audit, D-280)
 README.md            ← build, test and run steps
 CMakeLists.txt       ← the one build (CMakePresets.json, vcpkg.json next to it)
 config/              ← catalog.yaml and airline.example.yaml (copied to %LOCALAPPDATA%\BlockTime)

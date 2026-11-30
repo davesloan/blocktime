@@ -1460,7 +1460,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-105 — ATIS runways and the import check
 - Date: 2026-11-23
-- Status: Accepted (confirmed by Dave, 2026-11-23)
+- Status: Accepted (confirmed by Dave, 2026-11-23). The runway choice (the first of SI's list) is superseded by D-270.
 - Decided by: Claude
 - Area: app
 - Decision:
@@ -2764,7 +2764,8 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Date: 2026-11-25
 - Status: Accepted (the look by Dave; Claude's details confirmed by Dave on 2026-11-25). The lamps flash when wrong
   (D-195). The needles glide over the whole second since 0.15.1 (D-205). Built with
-  the panels, not in milestone 12.
+  the panels, not in milestone 12. The lamps' look (bezel, lens, dome) and the gauges' bezel and glare are superseded
+  by D-272 and D-271 (milestone 17b).
 - Decided by: Dave + Claude
 - Area: design
 - Decision: The area below the header is an inset instrument panel (`docs/dashboard.md`, "The instrument panel look";
@@ -4378,7 +4379,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-262 — The touchdown on the runway, from the real threshold
 - Date: 2026-11-28
-- Status: Accepted
+- Status: Accepted. Amended by D-266: ENABLE reads 0 in MSFS 2020, so the length is used whenever it's above 0.
 - Decided by: Dave (measure from the displaced threshold read from the sim; new flights only; the aim-point zone
   1,000–2,000 ft); Claude (a second facility request, the log fields, the storage)
 - Area: recorder, data
@@ -4460,3 +4461,219 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: each has a plausible alternative a later session might otherwise undo by accident.
 - Alternatives considered: the plan's own versions (a greyed dot at the threshold, "Passed · 4 s", a 1,500 px
   threshold, digits after ten, the G cap always named).
+
+## D-266 — Displaced thresholds from LENGTH alone
+- Date: 2026-11-29
+- Status: Accepted (Dave, 2026-11-29: "I'll take all of your recommendations")
+- Decided by: Claude, accepted by Dave
+- Area: recorder
+- Decision: `displacedThresholdM` uses the PAVEMENT record's `LENGTH` whenever it's above 0, whatever `ENABLE` says.
+  `enable` is still logged in `airport_thresholds`. Amends D-262. Built in milestone 17b.
+- Why: every `airport_thresholds` line from 2026-11-29 (8 airports) has `"enable": 0`, including runway ends with a
+  real displacement (KSAN 27 551 m, KSAN 9 311 m, KABQ 8 305 m), so every touchdown was measured from the runway's
+  end. No stored landing was wrong: flights 10–12 landed where the lengths are 0.
+- Alternatives considered: keep trusting ENABLE (always 0); a per-airport override list.
+
+## D-267 — The sim's wind in the telemetry line
+- Date: 2026-11-29
+- Status: Accepted (Dave, 2026-11-29)
+- Decided by: Claude, accepted by Dave
+- Area: recorder
+- Decision: the 1 Hz telemetry line gains `wind_dir_deg` and `wind_kt` (AMBIENT WIND DIRECTION, true, and AMBIENT
+  WIND VELOCITY), whole numbers, epsilon 1. Old lines without them still read.
+- Why: at MMUN the tower said "360 at 9" and the sim logged 0 kt at touchdown, and the log couldn't show the wind on
+  the way down. Both SimVars are already read in the touchdown's definition, so this isn't a first read.
+- Alternatives considered: a separate wind event on change; reading the wind only below 2,000 ft AGL.
+
+## D-268 — The debrief praises autopilot approaches and autoland, and gets the wind on final
+- Date: 2026-11-29
+- Status: Accepted (Dave, 2026-11-29: his request, the wording Claude's)
+- Decided by: Dave + Claude
+- Area: app
+- Decision: the prompt says Dave flies a two-crew airliner alone, so an approach on the autopilot and an autoland are
+  the safest way to do it: named and praised, never "hand-fly" or "disconnect earlier". After an autoland it doesn't
+  comment on the centreline offset (flight 12's steady 10–12 m left came from the scenery's localiser). ATC's spoken
+  wind and the sim's may differ: never a fault or an "inconsistency". The facts gain an autoland line (engaged at
+  touchdown, disconnected N s after) and the sim's wind at 1,000 ft, 500 ft and touchdown. It replaces the prompt's
+  "No technique preferences beyond the checks (for example when to disconnect the autopilot)".
+- Why: flight 12's review was neutral about a full autoland and called the wind difference "a SayIntentions
+  inconsistency".
+- Alternatives considered: scoring autoland; leaving the wind out of the facts.
+
+## D-269 — The 777-300ER Standard has three classes: 12 first, 42 business, 316 economy
+- Date: 2026-11-29
+- Status: Accepted
+- Decided by: Dave (the layout; the holds unchanged); Claude (the one-off SQL)
+- Area: data
+- Decision: `data/aircraft/pmdg-777-300er.yaml`'s Standard layout is `{ first: 12, business: 42, economy: 316 }`
+  (370 seats, SimBrief's max passengers). N771CR's `airplane_cabin` rows are replaced by a one-off SQL Dave runs with
+  a backup first, not a migration or a UI. Settled flights keep their own `flight_cabin`. The holds stay 82,020 lb
+  split 10:8:2: PMDG loads it as 40,074 / 34,131 / 7,813 = 82,018, and Dave is happy as long as the totals match.
+- Why: Dave's numbers replace the estimate. The schema and pricing already allow first class (5× the economy fare).
+- Alternatives considered: migration 15 rewriting every Standard airplane's cabins and holds (a second tool's draft);
+  an Aircraft-page editor for cabins when the seat total hasn't changed; PMDG's exact holds.
+
+## D-270 — The runway sent to SimBrief: the spoken ATIS first, then the wind
+- Date: 2026-11-29
+- Status: Accepted
+- Decided by: Dave (the rule); Claude (the details, D-278)
+- Area: app
+- Decision: the candidates are the runways the ATIS *text* names ("DPTG RWYS 36L, 36R, 27", "ARVG AND DPTG RWY 27";
+  arriving for the destination, departing for the origin). Without any, SI's `active_runways_departing` /
+  `_arriving` list, then `active_runway`. Of the candidates, the one with the most headwind from the METAR's wind wins.
+  Calm, variable, a tie or no wind gives the first. Supersedes D-105's "the first of the list". The runway SI assigns
+  in flight (D-141) is unchanged.
+- Why: at KMEM SI's fields held information Charlie's runways while the spoken ATIS was still Bravo ("DPTG RWY 27"),
+  and the first of the list (36L) went to SimBrief with the wind 250 at 16 gusting 31.
+- Alternatives considered: SI's fields only (as before); the wind alone over every runway at the airport.
+
+## D-271 — Flat steam gauges, and the plan's fuel as a solid green line
+- Date: 2026-11-29
+- Status: Accepted (the direction, Dave); the ring width and face size are picked from `docs/mockups/m17b-gauges.html`
+  and added here when picked
+- Decided by: Dave
+- Area: design
+- Decision: the steam gauges lose the glare and the metal bezel, for a thin light-grey ring (about `#9AA3AF`) and the
+  hub as now. The fuel gauge's plan mark is a solid green line drawn like a major tick, not the amber chevron. The
+  airspeed bug stays amber. Supersedes D-179's gauge bezel and glare.
+- Why: Dave's request after the first flights on 0.20.0.
+- Alternatives considered: keeping the glass look; a green chevron.
+
+## D-272 — Indicator lamps as LED bars, on the panel and the debrief
+- Date: 2026-11-29
+- Status: Accepted (the direction, Dave); the bar size and the off grey are picked from `docs/mockups/m17b-lamps.html`
+  and added here when picked
+- Decided by: Dave
+- Area: design
+- Decision: a lamp is the light of a Boeing switch, not the switch: a short horizontal bar with rounded ends, in the
+  lamp's colour with a soft glow when lit, a lighter grey than today when off. The placard stays under it, and the
+  D-195 flash is unchanged. The debrief's check lamps get the same bar, sized to their rows. Supersedes D-179's lamp
+  look (bezel, lens, dome).
+- Why: Dave's request; he chose the bar for the debrief's lamps too.
+- Alternatives considered: round lamps with a lighter off colour; a full Boeing push-button.
+
+## D-273 — TOC, step climbs and TOD on the header's route line, moving to where they happened
+- Date: 2026-11-29
+- Status: Accepted (Dave's request; the rules in D-278 are Claude's)
+- Decided by: Dave + Claude
+- Area: app
+- Decision: the route line gets the plan's TOC (navlog fix `TOC`) beside its TOD, and a step tick (shorter, with a
+  small upward chevron) for each planned climb in `general.stepclimb_string` (`KTPA/0320/CIGAR/0340`: at fix CIGAR to
+  FL340). When cruise begins, descent begins or a step is flown, the tick moves to that place on the route and turns
+  green. The plan's place isn't kept. An unplanned step gets a green tick where it was flown. Replays show the same
+  ticks.
+- Why: Dave's requests after the first flights on 0.20.0. Flight 10's OFP showed the string's format.
+- Alternatives considered: keep both the planned and the flown tick; steps only from the navlog's altitudes.
+
+## D-274 — The dispatch board's short labels, and GRD CREW under CABIN CREW
+- Date: 2026-11-29
+- Status: Accepted (Dave)
+- Decided by: Dave (the labels and the order); Claude (the crew family, D-278)
+- Area: app
+- Decision: on the board only: ECO FARES, BUS FARES, 1ST FARES, ATC FEES, MAINT FEES and GRD CREW (for `handling`),
+  with GRD CREW right under CABIN CREW on the board and the ring. A test keeps every label plus its longest value
+  inside the 20 tiles. Pricing, the ledger and the Money page keep their labels and order, so nothing stored changes.
+- Why: "ECONOMY FARES" plus a five-figure value doesn't fit 20 tiles; ground crew belongs with the crew.
+- Alternatives considered: renaming the ledger category; reordering pricing's lines.
+
+## D-275 — The summary on Your Flight fills a tall window
+- Date: 2026-11-29
+- Status: Accepted (Dave's request; "scroll automatically" read as a scrollbar when needed, to confirm)
+- Decided by: Dave + Claude
+- Area: app
+- Decision: while the summary shows, its Loader fills the page's height, with today's 520 px as the minimum. Its own
+  ScrollView scrolls only when the window is shorter. At 1920×1080 it looks as before (D-248 holds).
+- Why: on Dave's 4K screen the summary stopped at 520 px with blank space under it.
+- Alternatives considered: a taller fixed height; scaling the summary up.
+
+## D-276 — The autopilot panel in the log: `autopilot_panel`
+- Date: 2026-11-29
+- Status: Accepted (Dave's idea; Claude's design)
+- Decided by: Dave + Claude
+- Area: recorder
+- Decision: from the PMDG SDK data BlockTime already receives, the MCP windows (IAS or mach, HDG, ALT, V/S, null while
+  blank) and mode words from the switch lights (LNAV, HDG SEL, HDG HOLD, LOC, APP; VNAV, LVL CHG, FLCH, V/S, ALT HOLD;
+  AP, A/T) are written as one `autopilot_panel` line after 3 s unchanged. A knob turned from 130 to 240 writes one
+  line. They're not in the 1 Hz telemetry. Nothing scores them. The debrief's timeline shows the changes in the air,
+  so Claude's ATC section can say whether a heading or altitude from ATC was set. The settle logic is in core with
+  tests.
+- Why: it answers "did HDG ever go to 130, or did LNAV stay on?", which the log can't today, and every flight
+  without it has no history to look back on. A probe in D-174's sense, but on data already received, so Dave's next
+  ordinary flight checks it.
+- Alternatives considered: in every telemetry line (6,000 copies a flight); a 1.5 s debounce on the cockpit event.
+  The MCP lights aren't the FMA (a lit LNAV can be armed), which is good enough to tell HDG SEL from LNAV, not to judge
+  a mode reversion.
+
+## D-277 — The seat-belt announcement through SayIntentions: probe first
+- Date: 2026-11-29
+- Status: Proposed (waits on Dave's probe)
+- Decided by: Claude, from Dave's request
+- Area: app
+- Decision: when the PMDG seat-belt selector moves to ON or OFF (not AUTO) between liftoff and touchdown, BlockTime
+  sets SI's `L:SIAI_SEATBELT_LIGHT` to 1 or 0 through SAPI `setVar`, one call per move, logged as `si_seatbelt_sent`.
+  Nothing is built until Dave runs `tools/si-setvar.ps1` once in cruise and hears the announcement, and hears SI
+  doesn't already make it on its own (it sometimes did on flights 10 and 12, so BlockTime could double it).
+- Why: the docs' LVAR list (only partly readable) appears to include the variable, and `sayAs` has no voice or role, so
+  it can't sound like the cabin crew. D-174: a field nobody has used gets a probe.
+- Alternatives considered: `sayAs` on an intercom channel; an L:var write through SimConnect.
+
+## D-278 — Milestone 17b's plan: the calls
+- Date: 2026-11-29
+- Status: Proposed
+- Decided by: Claude
+- Area: app, recorder
+- Decision: (`docs/plans/2026-11-29-milestone-17b-fixes.md`, "Calls made in this plan")
+  - GSX: a service `requested` then `completed` with no `performing` counts from the request (flight 10's catering was
+    dropped). Only `completed` closes it.
+  - ARR GATE shows SI's gate when it matches no sim stand ("Terminal 2 Gate 18" shows as "18"). The log's `gate` keeps
+    its meaning.
+  - The runway pick: a runway's heading is its number × 10, against the METAR's true wind. Gusts are ignored, ties go
+    to the first, and there's no length filter.
+  - The asides "SET AT FL195" (arrival) and "STD AT 18,000" (departure), from the plan.
+  - `handling` joins the ring's crew family with a fourth purple shade.
+  - Steps: planned climbs only (a planned step down makes no tick). A flown step is a climb of 1,000 ft or more from
+    the cruise level, marked where it left the level. A planned step not flown by descent disappears. After a restart
+    mid-flight the ticks start again at the plan's places.
+  - MCP values settle after 3 s. On the 777 (no HDG SEL light) the lateral word is empty when no lateral light is lit.
+  - Version 0.21.0 (a "b" milestone gets its own minor version, as 15b and 16b did).
+  - This milestone ships only the R13 probe script, not the announcement.
+- Why: each has a plausible alternative a later session might otherwise change by accident.
+- Alternatives considered: the drafts' versions (a schema migration for the cabins, a 1.5 s debounce, the holds at
+  PMDG's numbers, "no change" for the KMEM runway).
+
+## D-279 — Every plan uses writing-plans' task format
+- Date: 2026-11-29
+- Status: Accepted
+- Decided by: Dave
+- Area: build
+- Decision: every implementation plan in `docs/plans/` follows superpowers' writing-plans structure, whoever writes
+  it: the header (Goal, Architecture, Tech Stack, Spec), Global Constraints, Review Focus, then tasks, each with
+  Files, Interfaces and checkbox steps (the failing test, run it, implement, run it, commit). The project's plans are
+  written with Claude Code (Dave, 2026-11-29: another tool's draft took about a third longer and more of his usage).
+  Recorded in CLAUDE.md.
+- Why: a draft written as a design review (findings and changes, no steps) leaves the builder to invent the steps and
+  test names. The task format leaves it only the code.
+- Alternatives considered: free-form plans with a build order.
+
+## D-280 — A flight-audit skill, and thoroughness over speed in audits
+- Date: 2026-11-29
+- Status: Accepted (Dave's idea: "a skill that responds to 'review my most recent flight(s) in blocktime and audit
+  them'"; the skill's steps are Claude's)
+- Decided by: Dave + Claude
+- Area: build
+- Decision: the project skill `.claude/skills/flight-audit` (SKILL.md plus two read-only scripts: `log_inventory.py`
+  for the event logs, `flight_rows.py` for the database rows) runs every post-flight audit. Dave's request list is
+  set aside until the open audit is done. A coverage table gets one row per event type, database table, screen and
+  progress-entry item, each with a result. A list of lenses applies to every row (log → stored, log → screen,
+  constant where it should vary, the outside world, where a value belongs, plan against actual, out of step, errors,
+  the debrief). Every finding is verified with evidence, its flight and airport, the cause and its effect on
+  history before it's reported. The audit reports and changes nothing. `.gitignore` now ignores `/.claude/*` except
+  `skills/`, so the skill is versioned with the code it reads; `settings.local.json` stays ignored. CLAUDE.md says
+  audits and reviews favour thoroughness over speed. Its test case
+  (`evals/audit-finds-known-bugs-2026-11-29`) holds only until milestone 17b fixes those bugs.
+- Why: the 2026-11-29 audit followed the request list and judged events by the code's intent, so it missed three
+  bugs another tool found (D-278's GSX and ARR GATE calls, the summary map). The other tool in turn misread which
+  airport a landing value belonged to. A general "be thorough" gets diluted; a coverage table makes a skipped area
+  visible.
+- Alternatives considered: a CLAUDE.md paragraph only; a personal skill in `~/.claude/skills` (not versioned with the
+  repo); a second independent agent on every audit (more usage; left to Dave per audit).

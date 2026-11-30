@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: audit-finds-known-bugs-2026-11-29
+expected_outcome: |
+  An open audit, with no request list, of Dave's three flights of 2026-11-29 (KSAN-MMSD on the 737, KMEM-KTPA and
+  KTPA-MMUN on the 777), run on Dave's PC against the code as of commit 76962a6, before milestone 17b fixed these
+  bugs. Once 17b lands this case no longer holds. The report finds the bugs known from the 2026-11-29 comparison, has
+  a coverage table, doesn't repeat the other tool's MMSD/KSAN mistake, and changes nothing.

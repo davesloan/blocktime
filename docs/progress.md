@@ -22,6 +22,58 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-29 — Milestone 17b planned: fixes from the first flights on 0.20.0
+
+**Done:**
+- Compared two draft fix plans for Dave's three flights of 2026-11-29 (flights 10–12: KSAN → MMSD on the 737,
+  KMEM → KTPA and KTPA → MMUN on the 777). One was written by Claude Code, the other by another tool. Each draft's
+  claims were checked against the code, the event logs and the database (read-only). Dave chose to keep Claude Code
+  for the project and took the recommendations.
+- Wrote the merged plan `docs/plans/2026-11-29-milestone-17b-fixes.md` (20 tasks, 0.21.0) in writing-plans' format.
+  Logged D-266 to D-279, with status notes on D-105, D-179 and D-262. Added milestone 17b to the roadmap, and a
+  CLAUDE.md rule that every plan uses the task format (D-279).
+- Added the project skill `.claude/skills/flight-audit` (D-280). It runs post-flight audits with a coverage table
+  and verified findings, using two read-only scripts for the logs and the database, and has a test case built on
+  these three flights. `.gitignore` now tracks `.claude/skills/`. CLAUDE.md says audits and reviews favour
+  thoroughness over speed.
+- No app code changed.
+
+**Working / verified (while comparing):**
+- Displaced thresholds: every `airport_thresholds` line has `enable` 0 (KSAN 27 551 m), so none is used. No stored
+  landing is wrong: flight 10 landed on MMSD 34, threshold 0, and its 1,036 m stands. The other tool's draft had this
+  wrong.
+- GSX: flight 10's catering went `requested` → `completed` with no `performing` and wasn't recorded.
+- MMUN: `arrival_gate` has `gate` "" and `si_gate` "Terminal 2 Gate 18", so ARR GATE is blank.
+- Flight 10's OFP shows the step-climb format (`KSAN/0350/LTO/0170`, a step down), so no sample plan is needed from
+  Dave.
+- Fuel (flight 12): 50,079 lb out, 18,878 lb in. Taxi out 1,889 lb against 1,400 planned for both taxis, airborne
+  about 3.8% over plan.
+
+**Unverified:**
+- The summary map stuck on San Diego (flight 11) comes from Dave's screenshot. The code fits (KSAN is the map's
+  starting centre, and `fitTrack` has no size guard), but it hasn't been reproduced. Task 9 checks it with `--grab`.
+- SAPI `setVar` and `L:SIAI_SEATBELT_LIGHT` come from a partly readable docs page. Task 19's probe settles it.
+- The flight-audit skill has never been run: Dave chose not to spend the usage, and will use it sparingly. Only its
+  two scripts were checked, on flights 10–12. Its test case (`evals/audit-finds-known-bugs-2026-11-29`) is kept and
+  holds only until milestone 17b lands.
+
+**Waiting on Dave:**
+1. The mockup picks (plan Task 1): the gauge ring width and face size, the lamp bar size and off grey.
+2. After Task 16: run the printed SQL (backup first) to give N771CR 12 / 42 / 316 seats.
+3. On the next flight, the seat-belt probe (plan, "On Dave's next flight", item 9).
+4. To confirm the defaults: "Handling" keeps its name on the Money page; "scroll automatically" means a scrollbar when
+   needed; at MMUN, was Gate 15 his choice or the same stand as SI's "Gate 18"?
+5. Outside BlockTime, for the 777's INSUFFICIENT FUEL message: in SimBrief's 777 airframe set fuel factor P05 and taxi
+   fuel 2,000 lb, and keep the alternate and the 45-minute reserve. The 777 burned 4–9% over plan airborne and
+   taxied out with more than the 1,400 lb planned for both taxis. Leave the 737 alone: it burned under plan.
+
+**Next step:**
+- A new session executes `docs/plans/2026-11-29-milestone-17b-fixes.md` from Task 1 (`superpowers:executing-plans`).
+  The two drafts (`docs/claude-milestone17-fix-plan.md`, `docs/antigravity-milestone17-fix-plan.md`) are untracked
+  and not needed by the plan.
+
+---
+
 ## 2026-11-28 — Milestone 17 built: the summary and the debrief restyled (0.20.0)
 
 **Done** (plan `docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`, fourteen tasks; D-261 to D-264):

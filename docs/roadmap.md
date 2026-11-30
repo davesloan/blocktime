@@ -264,14 +264,21 @@ its own plan in `docs/plans/` first.
    report, the debrief with Claude's review (…more), the checks as lamps under the stages, and the landing. Planned
    (`docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`): milestones computed from the database (D-261), the
    touchdown measured from the displaced threshold read from the sim (D-262).
-5. **Milestone 18 — the money item** (D-216 to D-221). Fares towards real ones, the lease charged by use, the
+5. **Milestone 17b — fixes from the first flights on 0.20.0** (D-266 to D-279). Planned (0.21.0,
+   `docs/plans/2026-11-29-milestone-17b-fixes.md`) from Dave's three flights of 2026-11-29: displaced thresholds from
+   LENGTH, GSX catering without "performing", the summary map's fit, SI's gate on ARR GATE; the dispatch cards and
+   board (labels, GRD CREW, the flip), TOC / step / TOD ticks that move to where they happened, flat gauges and
+   LED-bar lamps (mockups first), the runway from the spoken ATIS and the wind, the ATC card's missed altitudes, the
+   transition level by name, the MCP windows and modes in the log, the wind in telemetry, a debrief that praises
+   autoland, and the 777-300ER's three classes. The seat-belt announcement waits on a probe (D-277).
+6. **Milestone 18 — the money item** (D-216 to D-221). Fares towards real ones, the lease charged by use, the
    flights-per-month setting (default 20). A short brainstorm first to set the numbers, checked against Dave's real
    flights; after milestone 16, since the dispatch report shows every line's working. A per-use lease needs the
    review's `lease` table (2.2).
-6. **Fix step 4 — groundwork for Journeys.** Tracks in the database with a backfill (2.3), the `LiveFlight` object
+7. **Fix step 4 — groundwork for Journeys.** Tracks in the database with a backfill (2.3), the `LiveFlight` object
    (3.3), the `Recorder::run` split with a re-record test (3.5).
-7. **Milestone 19 — Journeys** (design.md §16), without the Flight Board.
-8. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
+8. **Milestone 19 — Journeys** (design.md §16), without the Flight Board.
+9. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
    settings screen and the MCP server for Claude (D-186), timing open.
 
 **Fix step 5** (the docs, dead code, the shared windows and accessors, the rest of the review's §6 and §7) runs
