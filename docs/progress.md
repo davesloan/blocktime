@@ -78,8 +78,8 @@ anyway); a step-climb tick on a real flight; how often a parked airplane writes 
 sim-closed test call, so it has only been parsed).
 
 **On Dave's next flight he should see:**
-1. BlockTime shows v0.21.0. Before flying, run the 777 cabin SQL below (backup first) if he wants N771CR's 12 / 42 /
-   316 seats.
+1. BlockTime shows v0.21.0. N771CR's New Flight form offers 12 first / 42 business / 316 economy (the SQL below was
+   run on his airline on 2026-11-30, backup `blocktime.before-777-cabins.db`).
 2. Dispatch report: LOAD and PLAN the same height; the board's numbers appear only as each row's flip ends, with
    ECO FARES / BUS FARES / 1ST FARES / ATC FEES / MAINT FEES, and GRD CREW right under CABIN CREW.
 3. The runway sent to SimBrief is the one the spoken ATIS names, the one most into the wind if it names several.
@@ -115,8 +115,10 @@ COMMIT;
 
 **Waiting on Dave:**
 1. D-281 (Proposed): the calls made while building, listed there.
-2. Still open from the plan: "Handling" keeps its ledger name on the Money page; "scroll automatically" read as a
-   scrollbar when needed; at MMUN, was Gate 15 his choice or the same stand as SI's "Gate 18"?
+2. Still open from the plan: does "Handling" keep its ledger name "Ground handling" on the Money page and the working
+   panel (only the board says GRD CREW)? Answered 2026-11-30: "scroll automatically" does mean a scrollbar when
+   needed; at MMUN he parked at SayIntentions' gate, whose numbering comes from SI's own TaxiTuner maps and rarely
+   matches the sim's (he's building his own maps so the numbers match).
 3. The seat-belt probe result (item 9); the R13 build waits on it.
 
 **Next step:**

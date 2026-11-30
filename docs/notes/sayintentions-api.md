@@ -85,6 +85,11 @@ Sources:
   "Gate 46" 20 m away. Every KLAS spot has suffix 0, so the "A" is SayIntentions' own. BlockTime sends MSFS's short
   form ("E7") and, if `assignGate` answers "Unknown gate", keeps SayIntentions' own gate (D-147). Milestone 9's sim
   test shows which happens.
+- **Gate numbers come from SayIntentions' own maps (Dave, 2026-11-30).** SayIntentions draws each airport's gates in
+  its TaxiTuner maps, and their numbering rarely matches the sim's. At MMUN Dave parked at SI's "Terminal 2 Gate 18",
+  which is the sim's Gate 15. He's making custom TaxiTuner maps for the airports he flies to, so SI assigns the same
+  few gates with the sim's numbers. Until an airport has his map, expect ARR GATE to show SI's name (the fallback when
+  no sim stand matches), not the stand's.
 - **The SAPI reference, read 2026-11-24:** `assignGate`'s gate is "max 30 characters, alphanumeric only" (no spaces);
   errors `{"error": "Invalid airport code: ..."}`, `{"error": "Unknown gate: Z99"}`, `{"error": "No active flight
   could be found."}`, `{"status": "UNKNOWN ERROR"}`. `getParking` answers `{"parking": {"id", "name": "Gate A21",
