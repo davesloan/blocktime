@@ -4853,7 +4853,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-292 — Rotations' money rules (recorded now, built with rotations)
 - Date: 2026-11-30
-- Status: Accepted (the ramp past slot 20 is Proposed)
+- Status: Accepted (the ramp to about 500 h confirmed by Dave with the plan, 2026-11-30)
 - Decided by: Dave + Claude
 - Area: design
 - Decision:
@@ -4863,7 +4863,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
     $1,200.
   - A full rotation network adds about 2–3× what Dave's own flying earns, with a ceiling of about $10–15M a year for
     a 20-airplane fleet.
-  - Proposed: the ramp keeps going after slots fill, to about 500 h.
+  - The ramp keeps going after slots fill, to about 500 h.
 - Why: without it, rotations at the new rates would earn billions. Room for variation keeps a leaderboard
   interesting without a broken economy.
 - Alternatives considered: a separate per-leg rate for background flights (Dave: "there is no 'per leg' earning").
@@ -4881,7 +4881,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-294 — Claude's calls in the milestone 18 plan
 - Date: 2026-11-30
-- Status: Proposed (for Dave)
+- Status: Accepted (confirmed by Dave with the plan, 2026-11-30)
 - Decided by: Claude
 - Area: app, data
 - Decision:

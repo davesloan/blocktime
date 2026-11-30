@@ -63,7 +63,7 @@ and §12, `docs/database.md`, `docs/fleet.md`, `docs/dispatch.md`. The decisions
   bonus (supersedes D-245's instant delivery price). D-288 the reset. D-289 no floor. D-290 not a FlyHub clone; the
   deposit is dropped and the money sponge deferred. D-291 the flights-per-month setting dropped (supersedes D-220).
   D-292 rotations' money rules. D-293 milestone 18b, the logbook.
-- **D-294 (Proposed, Claude's calls in this plan):**
+- **D-294 (Claude's calls in this plan, approved by Dave 2026-11-30):**
   - The Lease line is the last cost. Its board label is "Lease" and its ring family is "crew", next to maintenance
     (both are per-hour costs of flying the airplane).
   - The bonus's board label is "Bonus" and its working reads "$1,000 / delivery".

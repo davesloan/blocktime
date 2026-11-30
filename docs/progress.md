@@ -62,13 +62,8 @@ Newest entries at the top. Add an entry at the end of every working session.
 0.22.0 runs 15 and 16 together behind one backup (`blocktime.before-schema-16.db`). There's no planned flight, and
 Dave won't plan one before 0.22.0.
 
-**Waiting on Dave:** D-294's calls (Proposed):
-- the Lease line last, with board label "Lease", in the ring's crew family;
-- the bonus's label "Bonus";
-- `settleAccepted` without the fuel fallback;
-- the lease refusal's text below $0.
-
-Also D-292's proposed ramp of the admin fees to about 500 h.
+**Dave's answers:** the plan and D-294's calls are approved, along with D-292's ramp of the admin fees to about
+500 h (2026-11-30).
 
 **Next step:** a new session builds milestone 18 from the plan (D-121), then milestone 18b starts with its brainstorm.
 
