@@ -191,6 +191,11 @@ TEST(DebriefReview, InstructionsCarryDavesCorrections) {
     EXPECT_NE(system.find("Don't comment on radio frequencies or phraseology"), std::string::npos);
     EXPECT_NE(system.find("touching down up to about 10 kt below VREF is normal"), std::string::npos);
     EXPECT_NE(system.find("never call a passed check a fault"), std::string::npos);
+    // D-268 (17b): the autopilot and an autoland are praised, and ATC's wind against the sim's is never a fault.
+    EXPECT_NE(system.find("never suggest hand-flying or an earlier disconnect"), std::string::npos);
+    EXPECT_NE(system.find("don't comment on the touchdown's centreline offset"), std::string::npos);
+    EXPECT_NE(system.find("never call that a fault or an inconsistency"), std::string::npos);
+    EXPECT_EQ(system.find("No technique preferences"), std::string::npos);
 }
 
 TEST(DebriefReview, TimelineShowsTheApu) {
@@ -211,4 +216,67 @@ TEST(DebriefReview, Within200NmReadsTrueOnAShortHop) {
     const std::string timeline = buildTimeline(lines);
     EXPECT_NE(timeline.find("within 200 nm of the destination"), std::string::npos) << timeline.substr(0, 3000);
     EXPECT_EQ(timeline.find("200 nm from the destination"), std::string::npos);
+}
+
+// --- D-268 (17b): autoland and the wind on final ---------------------------------------------------------------------
+
+namespace {
+
+LogLine line(const char* iso, const char* type, const char* json) {
+    return {*parseUtc(iso), type, nlohmann::json::parse(json)};
+}
+
+std::vector<LogLine> autolandLines(bool onAtTouchdown) {
+    return {line("2026-11-30T00:28:00.000Z", "cockpit", onAtTouchdown ? R"({"autopilot":true})" : R"({"autopilot":false})"),
+            line("2026-11-30T00:29:46.020Z", "touchdown",
+                 R"({"time":"2026-11-30T00:29:46.020Z","wind_dir_deg":203,"wind_kt":0,"vs_fpm":-106.0})"),
+            line("2026-11-30T00:29:53.100Z", "cockpit", R"({"autopilot":false})"),
+            line("2026-11-30T00:34:04.442Z", "block_in", R"({"time":"2026-11-30T00:34:04.442Z","flight_id":"F"})")};
+}
+
+}  // namespace
+
+// Flight C (MMUN): the autopilot flew the approach and landed; it first went off 7 s after touchdown.
+TEST(DebriefReview, AutolandFromTheCockpitLines) {
+    EXPECT_EQ(autolandDisconnectS(autolandLines(true)), 7);
+    std::vector<LogLine> stillOn = autolandLines(true);
+    stillOn.erase(stillOn.begin() + 2);
+    EXPECT_EQ(autolandDisconnectS(stillOn), -1);  // no disconnect logged before block in
+}
+
+TEST(DebriefReview, NoAutolandWhenOffBefore) {
+    EXPECT_FALSE(autolandDisconnectS(autolandLines(false)).has_value());
+    EXPECT_FALSE(autolandDisconnectS({}).has_value());
+}
+
+TEST(DebriefReview, WindOnFinalFromTelemetry) {
+    const std::vector<LogLine> lines{
+        line("2026-11-30T00:17:38.473Z", "phase_changed", R"({"phase":"approach","time":"2026-11-30T00:17:38.473Z"})"),
+        line("2026-11-30T00:27:00.000Z", "telemetry", R"({"alt_agl_ft":1400,"wind_dir_deg":10,"wind_kt":12})"),
+        line("2026-11-30T00:27:40.000Z", "telemetry", R"({"alt_agl_ft":1010,"wind_dir_deg":360,"wind_kt":9})"),
+        line("2026-11-30T00:28:00.000Z", "telemetry", R"({"alt_agl_ft":880,"wind_dir_deg":358,"wind_kt":8})"),
+        line("2026-11-30T00:28:40.000Z", "telemetry", R"({"alt_agl_ft":495,"wind_dir_deg":355,"wind_kt":6})"),
+        line("2026-11-30T00:29:46.020Z", "touchdown",
+             R"({"time":"2026-11-30T00:29:46.020Z","wind_dir_deg":203,"wind_kt":0})")};
+    EXPECT_EQ(windOnFinal(lines),
+              "Wind on final (the sim's, true): 1,000 ft 360° at 9 kt; 500 ft 355° at 6 kt; touchdown calm.");
+}
+
+// Review Focus 5: a log from before 0.21.0 has no telemetry wind, so no line.
+TEST(DebriefReview, NoWindLineForOldLogs) {
+    EXPECT_EQ(windOnFinal(fixture()), "");
+    const std::string user =
+        nlohmann::json::parse(buildReviewRequest(input()))["messages"][0]["content"].get<std::string>();
+    EXPECT_EQ(user.find("Wind on final"), std::string::npos);
+}
+
+TEST(DebriefReview, RequestNamesTheAutoland) {
+    ReviewInput in = input();
+    in.events = autolandLines(true);
+    in.measurements = measureFlight(in.events, false);
+    const std::string user =
+        nlohmann::json::parse(buildReviewRequest(in))["messages"][0]["content"].get<std::string>();
+    EXPECT_NE(user.find("Autoland: the autopilot was engaged at touchdown and disconnected 7 s after."),
+              std::string::npos)
+        << user;
 }

@@ -187,6 +187,10 @@ lands ★3: 100 − 30 − 8 = **62**. (The spike itself missed check 6: measure
     above 260 kt below 10,000 ft has its own line). As built, it opens at the engine start or block out with one
     line giving the cockpit state then: the 30-minute lead-in can reach the previous leg's landing (D-162);
   - each check with its measurement and result, and the landing with its stars;
+  - from 0.21.0 (D-268), after the landing: "Autoland: the autopilot was engaged at touchdown and disconnected N s
+    after." when the last `cockpit` state at the touchdown had the autopilot on, and the wind on final from the
+    telemetry nearest 1,000 and 500 ft AGL plus the touchdown's ("Wind on final (the sim's, true): 1,000 ft 360° at
+    9 kt; 500 ft 355° at 6 kt; touchdown calm."). A log from before 0.21.0 has no telemetry wind, so no wind line;
   - the ATIS texts, once per letter;
   - the ATC log: `COM` channels only (cabin crew and PA are on `INTERCOM`), each line labelled with the station and
     whether it was Dave's side (`incoming_message`) or the station's (`outgoing_message`); the field names read the
@@ -197,6 +201,10 @@ lands ★3: 100 − 30 − 8 = **62**. (The spike itself missed check 6: measure
   than calling it a bust). No score numbers in the text, so it stays true after a re-score. A few hundred words. As
   built, the instructions also carry Dave's corrections from the sim test (D-171): the checks are the verdict, ATC
   only in its own part, approach level-offs can be FMC constraints, no remarks on frequencies, normal flare bleed-off.
+  From 0.21.0 (D-268): Dave flies alone a two-crew airliner, so the autopilot on the approach and an autoland are
+  named and praised, never "hand-fly" or "disconnect earlier"; no centreline remark after an autoland; ATC's wind and
+  the sim's can differ and that's never a fault or an inconsistency. The old "no technique preferences (for example
+  when to disconnect the autopilot)" is gone.
 - **Output:** structured JSON (`output_config.format`): `summary`, `work_on` (a list), `landing`, `atc`. Stored once
   with the flight, plus the model id and the time.
 - **The call:** the Messages API over HTTPS from Qt (there's no official C++ SDK), `claude-opus-5-5`, adaptive thinking,

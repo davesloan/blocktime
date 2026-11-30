@@ -61,6 +61,15 @@ is often a published constraint the FMC is flying; no remarks on frequencies or 
 VREF at touchdown is normal flare bleed-off; advice only for missed checks or the landing's facts, no technique
 preferences; keep the advice consistent.
 
+**0.21.0 (D-268):** flight C of 2026-11-29 (KTPA → MMUN) was an autoland, 10–12 m left of the centreline on the
+scenery's localiser, and the review was neutral about the autoland and called ATC's wind against the sim's "a
+SayIntentions inconsistency". The instructions now praise the autopilot and an autoland (Dave flies a two-crew jet
+alone), drop the centreline after an autoland and never call the wind difference a fault; the request gains an
+"Autoland:" line and the wind on final. Re-run on flight C with `blocktime-debrief --claude` (8,374 tokens in, 1,393
+out): the landing paragraph called it "an autoland … which is exactly the low-workload, stable way to bring a two-crew
+jet in single-handed", with no centreline remark and no wind complaint (the old log has no telemetry wind, so no wind
+line was sent).
+
 **Call 3** (leg 1 replayed with the gear marked down from 19:50Z, a scratch copy): 5,831 tokens in, 1,190 out (515
 thinking), about $0.05. Score 100, ★5, nothing to work on; the level-off was "most likely the FMC holding a published
 altitude constraint", touchdown speed "a normal bleed-off through the flare", no frequency remark.

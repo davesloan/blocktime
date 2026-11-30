@@ -30,7 +30,9 @@ You get the flight's checks (already judged by fixed rules), the landing's facts
 - landing: explain the landing from the facts: the approach into it (the state at 1,000 ft, the autopilot disconnect, the sink on short final) and the touchdown itself.
 - atc: ATC compliance, for information only: compare clearances with what was flown. SayIntentions is sometimes wrong or late: when an instruction looks wrong or came late, say so instead of calling it a bust. Empty if there's nothing worth saying.
 
-The checks are the verdict: never call a passed check a fault, and don't second-guess a check's result. ATC compliance never appears in summary or work_on, only in atc. A level-off on the approach above a cleared altitude is often the FMC (VNAV) flying a published altitude constraint at the next waypoint; mention it in atc at most, never as a fault. Don't comment on radio frequencies or phraseology: controllers' shorthand such as "point seven" for 121.75 is normal. Speed falls in the flare, so touching down up to about 10 kt below VREF is normal; only comment on touchdown speed if the landing's rating says it was off. No technique preferences beyond the checks (for example when to disconnect the autopilot). Keep the advice consistent: never recommend one thing and criticise its result elsewhere.
+The checks are the verdict: never call a passed check a fault, and don't second-guess a check's result. ATC compliance never appears in summary or work_on, only in atc. A level-off on the approach above a cleared altitude is often the FMC (VNAV) flying a published altitude constraint at the next waypoint; mention it in atc at most, never as a fault. Don't comment on radio frequencies or phraseology: controllers' shorthand such as "point seven" for 121.75 is normal. Speed falls in the flare, so touching down up to about 10 kt below VREF is normal; only comment on touchdown speed if the landing's rating says it was off. Keep the advice consistent: never recommend one thing and criticise its result elsewhere.
+
+Dave flies alone an airliner built for two pilots. Flying the approach on the autopilot, and an autoland, is the safest, most stable, lowest-workload way to do it: name it and praise it when it happens, and never suggest hand-flying or an earlier disconnect. After an autoland, don't comment on the touchdown's centreline offset. The wind ATC speaks and the sim's wind can differ: never call that a fault or an inconsistency.
 
 Connect cause and effect where the timeline shows it. A go-around is never a mistake. Runway centreline and touchdown-zone figures don't count. Point out a habit when a miss repeats on earlier flights. Don't repeat the score or the star rating, and no other numeric grades. Plain text, no markdown, about 300 words in all.)";
 
@@ -285,6 +287,67 @@ std::string buildTimeline(const std::vector<LogLine>& events) {
     return out;
 }
 
+std::optional<int> autolandDisconnectS(const std::vector<LogLine>& events) {
+    const auto touchdown =
+        std::find_if(events.begin(), events.end(), [](const LogLine& l) { return l.type == "touchdown"; });
+    if (touchdown == events.end()) return std::nullopt;
+    const Time at = when(*touchdown);
+    bool engaged = false;  // the last cockpit state at the touchdown
+    for (const LogLine& l : events) {
+        if (l.type == "cockpit" && when(l) <= at && l.data.contains("autopilot")) engaged = l.data["autopilot"] == true;
+    }
+    if (!engaged) return std::nullopt;
+    for (const LogLine& l : events) {
+        if (when(l) <= at) continue;
+        if (l.type == "block_in") break;
+        if (l.type == "cockpit" && l.data.contains("autopilot") && l.data["autopilot"] == false) {
+            return static_cast<int>(std::lround(std::chrono::duration<double>(when(l) - at).count()));
+        }
+    }
+    return -1;
+}
+
+std::string windOnFinal(const std::vector<LogLine>& events) {
+    Time approach{};
+    const LogLine* touchdown = nullptr;
+    for (const LogLine& l : events) {
+        if (l.type == "phase_changed" && str(l.data, "phase") == "approach") approach = when(l);
+        if (l.type == "touchdown" && !touchdown) touchdown = &l;
+    }
+    // The telemetry nearest each height on the last approach, within 300 ft of it, before the touchdown.
+    const auto nearest = [&](double heightFt) -> const LogLine* {
+        const LogLine* best = nullptr;
+        double bestOff = 300;
+        for (const LogLine& l : events) {
+            if (l.type != "telemetry" || l.ts < approach || (touchdown && l.ts > when(*touchdown))) continue;
+            if (!l.data.contains("wind_kt") || !l.data.contains("alt_agl_ft") || !l.data["alt_agl_ft"].is_number()) {
+                continue;
+            }
+            const double off = std::abs(l.data["alt_agl_ft"].get<double>() - heightFt);
+            if (off <= bestOff) {
+                best = &l;
+                bestOff = off;
+            }
+        }
+        return best;
+    };
+    const auto wind = [](const nlohmann::json& d) {
+        const long long kt = whole(d, "wind_kt");
+        if (kt <= 0) return std::string("calm");
+        const long long dir = whole(d, "wind_dir_deg") % 360;
+        return std::format("{:03}° at {} kt", dir == 0 ? 360 : dir, kt);
+    };
+    std::vector<std::string> parts;
+    for (const auto& [height, name] : {std::pair{1000.0, "1,000 ft"}, std::pair{500.0, "500 ft"}}) {
+        if (const LogLine* l = nearest(height)) parts.push_back(std::string(name) + " " + wind(l->data));
+    }
+    if (parts.empty()) return "";  // no telemetry wind: a log from before 0.21.0
+    if (touchdown) parts.push_back("touchdown " + wind(touchdown->data));
+    std::string out = "Wind on final (the sim's, true): ";
+    for (std::size_t i = 0; i < parts.size(); ++i) out += (i ? "; " : "") + parts[i];
+    return out + ".";
+}
+
 std::string buildReviewRequest(const ReviewInput& in) {
     const ScoredFlight scored = scoreFlight(in.measurements);
     std::string user = "Flight: " + in.header + "\n\nChecks (judged by BlockTime's rules):\n";
@@ -304,6 +367,13 @@ std::string buildReviewRequest(const ReviewInput& in) {
     } else {
         user += "\nLanding: no touchdown was logged.\n";
     }
+    if (const auto disconnect = autolandDisconnectS(in.events)) {
+        user += *disconnect >= 0
+                    ? std::format("Autoland: the autopilot was engaged at touchdown and disconnected {} s after.\n",
+                                  *disconnect)
+                    : std::string("Autoland: the autopilot was engaged at touchdown and still on at block in.\n");
+    }
+    if (const std::string wind = windOnFinal(in.events); !wind.empty()) user += wind + "\n";
     user += "\nTimeline (UTC):\n" + buildTimeline(in.events);
 
     user += "\nATC exchanges (UTC; \"Pilot\" is Dave's side, spoken by him or his AI co-pilot):\n";
