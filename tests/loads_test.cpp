@@ -42,17 +42,17 @@ int passengers(const LoadRoll& l, const std::string& cabinClass) {
 
 TEST(Loads, DaytimeBand) {
     Rolls r{{0.5}};
-    EXPECT_EQ(passengers(rollLoads(kVip, kBbjHolds, kBbj, FlightKind::Vip, true, r.roll()), "economy"), 45);
+    EXPECT_EQ(passengers(rollLoads(kVip, kBbjHolds, kBbj, FlightKind::Vip, "737", true, r.roll()), "economy"), 45);
 }
 
 TEST(Loads, NightBand) {
     Rolls r{{0.0}};
-    EXPECT_EQ(passengers(rollLoads(kVip, kBbjHolds, kBbj, FlightKind::Vip, false, r.roll()), "economy"), 19);
+    EXPECT_EQ(passengers(rollLoads(kVip, kBbjHolds, kBbj, FlightKind::Vip, "737", false, r.roll()), "economy"), 19);
 }
 
 TEST(Loads, CharterBand) {
     Rolls r{{0.0}};
-    const LoadRoll l = rollLoads(kVip, kBbjHolds, kBbj, FlightKind::Charter, true, r.roll());
+    const LoadRoll l = rollLoads(kVip, kBbjHolds, kBbj, FlightKind::Charter, "737", true, r.roll());
     EXPECT_EQ(passengers(l, "economy"), 4);
     EXPECT_EQ(l.cargoLb, 0);
     EXPECT_EQ(r.calls, 1u);  // no cargo roll on an executive flight
@@ -60,14 +60,14 @@ TEST(Loads, CharterBand) {
 
 TEST(Loads, EachCabinRolledSeparately) {
     Rolls r{{0.0, 0.999, 0.0}};
-    const LoadRoll l = rollLoads(kTwoClass, k738Holds, k738, FlightKind::Passenger, true, r.roll());
+    const LoadRoll l = rollLoads(kTwoClass, k738Holds, k738, FlightKind::Passenger, "737", true, r.roll());
     EXPECT_EQ(passengers(l, "business"), 14);
     EXPECT_EQ(passengers(l, "economy"), 143);
 }
 
 TEST(Loads, BellyCargoFromSpaceLeftAfterBags) {
     Rolls r{{0.0, 0.0, 0.0}};
-    const LoadRoll l = rollLoads(kTwoClass, k738Holds, k738, FlightKind::Passenger, true, r.roll());
+    const LoadRoll l = rollLoads(kTwoClass, k738Holds, k738, FlightKind::Passenger, "737", true, r.roll());
     EXPECT_EQ(passengers(l, "business"), 14);
     EXPECT_EQ(passengers(l, "economy"), 129);
     EXPECT_EQ(bagsLb(l.cabins, k738), 7865);
@@ -79,21 +79,21 @@ TEST(Loads, CargoTrimmedToMaxPayload) {
     AirplaneLimits tight = k738;
     tight.maxPayloadLb = 36000;
     Rolls r{{0.0, 0.0, 0.999}};
-    const LoadRoll l = rollLoads(kTwoClass, k738Holds, tight, FlightKind::Passenger, true, r.roll());
+    const LoadRoll l = rollLoads(kTwoClass, k738Holds, tight, FlightKind::Passenger, "737", true, r.roll());
     EXPECT_EQ(l.cargoLb, 965);  // 36,000 - 143 x 190 - 7,865
 }
 
 TEST(Loads, FreighterLoad) {
     const std::vector<Hold> holds{{"main_deck", 40000, 20}, {"forward", 7500, 4}, {"aft", 9500, 5}};
     Rolls r{{0.0}};
-    const LoadRoll l = rollLoads({}, holds, {7000, 146300, 190, 55, 52000}, FlightKind::Cargo, true, r.roll());
+    const LoadRoll l = rollLoads({}, holds, {7000, 146300, 190, 55, 52000}, FlightKind::Cargo, "737", true, r.roll());
     EXPECT_TRUE(l.cabins.empty());
     EXPECT_EQ(l.cargoLb, 28500);
 }
 
 TEST(Loads, DeliveryHasNoLoadAndNoRolls) {
     Rolls r{{}};
-    const LoadRoll l = rollLoads(kVip, kBbjHolds, kBbj, FlightKind::Delivery, true, r.roll());
+    const LoadRoll l = rollLoads(kVip, kBbjHolds, kBbj, FlightKind::Delivery, "737", true, r.roll());
     EXPECT_TRUE(l.cabins.empty());
     EXPECT_EQ(l.cargoLb, 0);
     EXPECT_EQ(r.calls, 0u);
@@ -172,4 +172,29 @@ TEST(Loads, FullyLoadedFreighter) {
     limits.maxPayloadLb = 60000;
     EXPECT_EQ(fullLoads({}, bcf, limits, FlightKind::Cargo).cargoLb, 51000);
     EXPECT_TRUE(fullLoads({}, bcf, limits, FlightKind::Cargo).cabins.empty());
+}
+
+// D-286: a 777 airliner's passenger flight rolls 60-90% at night.
+TEST(Loads, WidebodyNightBand) {
+    const std::vector<Cabin> economy{{"economy", 316}};
+    Rolls low{{0.0, 0.0}};
+    EXPECT_EQ(passengers(rollLoads(economy, k738Holds, k738, FlightKind::Passenger, "777", false, low.roll()), "economy"),
+              189);
+    Rolls high{{0.999999, 0.0}};
+    EXPECT_EQ(passengers(rollLoads(economy, k738Holds, k738, FlightKind::Passenger, "777", false, high.roll()), "economy"),
+              284);
+}
+
+TEST(Loads, NarrowbodyNightBandUnchanged) {
+    Rolls r{{0.0, 0.0}};
+    EXPECT_EQ(passengers(rollLoads({{"economy", 184}}, k738Holds, k738, FlightKind::Passenger, "737", false, r.roll()),
+                         "economy"),
+              73);
+}
+
+TEST(Loads, WidebodyDayBandUnchanged) {
+    Rolls r{{0.0, 0.0}};
+    EXPECT_EQ(passengers(rollLoads({{"economy", 316}}, k738Holds, k738, FlightKind::Passenger, "777", true, r.roll()),
+                         "economy"),
+              284);
 }

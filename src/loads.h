@@ -39,8 +39,9 @@ struct LoadRoll {
 };
 
 // Rolls each cabin in order (one roll each), then the cargo if the kind has any (one roll). Delivery rolls nothing.
+// `family` is the airplane's ("737", "777"): a 777's passenger flight rolls its own night band (D-286).
 LoadRoll rollLoads(const std::vector<Cabin>& cabins, const std::vector<Hold>& holds, const AirplaneLimits& limits,
-                   FlightKind kind, bool daytime, const Roll& roll);
+                   FlightKind kind, std::string_view family, bool daytime, const Roll& roll);
 
 // Fully loaded (D-215, design.md §9 step 5): a passenger flight fills every seat, then adds cargo up to the hold space
 // left after bags or max payload less passengers and bags, whichever is less. A freighter carries cargo up to the

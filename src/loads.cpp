@@ -27,10 +27,12 @@ struct Band {
     double lo, hi;
 };
 
-// design.md §9.
-Band passengerBand(FlightKind kind, bool daytime) {
+// design.md §9. A widebody airliner at night rarely flies half empty (D-286).
+Band passengerBand(FlightKind kind, std::string_view family, bool daytime) {
     if (kind == FlightKind::Charter) return {0.10, 1.00};
-    return daytime ? Band{0.90, 1.00} : Band{0.40, 0.80};
+    if (daytime) return {0.90, 1.00};
+    if (kind == FlightKind::Passenger && family == "777") return {0.60, 0.90};
+    return {0.40, 0.80};
 }
 
 int fraction(Band band, double r, int of) { return static_cast<int>(std::floor(of * (band.lo + (band.hi - band.lo) * r))); }
@@ -67,14 +69,14 @@ std::string_view kindLabel(FlightKind kind) {
 }
 
 LoadRoll rollLoads(const std::vector<Cabin>& cabins, const std::vector<Hold>& holds, const AirplaneLimits& limits,
-                   FlightKind kind, bool daytime, const Roll& roll) {
+                   FlightKind kind, std::string_view family, bool daytime, const Roll& roll) {
     LoadRoll out;
     if (kind == FlightKind::Delivery) return out;
     if (kind == FlightKind::Cargo) {
         out.cargoLb = std::min(fraction({0.50, 1.00}, roll(), holdCapacity(holds)), limits.maxPayloadLb);
         return out;
     }
-    const Band band = passengerBand(kind, daytime);
+    const Band band = passengerBand(kind, family, daytime);
     int people = 0;
     for (const Cabin& c : cabins) {
         out.cabins.push_back({c.cabinClass, fraction(band, roll(), c.seats)});

@@ -22,7 +22,7 @@ FlightDraft::FlightDraft(FlightAirplane airplane, Rates rates, bool daytime, Rol
 void FlightDraft::setKind(FlightKind kind) {
     kind_ = kind;
     if (!rolled_.contains(kind)) {
-        rolled_[kind] = rollLoads(airplane_.cabins, airplane_.holds, airplane_.limits, kind, daytime_, roll_);
+        rolled_[kind] = rollLoads(airplane_.cabins, airplane_.holds, airplane_.limits, kind, airplane_.family, daytime_, roll_);
     }
 }
 
