@@ -22,6 +22,88 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-30 — Milestone 18 built: the money (0.22.0)
+
+**Done** (plan `docs/plans/2026-11-30-milestone-18-money.md`, spec `docs/money.md`, D-283 to D-295):
+- **Rates** (D-285): economy $90 + $0.10/nm; VIP $300 + $0.45/nm a seat; charter $12,500 a block hour (2 h minimum);
+  777 ground crew $7,500 a turn and maintenance $2,500 a block hour; freighter cargo per family (737 BCF $42 +
+  $0.042/nm, 777F $29 + $0.029/nm per 100 lb; belly cargo unchanged); `self_delivery_bonus: 1000`. `rates.yaml` and
+  `Rates{}` agree (a test).
+- **The lease per block hour** (D-284): each aircraft file's `lease_per_block_hour` (737-600 $500, BBJ2 $600, 737-800
+  $940, BCF $340, 777-200ER $3,270, 777-300ER $4,000, 777F $5,195), copied onto the airplane at lease; a **Lease**
+  line on every flight ("1.9 h × $940"), the last cost, re-worked from the real block time at settlement. LEASE on the
+  board, purple with the crew on the ring; a longer flight's summary says "+$95 vs the dispatch report: 6 minutes
+  longer than planned".
+- **Leasing** charges nothing, Return refunds nothing, instant delivery is free, a new airline starts at $0 and a lease
+  is refused only below $0 ("Cash is below zero (−$5). Fly a leg to bring it back first."). Gone: monthly charges,
+  refunds, opening cash, the delivery fee, `starting_cash`, the aircraft screen's lease month bar, Fleet's
+  Leases / month. The minute tick charges nothing.
+- **Deliveries** (D-287): a flown delivery's only line is the $1,000 Self-Delivery Bonus (BONUS on the board).
+- **Loads** (D-286): 777 airliners roll 60–90% at night.
+- **Migration 16** (D-288, D-294): rebuilds `airplane` with `hourly_lease_cents` (frozen literals, checked against the
+  aircraft files by a test), drops `lease_charge`, `lease_refund` and `instant_delivery_line`, empties the ledger, drops
+  a planned flight's old-rate acceptance, then a new C++ migration step (`resetFlightMoney`) prices every settled
+  flight again with frozen rates. Flights accepted on the dispatch report get their breakdown replaced, so their
+  summaries keep their workings.
+- **Balance tests** (`money_balance_test.cpp`): the reference legs land in their bands with the shipped files, and
+  short legs pay best per hour (D-216).
+- Specs updated (design.md §5, §6, §9, §11, §12; database.md; fleet.md; dispatch.md; roadmap), README's upgrade steps,
+  version 0.22.0.
+
+**The reset on a copy of Dave's airline** (the disabled test `MoneyReset.DISABLED_DavesAirlineCopy`):
+
+| # | Flight | Net |
+|---|---|---|
+| 1 | Delivery KBFI–KPDX, N814SX | $1,000 |
+| 2 | VIP KPDX–KSFO, N814SX | $14,175 |
+| 3 | KSAN–KSLC, N916SX | $15,960 |
+| 4 | KSLC–KLAS, N916SX | $23,345 |
+| 5 | VIP KSFO–KLAS, N814SX | $13,130 |
+| 6 | Charter KLAS–KSAN, N814SX | $19,040 |
+| 7 | VIP KSAN–KSJC, N814SX | $12,585 |
+| 8 | VIP KSJC–KSAN, N814SX | $13,580 |
+| 9 | Delivery KBFI–KPDX, N818SX | $1,000 |
+| 10 | KSAN–MMSD, N781CR | $10,840 |
+| 11 | KMEM–KTPA, N771CR | $36,345 |
+| 12 | KTPA–MMUN, N771CR | $37,605 |
+| | **Balance** | **$198,605** |
+
+Every flight matches the brainstorm's table; flight 11 is $5 under it (the second model's figure). Flights 9–12
+rebuild their workings; 1–8 say "no working kept".
+
+**Code review** (a fresh reviewer, no Critical): fixed the one Important finding. Settlement priced the hourly lines
+from the recorder's `block_time_s` (which truncates in − out) while the summary rebuilds from the stored whole-second
+times, so about half of all flights were a second apart; with the 777's lease and maintenance at about $2 a second,
+roughly one 777 summary in five would have lost its workings. Settlement now uses the stored times
+(`Settlement.SettlesOnTheStoredBlockTime`). Also: the frozen-rates tests say to delete them, never edit migration 16,
+if a later rate change trips them; stale comments fixed. Deferred minors: `resetRates()` starts from `Rates{}`'s
+defaults (every field is set today); migration 16's step uses live helpers (the schema-14 tests would catch a break);
+dead code (`costLine`, `leasePeriodStart`, `formatLeasePeriod`); no test that an unknown type code fails migration 16
+cleanly.
+
+**Waiting on Dave:** D-295 (Proposed), Claude's calls while building: migration 16 also drops a planned flight's
+old-rate acceptance; the bonus's category arrived a commit early; the unused `Rates` parameters stay; `founded_on`
+stays in `airline.yaml`.
+
+**Working / verified:** debug and release build with no warnings; 1,299 tests pass in both. qmllint: only ReplayBar's old info line. Grabs on a scratch copy of Dave's airline with the new
+rates.yaml: Money shows $198,605 with lines like "N771CR KTPA–MMUN · Lease −$7,145"; Fleet has no Leases / month and
+shows the schema-16 backup notice.
+
+**Unverified:** the board's LEASE row and a delivery's BONUS row in the real app (Dispatch needs SayIntentions; both are
+unit-tested); the first real flight on 0.22.0.
+
+**On Dave's first start and flight on 0.22.0:**
+1. First copy the new `config\rates.yaml` over `%LOCALAPPDATA%\BlockTime\rates.yaml` and delete `starting_cash` from
+   `airline.yaml`. Have no planned flight.
+2. Opening BlockTime makes `blocktime.before-schema-16.db`; Money shows $198,605, starting with flight 1's $1,000 bonus.
+3. Flights 9–12's summaries show each line's working; flights 1–8 say "no working kept".
+4. New Flight on a 737-800, then Dispatch: the board shows LEASE and the preview a Lease line.
+5. A flight that runs longer than planned: its summary's Lease line says "+$X vs the dispatch report: N minutes longer
+   than planned".
+6. A 777 departing at night rolls loads of 60–90%.
+
+**Next step:** milestone 18b (the pilot logbook) in a new session, starting with its brainstorm (D-293).
+
 ## 2026-11-30 — Milestone 18 brainstormed and planned: the money
 
 **Done:**
