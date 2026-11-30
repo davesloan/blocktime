@@ -585,7 +585,7 @@ QVariantMap DispatchModel::selection() const {
         const MoneyLine* m = findLine(*p, id);
         if (!m) return {};
         const BoardRow::Tone tone = m->cents > 0 ? BoardRow::Tone::Income : BoardRow::Tone::Cost;
-        out["label"] = q(boardLabel(m->category, m->label));
+        out["label"] = q(m->label);  // the ledger's name: only the board shortens it (17b)
         out["amountText"] = q(boardValue(m->cents, tone));
         out["tone"] = toneName(tone);
         WorkingFacts facts;

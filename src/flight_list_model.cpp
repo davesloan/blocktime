@@ -484,8 +484,9 @@ QVariantMap FlightListModel::summary(int row) const {
             for (const std::string& l : lines->second) working << q(l);
         }
         const auto note = notes.find(r.id);
+        const blocktime::MoneyLine* line = findMoneyLine(settled.money, r.id);  // the ledger's name, as dispatch shows it
         details[q(r.id)] = QVariantMap{{"label", r.id == "profit" ? (settled.money.totalCents < 0 ? QStringLiteral("Loss") : QStringLiteral("Profit"))
-                                                                  : q(r.label)},
+                                                                  : q(line ? line->label : r.label)},
                                        {"amountText", q(r.value)},
                                        {"tone", toneName(r.tone)},
                                        {"lines", working},

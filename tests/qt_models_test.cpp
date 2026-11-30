@@ -3901,6 +3901,8 @@ TEST_F(Dispatch, SelectShowsTheWorking) {
     EXPECT_EQ(d->centerLabel(), "Fuel");
     d->select("fuel");  // again: cleared
     EXPECT_EQ(d->selectedId(), "");
+    d->select("handling");  // the working panel keeps the ledger's name; only the board says GRD CREW (17b)
+    EXPECT_EQ(d->selection().value("label").toString(), "Ground handling");
 }
 
 // The ring's centre picks "" (D-258): back to the summary, whatever was selected.
