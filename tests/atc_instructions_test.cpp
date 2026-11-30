@@ -209,3 +209,39 @@ TEST(AtcInstructions, CrossThenTaxiToTheGate) {
               (std::vector<SlotChange>{{Slot::HoldShort, "HOLD SHORT", "CROSS 08L", ""},
                                        {Slot::Taxi, "TAXI", "B, C6, SPOT 8, YELLOW TAXILANE", "TERMINAL 3 GATE E7A"}}));
 }
+
+// Milestone 17b (R14): ATC's sentences from Dave's flights of 2026-11-29 that the card missed.
+TEST(AtcInstructions, DescendAltitudeFeet) {
+    EXPECT_EQ(read("Shortcut for you. Turn right heading 240, descend altitude 3,000 feet, vectors for the ILS-Z runway "
+                   "12R approach."),
+              (std::vector<SlotChange>{heading("240", "RIGHT"), altitude("3,000")}));
+}
+
+TEST(AtcInstructions, DescendAltitudeUntilEstablished) {
+    EXPECT_EQ(read("descend altitude 1,300 feet until established on the localizer"),
+              (std::vector<SlotChange>{altitude("1,300", "UNTIL ESTABLISHED")}));
+}
+
+TEST(AtcInstructions, ClimbFlightLevelAlone) {
+    EXPECT_EQ(read("Scepter-one-two-eight-zero, Mazatlan Control, Hola, climb FL350"),
+              (std::vector<SlotChange>{altitude("FL350")}));
+}
+
+TEST(AtcInstructions, AltitudeAfterADescendVia) {
+    EXPECT_EQ(read("Descend via NOSA1B, to 3,000 into Cancun"),
+              (std::vector<SlotChange>{altitude("DESCEND VIA NOSA1B", "TO 3,000"), route("NOSA1B")}));
+}
+
+TEST(AtcInstructions, MaintainPhrasesUnchanged) {
+    EXPECT_EQ(read("climb and maintain FL240"), (std::vector<SlotChange>{altitude("FL240")}));
+    EXPECT_EQ(read("descend and maintain 5,000 until established"),
+              (std::vector<SlotChange>{altitude("5,000", "UNTIL ESTABLISHED")}));
+}
+
+// Review Focus 2: a readback and a cabin announcement aren't instructions.
+TEST(AtcInstructions, ClimbWordsThatArentInstructions) {
+    EXPECT_TRUE(read(" ... Good morning, climbing through 18,000 for FL310").empty());
+    EXPECT_TRUE(read("The seatbelt sign will stay on until we're well clear of the climb, and the crew will be up and "
+                     "about once it goes off.")
+                    .empty());
+}

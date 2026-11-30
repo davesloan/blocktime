@@ -557,6 +557,8 @@ What each slot shows, from the KSAN → KSJC log (`tests/data/flight-ksan-ksjc`)
 | "Climb and maintain FL220" | ALTITUDE | `FL220` |
 | "Descend via SILCN6, TROXX transition" | ALTITUDE, ROUTE | `DESCEND VIA SILCN6`; `SILCN6 TROXX` |
 | "Descend and maintain 2,700 until established on the localizer" | ALTITUDE | `2,700`, aside `UNTIL ESTABLISHED` |
+| "descend altitude 3,000 feet"; "climb FL350" (0.21.0, R14) | ALTITUDE | `3,000`; `FL350` |
+| "Descend via NOSA1B, to 3,000 into Cancun" (0.21.0, R14) | ALTITUDE, ROUTE | `DESCEND VIA NOSA1B`, aside `TO 3,000`; `NOSA1B` |
 | "Turn left heading 320" (also "fly heading 340") | HEADING (the ROUTE slot renamed) | `320`, aside `LEFT` |
 | "Maintain 210 knots" / "resume normal speed" | SPEED | `210 KT` / empty |
 | "Expect the ILS runway 30L approach via KLIDE transition" | APPROACH | `EXP ILS 30L`, aside `KLIDE` |

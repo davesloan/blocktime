@@ -99,8 +99,13 @@ const std::regex kRouteTo(R"(^(.+) to (.+)$)", kIcase);
 const std::regex kHoldShort(R"(\bhold short (?:of )?runway (\w+))", kIcase);
 const std::regex kHeading(R"(\b(?:turn (left|right) )?(?:fly )?heading (\d{3})\b)", kIcase);
 const std::regex kVia(R"(\b(climb|descend) via (?:the )?(\w+)(?:,?\s+(\w+) transition)?)", kIcase);
-const std::regex kMaintain(R"(\b(?:climb|descend)(?: and)? maintain (flight level |FL ?)?([\d,]+)( until established)?)",
-                           kIcase);
+// "climb and maintain FL240", "descend altitude 3,000 feet", "climb FL350" (17b, R14).
+const std::regex kMaintain(
+    R"(\b(?:climb|descend)(?: and maintain| maintain| to| altitude)* (flight level |FL ?)?([\d,]+)(?: feet)?)"
+    R"(( until established)?)",
+    kIcase);
+// The altitude a via ends at: "Descend via NOSA1B, to 3,000 into Cancun".
+const std::regex kViaAltitude(R"(\b(?:climb|descend) via [^,]+,?\s+(?:to|maintain) ([\d,]+))", kIcase);
 const std::regex kKnots(R"(\bmaintain (\d{3}) knots\b)", kIcase);
 const std::regex kResumeSpeed(R"(\bresume normal speed\b)", kIcase);
 const std::regex kDirect(R"(\bdirect (\w+))", kIcase);
@@ -148,7 +153,9 @@ void readSentence(const std::string& s, const std::string& before, std::vector<S
     if (std::regex_search(s, m, kVia)) {
         const std::string name = upper(m[2].str());
         const bool procedureWord = name == "SID" || name == "STAR";
-        out.push_back({Slot::Altitude, "ALTITUDE", upper(m[1].str()) + " VIA " + name, ""});
+        std::smatch to;
+        const std::string aside = std::regex_search(s, to, kViaAltitude) ? "TO " + to[1].str() : "";
+        out.push_back({Slot::Altitude, "ALTITUDE", upper(m[1].str()) + " VIA " + name, aside});
         if (!procedureWord) {
             out.push_back({Slot::Route, "ROUTE", m[3].matched ? name + " " + upper(m[3].str()) : name, ""});
         }
