@@ -4702,6 +4702,10 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   - The seat-belt probe masks both keys in whatever it prints. It wasn't run with the sim closed (the session's
     permission check refused the call), only parsed.
   - The lamp's glow is two flat translucent halos (no blur); the debrief legend says "grey not checked".
+  - From the review: step climbs are read from the indicated altitude, not true altitude (which drifted 893 ft at
+    FL330 on flight 11); without a route nothing is marked; a summary settled before the session shows every tick
+    flown; a deboarding that skips "performing" is stored like any other; the telemetry wind's change thresholds are
+    5° and 2 kt.
 - Why: each has a plausible alternative a later session might otherwise undo by accident.
 - Alternatives considered: the plan's own wording where it gave one (the request cleared only at bypassed, not
   available and block out; the level taken at the cruise phase change; a blur glow).

@@ -87,7 +87,10 @@ void DashboardHeader::refreshFlight() {
         liftoff_ = touchdown_ = blockIn_ = QDateTime();
         sampleAt_.reset();
         parking_.clear();
-        if (settledBefore_) progress_.finish();  // its summary: the whole route was flown
+        if (settledBefore_) {  // its summary: the whole route was flown, every tick with it
+            progress_.finish();
+            marks_.markAllReached();
+        }
         StatusContext c;
         if (flight_) {
             c.destinationCity = flight_->destinationCity;
@@ -139,15 +142,20 @@ void DashboardHeader::onSample() {
     progress_.update(s.latitudeDeg, s.longitudeDeg);
     sampleAt_ = bridge_.now();
     arc_.record(progress_.share(), bridge_.altitudeFt());
-    if (phase_ == "cruise") marks_.onCruiseSample(progress_.share(), s.altitudeFt, s.verticalSpeedFpm);
+    // Indicated altitude: standard pressure in cruise, where true altitude drifts hundreds of feet at one level
+    // (review, 17b). Without a route there's no share, so nothing is marked.
+    if (phase_ == "cruise" && progress_.totalNm() > 0) {
+        marks_.onCruiseSample(progress_.share(), s.indicatedAltitudeFt, s.verticalSpeedFpm);
+    }
     emit changed();
 }
 
 void DashboardHeader::onFlightEvent(const QString& type, const QVariantMap& data) {
     if (type == "phase_changed") {
         phase_ = data.value("phase").toString().toStdString();
-        const double altFt = data.contains("alt_ft") ? data.value("alt_ft").toDouble() : bridge_.altitudeFt();
-        marks_.onPhase(phase_, progress_.share(), altFt);
+        const double altFt =
+            data.contains("alt_ft") ? data.value("alt_ft").toDouble() : bridge_.lastSample().indicatedAltitudeFt;
+        if (progress_.totalNm() > 0) marks_.onPhase(phase_, progress_.share(), altFt);  // no route: no share
         emit changed();
         return;
     }

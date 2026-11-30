@@ -4281,3 +4281,51 @@ TEST(InFlightModel, ArrGateFallsBackToSiGate) {
                                         {"result", "kept"}, {"si_gate", "Terminal 2 Gate 18"}, {"si_parking", ""}});
     EXPECT_EQ(readoutTitled(m, "ARR GATE")["value"].toString(), "18");
 }
+
+// Review (17b) finding 1: no route (no plan) means no share, so a flown TOC or TOD isn't drawn at the origin.
+TEST(DashboardHeader, NoRouteNoFlownMarks) {
+    qtApp();
+    PlannedFlightView v = headerView();
+    v.route.clear();  // no route at all: RouteProgress gives share 0 everywhere
+    HeaderRig r(v);
+    r.blockOut();
+    r.liftoff();
+    r.b.applyFlightEvent("phase_changed", {{"phase", "cruise"}, {"time", HeaderRig::isoAt(r.now)}, {"alt_ft", 35000}});
+    r.b.applyFlightEvent("phase_changed", {{"phase", "descent"}, {"time", HeaderRig::isoAt(r.now)}, {"alt_ft", 35000}});
+    EXPECT_TRUE(r.h.routeMarks().isEmpty());
+}
+
+// Review (17b) finding 2: steps are read from the indicated altitude (standard pressure in cruise); true altitude
+// drifts several hundred feet at one flight level over a long cruise.
+TEST(DashboardHeader, StepFromIndicatedAltitude) {
+    qtApp();
+    const PlannedFlightView v = ksjcView();
+    HeaderRig r(v);
+    r.blockOut();
+    r.liftoff();
+    r.at(v.planFixes[0].at.lat, v.planFixes[0].at.lon, 35000);
+    r.b.applyFlightEvent("phase_changed", {{"phase", "cruise"}, {"time", HeaderRig::isoAt(r.now)}, {"alt_ft", 35000}});
+    for (int i = 0; i < 31; ++i) r.at(v.planFixes[0].at.lat, v.planFixes[0].at.lon, 35000);  // settled at FL350
+    r.at(v.planFixes[1].at.lat, v.planFixes[1].at.lon, 36100);                                // a climb to FL360
+    const QVariantList marks = r.h.routeMarks();
+    ASSERT_EQ(marks.size(), 3);
+    EXPECT_EQ(marks[1].toMap()["kind"].toString(), "step");
+    EXPECT_TRUE(marks[1].toMap()["reached"].toBool());
+}
+
+// Review (17b) finding 5: a summary settled before this session shows the whole route flown, its ticks too.
+TEST(DashboardHeader, SettledSummaryMarksAllReached) {
+    qtApp();
+    RecorderBridge b;
+    ReplayPlannedFlight f(headerView(), b, kHeaderFlight);
+    BlockIn in;
+    in.flightId = kHeaderFlight;
+    in.time = *parseUtc(kHeaderFlight);
+    b.applyBlockEvent(in);
+    ASSERT_EQ(f.stageText(), "summary");
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines",
+                      [](const QString&) { return std::optional<PlannedFlightView>(ksjcView()); });
+    const QVariantList marks = h.routeMarks();
+    ASSERT_EQ(marks.size(), 2);
+    for (const QVariant& m : marks) EXPECT_TRUE(m.toMap()["reached"].toBool());
+}

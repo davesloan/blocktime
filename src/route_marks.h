@@ -50,6 +50,9 @@ public:
     // changes the level the same way, with no mark.
     void onCruiseSample(double share, double altitudeFt, double verticalSpeedFpm);
 
+    // A summary settled before this session: the flight is over, so every tick shows as flown where the plan put it.
+    void markAllReached();
+
     // TOC, then the steps by share, then TOD.
     std::vector<RouteMark> marks() const;
 

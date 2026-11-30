@@ -519,6 +519,19 @@ TEST_F(Settlement, DeboardingForUnsettledFlightSkipped) {
     EXPECT_EQ(count("flight_service"), 0);
 }
 
+// Review (17b): GSX can skip "performing" (flight A's catering); such a deboarding is history too.
+TEST_F(Settlement, DeboardingWithoutPerformingRecorded) {
+    const auto id = planDelivery();
+    writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    writeLog({gsxLine("deboarding", "requested", "2026-11-23T13:22:00.000Z"),
+              gsxLine("deboarding", "completed", "2026-11-23T13:28:00.000Z")});
+    EXPECT_EQ(recordDeboardings(db_, dir_), 1);
+    EXPECT_EQ(text("SELECT service || ' ' || started_at || ' ' || ended_at FROM flight_service"),
+              "deboarding 2026-11-23T13:22:00Z 2026-11-23T13:28:00Z");
+}
+
 TEST_F(Settlement, DeboardingStillRunningNotRecorded) {
     const auto id = planDelivery();
     writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});

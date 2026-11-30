@@ -88,8 +88,10 @@ inline constexpr SimVarSpec kTelemetryVars[] = {
     {"LIGHT LANDING", "bool", VarType::Int32, 0.0f},
     {"CABIN SEATBELTS ALERT SWITCH", "bool", VarType::Int32, 0.0f},
     {"GEAR TOTAL PCT EXTENDED", "percent", VarType::Float64, 0.01f},  // 0 to 1, so a fine epsilon
-    {"AMBIENT WIND DIRECTION", "degrees", VarType::Float64, 1.0f},
-    {"AMBIENT WIND VELOCITY", "knots", VarType::Float64, 1.0f},
+    // Coarse thresholds: a wind jittering by a degree mustn't make the parked airplane write every second (review,
+    // 17b); in flight other values change each second and carry the wind with them.
+    {"AMBIENT WIND DIRECTION", "degrees", VarType::Float64, 5.0f},
+    {"AMBIENT WIND VELOCITY", "knots", VarType::Float64, 2.0f},
     {"TITLE", nullptr, VarType::String256, 0.0f},
     {"ATC ID", nullptr, VarType::String64, 0.0f},
 };

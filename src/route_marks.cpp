@@ -92,6 +92,13 @@ void RouteMarks::onCruiseSample(double share, double altitudeFt, double vertical
     }
 }
 
+void RouteMarks::markAllReached() {
+    if (toc_) toc_->reached = true;
+    if (tod_) tod_->reached = true;
+    for (Step& s : steps_) s.reached = true;
+    levelFt_.reset();
+}
+
 std::vector<RouteMark> RouteMarks::marks() const {
     std::vector<RouteMark> out;
     if (toc_) out.push_back(*toc_);

@@ -310,10 +310,12 @@ int recordDeboardings(db::Database& db, const std::filesystem::path& eventsDir) 
             const std::size_t before = gsx.arrival().size();
             const bool wasRunning = before > 0 && gsx.arrival().back().running;
             gsx.onEvent(type, data);
-            // A deboarding that just completed: the last arrival span, running before this line and done after it.
-            if (type != "gsx_service" || gsx.arrival().size() != before || !wasRunning || gsx.arrival().back().running) {
-                continue;
-            }
+            // A deboarding that just completed: the last arrival span, running before this line and done after it, or a
+            // new span already done (requested straight to completed, no performing; D-278).
+            const bool finished = gsx.arrival().size() == before ? wasRunning && !gsx.arrival().back().running
+                                                                 : gsx.arrival().size() == before + 1 &&
+                                                                       !gsx.arrival().back().running;
+            if (type != "gsx_service" || !finished) continue;
             const ServiceSpan& s = gsx.arrival().back();
             insert.reset();
             insert.bind(1, wholeSeconds(s.startIso));
