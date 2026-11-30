@@ -112,6 +112,7 @@ QtObject {
     readonly property int airportBlockWidth: 240
     readonly property int phasePillHeight: 30
     readonly property int phasePillGap: 2               // between sections
+    readonly property int pillTopGap: 7                 // above the pill, under the route arc (17b, R4: 3 px lower)
     readonly property color phaseDone: "#06B6D4"        // a section flown (cyan); the current one is `good`
     readonly property color textOnGood: "#052E16"
     readonly property color textOnDone: "#083344"

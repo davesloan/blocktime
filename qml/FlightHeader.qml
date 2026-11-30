@@ -395,7 +395,7 @@ Rectangle {
             id: pill
 
             Layout.fillWidth: true
-            Layout.topMargin: Theme.gap4
+            Layout.topMargin: Theme.pillTopGap
             Layout.leftMargin: card.codeSpace
             Layout.rightMargin: card.codeSpace
             Layout.preferredHeight: Theme.phasePillHeight

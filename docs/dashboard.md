@@ -66,7 +66,7 @@ the flight happening; the arc and the pill below it stay one unit).
 - A small tick could mark top of descent on the arc (sketched once; not settled).
 
 **4. The phase pill.** A large pill-shaped bar across the full width, one section per stage: Pre-Flight, Departure,
-Climb, Cruise, Descent, Arrival.
+Climb, Cruise, Descent, Arrival. It sits `Theme.pillTopGap` (7 px) under the route arc's row (0.21.0, R4: 3 px lower).
 - Grey until the stage starts, yellow while it's in progress, green once it's done.
 - Sections are about equal in width, not proportional to time, so Cruise doesn't swallow the bar (Claude's call,
   confirmed by Dave).
@@ -435,7 +435,9 @@ a performance calculator (the PMDG EFB does it, D-118); reading the PMDG FMC.
   beacon lamp and the taxi speed gauge are there for pushback. The taxi route moves from Pre-Flight into the ATC card.
 - **After block in it stays until Finish Flight (D-207, 0.15.1):** the button sits right of the readouts' placard;
   Dave clicks it once shut down and deboarded, and the Flight Summary takes the panel's place. The flight is settled
-  at block in as before. A flight settled at startup shows its summary at once.
+  at block in as before. A flight settled at startup shows its summary at once. From 0.21.0 (D-275) the summary
+  fills the height a tall window leaves (at least `Theme.summaryHeight`), and its map fits the track only once the
+  map is ready and has a size (a 0×0 fit left it on its starting centre, San Diego).
 - On Live and in the replay window, like the Pre-Flight panel.
 
 #### Layout (D-194)

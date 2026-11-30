@@ -204,4 +204,9 @@ Card {
             onClicked: card.model.importPlan()
         }
     }
+
+    // Takes the height left when the card beside it is taller, so this card's content stays at the top.
+    Item {
+        Layout.fillHeight: true
+    }
 }

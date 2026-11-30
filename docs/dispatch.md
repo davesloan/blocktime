@@ -113,6 +113,7 @@ From top to bottom:
     lb; price locked when you booked"), plus what changed since booking where something did ("Was −$2,180 at
     booking: your +1,000 lb extra fuel") and "Charged on the actual block time" on crew and maintenance. Accept
     flight (green) and Cancel flight (red outline) sit at the bottom.
+- **The two cards** under the report are the same height, each one's content at its top (0.21.0, R1).
 - **Load card:** "LOAD · registration, type, kind"; a strip of seats (filled ones lit); seats, bags and the holds;
   zero fuel, takeoff and landing weight as bars against their limits (the limit marked in red).
 - **Plan card:** "PLAN · GENERATED <time>Z"; the two airports with an altitude-coloured line between them; runways,

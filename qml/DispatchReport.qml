@@ -119,17 +119,18 @@ ColumnLayout {
         columnSpacing: Theme.spacing
         rowSpacing: Theme.spacing
 
+        // The same height, each card's content at its top (17b, R1).
         LoadCard {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             Layout.preferredWidth: 1
-            Layout.alignment: Qt.AlignTop
             model: report.model
         }
 
         PlanCard {
             Layout.fillWidth: true
+            Layout.fillHeight: true
             Layout.preferredWidth: 1
-            Layout.alignment: Qt.AlignTop
             model: report.model
         }
     }

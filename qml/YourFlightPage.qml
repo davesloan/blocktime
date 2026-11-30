@@ -160,7 +160,8 @@ Item {
             // Only built while it shows, so the map costs nothing the rest of the time.
             Loader {
                 Layout.fillWidth: true
-                Layout.preferredHeight: Theme.summaryHeight
+                Layout.fillHeight: true  // a tall window gives the summary its height (17b, D-275)
+                Layout.minimumHeight: Theme.summaryHeight
                 visible: active
                 active: page.showSummary
 
@@ -185,7 +186,7 @@ Item {
             // Takes the height left over, so everything above stays at the top (the --dev row does it in dev mode).
             Item {
                 Layout.fillHeight: true
-                visible: !page.devMode
+                visible: !page.devMode && !page.showSummary
             }
 
             // The flight tiles and the event log, only in developer mode (--dev, D-211). The header's pill and status

@@ -42,7 +42,8 @@ Rectangle {
     function fitTrack() {
         // Read the track itself: in onTrackChanged the trackPoints binding may not have caught up yet.
         const pts = track ? track.path : []
-        if (!map || pts.length === 0) return
+        // Only once the map is ready and sized: fitting a 0×0 map left the summary on its starting centre (L3).
+        if (!map || !map.mapReady || width <= 0 || height <= 0 || pts.length === 0) return
         let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180
         for (const p of pts) {
             minLat = Math.min(minLat, p.latitude)
@@ -62,6 +63,14 @@ Rectangle {
 
     onTrackChanged: fitTrack()
     onMapChanged: fitTrack()
+    onWidthChanged: fitTrack()
+    onHeightChanged: fitTrack()
+
+    Connections {
+        target: root.map
+
+        function onMapReadyChanged() { root.fitTrack() }
+    }
 
     color: Theme.bg
     clip: true
