@@ -124,11 +124,17 @@ Preview pricePreview(const PriceInput& in, const Rates& r) {
     Preview p;
     const FamilyRates& f = in.family == "777" ? r.widebody : r.narrowbody;
     const bool vip = in.role == "executive";
-    const bool delivery = in.kind == FlightKind::Delivery;
     const double h = blockHoursFor(in);
     const double crewH = in.actualBlockHours.value_or(h);  // D-109
     int people = 0;
     for (const CabinLoad& c : in.cabins) people += c.passengers;
+
+    if (in.kind == FlightKind::Delivery) {  // D-287: no costs, only the bonus
+        add(p.income, "self_delivery_bonus", "Self-Delivery Bonus", per({}, r.selfDeliveryBonus, 1, "delivery"));
+        p.fuelIncluded = true;
+        for (const MoneyLine& m : p.income) p.totalCents += m.cents;
+        return p;
+    }
 
     // Income. Each passenger's fare is rounded to $5, so a fare line is a whole multiple of $5 and its working reads
     // "140 passengers × $160" (D-257). Business and first are worked from the exact economy fare, then rounded.
@@ -147,9 +153,11 @@ Preview pricePreview(const PriceInput& in, const Rates& r) {
     } else if (in.kind == FlightKind::Charter) {
         add(p.income, "charter", "Charter", per({{std::max(h, r.charterMinHours), "h"}}, r.charterPerHour));
     }
-    if (in.cargoLb > 0) {
-        add(p.income, "cargo", "Cargo",
-            per({pounds(in.cargoLb)}, r.cargoBasePer100Lb + r.cargoPer100LbPerNm * in.distanceNm, 100, "lb"));
+    if (in.cargoLb > 0) {  // freighters at their family's rate, belly cargo at the airline rate (D-285)
+        const bool freighter = in.role == "freighter";
+        const double base = freighter ? f.freighterCargoBasePer100Lb : r.cargoBasePer100Lb;
+        const double perNm = freighter ? f.freighterCargoPer100LbPerNm : r.cargoPer100LbPerNm;
+        add(p.income, "cargo", "Cargo", per({pounds(in.cargoLb)}, base + perNm * in.distanceNm, 100, "lb"));
     }
 
     // Costs.
@@ -161,7 +169,7 @@ Preview pricePreview(const PriceInput& in, const Rates& r) {
         p.fuelIncluded = true;
     }
     cost(p.costs, "landing_fee", "Landing fee", per({pounds(in.mlwLb, "lb MLW")}, r.landingPer1000LbMlw, 1000, "lb"));
-    if (!delivery && in.kind != FlightKind::Charter) {
+    if (in.kind != FlightKind::Charter) {
         cost(p.costs, "gate", "Departure / gate", per({}, f.gate, 1, "departure"));
         cost(p.costs, "handling", "Ground crew", per({}, f.handling, 1, "departure"));
     }
@@ -169,22 +177,20 @@ Preview pricePreview(const PriceInput& in, const Rates& r) {
         cost(p.costs, "ga_services", "GA services", per({}, r.gaServices, 1, "departure"));
     }
     cost(p.costs, "atc", "ATC / navigation", per({{in.distanceNm, "nm"}}, f.atcPerNm));
-    if (!delivery) {
-        const double perPassenger = r.catering[h < 3 ? 0 : h < 8 ? 1 : 2] * (vip ? r.vipCateringTimes : 1);
-        cost(p.costs, "catering", "Catering", per({passengers(people)}, perPassenger));
-        cost(p.costs, "cargo_handling", "Cargo handling",
-             per({pounds(in.cargoLb)}, r.cargoHandlingPer1000Lb, 1000, "lb"));
-    }
+    const double perPassenger = r.catering[h < 3 ? 0 : h < 8 ? 1 : 2] * (vip ? r.vipCateringTimes : 1);
+    cost(p.costs, "catering", "Catering", per({passengers(people)}, perPassenger));
+    cost(p.costs, "cargo_handling", "Cargo handling", per({pounds(in.cargoLb)}, r.cargoHandlingPer1000Lb, 1000, "lb"));
     const Quantity crewHours{crewH, "h"};
     cost(p.costs, "pilots", "Pilots",
          per({crewHours, {static_cast<double>(pilotsFor(crewH)), "pilots"}}, vip ? r.vipPilotPerHour : f.pilotPerHour));
-    if (!delivery && in.role != "freighter") {
+    if (in.role != "freighter") {
         const double attendants = flightAttendantsFor(in.seatsInstalled) * (vip ? r.vipFlightAttendantsTimes : 1);
         cost(p.costs, "flight_attendants", "Flight attendants",
              per({crewHours, {attendants, "attendants"}},
                  vip ? r.vipFlightAttendantPerHour : r.flightAttendantPerHour));
     }
     cost(p.costs, "maintenance", "Maintenance", per({crewHours}, f.maintenancePerHour));
+    cost(p.costs, "lease", "Lease", per({crewHours}, static_cast<double>(in.leaseCentsPerHour) / 100.0));  // D-284
 
     for (const MoneyLine& m : p.income) p.totalCents += m.cents;
     for (const MoneyLine& m : p.costs) p.totalCents += m.cents;
@@ -192,26 +198,20 @@ Preview pricePreview(const PriceInput& in, const Rates& r) {
 }
 
 Preview settleAccepted(const Preview& accepted, double actualBlockHours, int fuelAddedLb,
-                       Cents fuelPriceCentsPer100Lb) {
+                       Cents /*fuelPriceCentsPer100Lb: unused since D-294, see pricing.h*/) {
     Preview p = accepted;
-    bool sawFuel = false;
     for (MoneyLine& m : p.costs) {
         if (m.category == "pilots") {
             m.quantities = {{actualBlockHours, "h"}, {static_cast<double>(pilotsFor(actualBlockHours)), "pilots"}};
-        } else if (m.category == "flight_attendants" || m.category == "maintenance") {
+        } else if (m.category == "flight_attendants" || m.category == "maintenance" || m.category == "lease") {
             if (m.quantities.empty()) continue;
             m.quantities[0].value = actualBlockHours;
         } else if (m.category == "fuel") {
             m.quantities = {pounds(fuelAddedLb)};
-            sawFuel = true;
         } else {
             continue;
         }
         m.cents = -centsOf(m.quantities, m.rateDollars, m.rateBasis);
-    }
-    if (!sawFuel) {
-        cost(p.costs, "fuel", "Fuel",
-             per({pounds(fuelAddedLb)}, static_cast<double>(fuelPriceCentsPer100Lb) / 100.0, 100, "lb"), true);
     }
     p.fuelIncluded = true;
     p.totalCents = 0;

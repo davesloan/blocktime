@@ -40,6 +40,7 @@ struct PriceInput {
     int fuelOnRecordLb = 0;
     std::optional<int> fuelAddedLb;
     Cents fuelPriceCentsPer100Lb = 0;
+    Cents leaseCentsPerHour = 0;  // the airplane's lease per block hour, copied at lease (D-284); 0 leaves no line
 };
 
 struct Quantity {
@@ -69,11 +70,13 @@ struct Preview {
     bool fuelIncluded = false;
 };
 
+// A delivery flight is free (D-287): its only line is the Self-Delivery Bonus, and its fuel counts as included.
 Preview pricePreview(const PriceInput& in, const Rates& rates);
 
 // The settled money of an accepted flight (D-222): the accepted lines as they were, except pilots (the hours and
-// pilotsFor them), flight attendants and maintenance (the hours) and fuel (the pounds added), each worked out again
-// with its own locked rate and rounded to $5. A missing fuel line is added at `fuelPriceCentsPer100Lb`.
+// pilotsFor them), flight attendants, maintenance and the lease (the hours) and fuel (the pounds added), each worked
+// out again with its own locked rate and rounded to $5. A missing fuel line stays missing (D-294): only a free
+// delivery lacks one. `fuelPriceCentsPer100Lb` is unused since then; it's kept so the three callers don't change.
 Preview settleAccepted(const Preview& accepted, double actualBlockHours, int fuelAddedLb,
                        Cents fuelPriceCentsPer100Lb);
 

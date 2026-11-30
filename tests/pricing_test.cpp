@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -44,11 +45,11 @@ using Lines = std::vector<std::string>;
 
 TEST(Pricing, VipFlight) {
     const Preview p = pricePreview(vip(), Rates{});
-    EXPECT_EQ(lines(p.income), (Lines{"VIP fares 28060"}));  // 180 + 0.48 × 900 = $612 → $610 a seat (D-257)
+    EXPECT_EQ(lines(p.income), (Lines{"VIP fares 32430"}));  // 300 + 0.45 × 900 = $705 a seat (D-285)
     EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground crew -900",
                                      "ATC / navigation -900", "Catering -460", "Pilots -1250",
                                      "Flight attendants -565", "Maintenance -750"}));
-    EXPECT_EQ(p.totalCents, 2'227'500);
+    EXPECT_EQ(p.totalCents, 2'664'500);
     EXPECT_FALSE(p.fuelIncluded);
 }
 
@@ -56,17 +57,17 @@ TEST(Pricing, CharterFlight) {
     PriceInput in = vip();
     in.kind = FlightKind::Charter;
     const Preview p = pricePreview(in, Rates{});
-    EXPECT_EQ(lines(p.income), (Lines{"Charter 18750"}));
+    EXPECT_EQ(lines(p.income), (Lines{"Charter 31250"}));  // 2.5 h × $12,500
     EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "GA services -1500", "ATC / navigation -900", "Catering -460",
                                      "Pilots -1250", "Flight attendants -565", "Maintenance -750"}));
-    EXPECT_EQ(p.totalCents, 1'266'500);
+    EXPECT_EQ(p.totalCents, 2'516'500);
 }
 
 TEST(Pricing, CharterTwoHourMinimum) {
     PriceInput in = vip();
     in.kind = FlightKind::Charter;
     in.planBlockS = 5400;
-    EXPECT_EQ(lines(pricePreview(in, Rates{}).income), (Lines{"Charter 15000"}));
+    EXPECT_EQ(lines(pricePreview(in, Rates{}).income), (Lines{"Charter 25000"}));
 }
 
 TEST(Pricing, AirlinerWithBellyCargo) {
@@ -77,12 +78,12 @@ TEST(Pricing, AirlinerWithBellyCargo) {
     in.cabins = {{"economy", 140}, {"business", 15}};
     in.cargoLb = 3000;
     const Preview p = pricePreview(in, Rates{});
-    // Economy $157.50 → $160 a seat; business from the exact fare: 3 × $157.50 = $472.50 → $475 (D-257).
-    EXPECT_EQ(lines(p.income), (Lines{"Economy fares 22400", "Business fares 7125", "Cargo 1205"}));
+    // Economy $90 + $0.10 × 900 = $180 a seat; business 3 × $180 = $540 (D-285).
+    EXPECT_EQ(lines(p.income), (Lines{"Economy fares 25200", "Business fares 8100", "Cargo 1205"}));
     EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground crew -900",
                                      "ATC / navigation -900", "Catering -775", "Cargo handling -120", "Pilots -1000",
                                      "Flight attendants -550", "Maintenance -750"}));
-    EXPECT_EQ(p.totalCents, 2'477'500);
+    EXPECT_EQ(p.totalCents, 2'855'000);
 }
 
 // The fare is rounded per passenger, so the working reads in whole $5 and the line needs no rounding (D-257).
@@ -92,20 +93,11 @@ TEST(Pricing, FareWorkingShowsWholeFare) {
     in.role = "airliner";
     in.seatsInstalled = 160;
     in.cabins = {{"economy", 140}};
+    in.distanceNm = 875;  // $90 + $0.10 × 875 = $177.50 → $180
     const Preview p = pricePreview(in, Rates{});
     ASSERT_FALSE(p.income.empty());
-    EXPECT_EQ(p.income.front().rateDollars, 160);
-    EXPECT_EQ(workingText(p.income.front()), "140 passengers × $160");
-}
-
-TEST(Pricing, DeliveryIsALoss) {
-    PriceInput in = vip();
-    in.kind = FlightKind::Delivery;
-    in.cabins = {};
-    const Preview p = pricePreview(in, Rates{});
-    EXPECT_TRUE(p.income.empty());
-    EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "ATC / navigation -900", "Pilots -1250", "Maintenance -750"}));
-    EXPECT_EQ(p.totalCents, -356'000);
+    EXPECT_EQ(p.income.front().rateDollars, 180);
+    EXPECT_EQ(workingText(p.income.front()), "140 passengers × $180");
 }
 
 TEST(Pricing, FuelLineWhenFuelAddedKnown) {
@@ -115,7 +107,7 @@ TEST(Pricing, FuelLineWhenFuelAddedKnown) {
     ASSERT_FALSE(p.costs.empty());
     EXPECT_EQ(lines(p.costs)[0], "Fuel -2460");
     EXPECT_TRUE(p.fuelIncluded);
-    EXPECT_EQ(p.totalCents, 2'227'500 - 246'000);  // VipFlight's total less the fuel
+    EXPECT_EQ(p.totalCents, 2'664'500 - 246'000);  // VipFlight's total less the fuel
 }
 
 TEST(Pricing, Crew) {
@@ -157,9 +149,9 @@ TEST(Pricing, WidebodyRates) {
     in.seatsInstalled = 48;
     in.mlwLb = 554000;
     const Preview p = pricePreview(in, Rates{});
-    EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -2495", "Departure / gate -900", "Ground crew -2800",
+    EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -2495", "Departure / gate -900", "Ground crew -7500",
                                      "ATC / navigation -1800", "Catering -230", "Pilots -1500",
-                                     "Flight attendants -140", "Maintenance -1750"}));
+                                     "Flight attendants -140", "Maintenance -6250"}));
 }
 
 TEST(Pricing, ActualBlockHoursOnlyChangeCrewAndMaintenance) {
@@ -367,4 +359,165 @@ TEST(Pricing, WorkingTextDecimals) {
     m.rateDollars = 1250;
     m.rateUnit = "h";
     EXPECT_EQ(workingText(m), "2.52 h × 1,043.3 nm × $1,250 / h");
+}
+
+// Milestone 18 (docs/money.md) -----------------------------------------------------------------------------------
+
+namespace {
+
+// A 737-800 airliner's passenger flight: the base of the milestone 18 tests.
+PriceInput airliner737() {
+    PriceInput in = vip();
+    in.kind = FlightKind::Passenger;
+    in.role = "airliner";
+    in.seatsInstalled = 184;
+    in.cabins = {{"economy", 170}};
+    return in;
+}
+
+// A copy, so it's safe on a temporary preview.
+std::optional<MoneyLine> line(const Preview& p, std::string_view category) {
+    for (const auto* lines : {&p.income, &p.costs}) {
+        for (const MoneyLine& m : *lines) {
+            if (m.category == category) return m;
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+TEST(Pricing, LeaseLineFromPlanBlockTime) {
+    PriceInput in = airliner737();
+    in.planBlockS = 6840;
+    in.leaseCentsPerHour = 94000;
+    const Preview p = pricePreview(in, Rates{});
+    const auto lease = line(p, "lease");
+    ASSERT_TRUE(lease);
+    EXPECT_EQ(lease->cents, -178500);  // 1.9 h × $940 = $1,786, to $5
+    EXPECT_EQ(lease->label, "Lease");
+    EXPECT_EQ(workingText(*lease), "1.9 h × $940");
+    EXPECT_EQ(p.costs.back().category, "lease");
+}
+
+TEST(Pricing, LeaseLineUsesActualBlockTime) {
+    PriceInput in = airliner737();
+    in.planBlockS = 6840;
+    in.leaseCentsPerHour = 94000;
+    in.actualBlockHours = 2.0;
+    const auto lease = line(pricePreview(in, Rates{}), "lease");
+    ASSERT_TRUE(lease);
+    EXPECT_EQ(lease->cents, -188000);
+}
+
+TEST(Pricing, NoLeaseLineWithoutRate) {
+    PriceInput in = airliner737();
+    in.planBlockS = 6840;
+    EXPECT_FALSE(line(pricePreview(in, Rates{}), "lease"));
+}
+
+TEST(Pricing, DeliveryIsFreeWithBonus) {
+    PriceInput in = airliner737();
+    in.kind = FlightKind::Delivery;
+    in.cabins = {};
+    in.distanceNm = 560;
+    in.planRampFuelLb = 9000;
+    in.leaseCentsPerHour = 94000;
+    const Preview p = pricePreview(in, Rates{});
+    ASSERT_EQ(p.income.size(), 1u);
+    EXPECT_EQ(p.income[0].category, "self_delivery_bonus");
+    EXPECT_EQ(p.income[0].label, "Self-Delivery Bonus");
+    EXPECT_EQ(p.income[0].cents, 100000);
+    EXPECT_EQ(workingText(p.income[0]), "$1,000 / delivery");
+    EXPECT_TRUE(p.costs.empty());
+    EXPECT_EQ(p.totalCents, 100000);
+    EXPECT_TRUE(p.fuelIncluded);
+}
+
+TEST(Pricing, NarrowbodyFreighterRate) {
+    PriceInput in = airliner737();
+    in.role = "freighter";
+    in.kind = FlightKind::Cargo;
+    in.seatsInstalled = 0;
+    in.cabins = {};
+    in.cargoLb = 20000;
+    in.distanceNm = 500;
+    const auto cargo = line(pricePreview(in, Rates{}), "cargo");
+    ASSERT_TRUE(cargo);
+    EXPECT_EQ(cargo->cents, 1260000);  // 200 × ($42 + $0.042 × 500)
+}
+
+TEST(Pricing, WidebodyFreighterRate) {
+    PriceInput in = airliner737();
+    in.family = "777";
+    in.role = "freighter";
+    in.kind = FlightKind::Cargo;
+    in.seatsInstalled = 0;
+    in.cabins = {};
+    in.cargoLb = 100000;
+    in.distanceNm = 500;
+    const auto cargo = line(pricePreview(in, Rates{}), "cargo");
+    ASSERT_TRUE(cargo);
+    EXPECT_EQ(cargo->cents, 4350000);  // 1,000 × ($29 + $0.029 × 500)
+}
+
+TEST(Pricing, BellyCargoRateUnchanged) {
+    PriceInput in = airliner737();
+    in.cargoLb = 5000;
+    in.distanceNm = 500;
+    const auto cargo = line(pricePreview(in, Rates{}), "cargo");
+    ASSERT_TRUE(cargo);
+    EXPECT_EQ(cargo->cents, 145000);  // 50 × ($15 + $0.028 × 500)
+}
+
+TEST(Pricing, MilestoneEighteenFares) {
+    PriceInput in = airliner737();
+    in.distanceNm = 500;
+    const auto economy = line(pricePreview(in, Rates{}), "economy_fares");
+    ASSERT_TRUE(economy);
+    EXPECT_EQ(economy->rateDollars, 140);
+    PriceInput v = vip();
+    v.distanceNm = 500;
+    const auto vipFares = line(pricePreview(v, Rates{}), "vip_fares");
+    ASSERT_TRUE(vipFares);
+    EXPECT_EQ(vipFares->rateDollars, 525);
+    v.kind = FlightKind::Charter;
+    v.planBlockS = 5400;
+    const auto charter = line(pricePreview(v, Rates{}), "charter");
+    ASSERT_TRUE(charter);
+    EXPECT_EQ(charter->cents, 2500000);  // the 2 h minimum × $12,500
+}
+
+TEST(Pricing, WidebodyGroundCrewAndMaintenance) {
+    PriceInput in = airliner737();
+    in.family = "777";
+    in.planBlockS = 7200;
+    const Preview p = pricePreview(in, Rates{});
+    ASSERT_TRUE(line(p, "handling"));
+    ASSERT_TRUE(line(p, "maintenance"));
+    EXPECT_EQ(line(p, "handling")->cents, -750000);
+    EXPECT_EQ(line(p, "maintenance")->cents, -500000);
+}
+
+TEST(Pricing, SettleAcceptedReworksLease) {
+    PriceInput in = airliner737();
+    in.planBlockS = 6840;
+    in.planRampFuelLb = 15000;
+    in.leaseCentsPerHour = 94000;
+    const Preview settled = settleAccepted(pricePreview(in, Rates{}), 2.25, 6000, 4100);
+    const auto lease = line(settled, "lease");
+    ASSERT_TRUE(lease);
+    EXPECT_EQ(lease->cents, -211500);  // 2.25 × $940 = $2,115
+    EXPECT_DOUBLE_EQ(lease->quantities.at(0).value, 2.25);
+}
+
+TEST(Pricing, SettleAcceptedDeliveryStaysFree) {
+    PriceInput in = airliner737();
+    in.kind = FlightKind::Delivery;
+    in.cabins = {};
+    in.planRampFuelLb = 9000;
+    in.leaseCentsPerHour = 94000;
+    const Preview settled = settleAccepted(pricePreview(in, Rates{}), 1.5, 3000, 4100);
+    EXPECT_TRUE(settled.costs.empty());
+    EXPECT_EQ(settled.totalCents, 100000);
 }

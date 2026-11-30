@@ -134,29 +134,6 @@ TEST(Refund, RoundsToFiveDollars) {
     EXPECT_EQ(refund % 500, 0);
 }
 
-TEST(Delivery, FeeReplacesFuel) {
-    const CatalogType* b738 = shipped().type("737-800");
-    ASSERT_NE(b738, nullptr);
-    const Rates rates;
-    const Preview p = instantDeliveryPrice(*b738, 943, 146300, rates);
-    ASSERT_FALSE(p.costs.empty());
-    EXPECT_EQ(p.costs[0].category, "delivery_fee");
-    EXPECT_EQ(p.costs[0].label, "Delivery fee");
-    EXPECT_EQ(workingText(p.costs[0]), "943 nm × $8");
-    EXPECT_EQ(p.costs[0].cents, -754'500);
-    Cents sum = 0;
-    bool pilots = false;
-    for (const MoneyLine& m : p.costs) {
-        EXPECT_NE(m.category, "fuel");
-        EXPECT_NE(m.category, "flight_attendants");
-        pilots = pilots || m.category == "pilots";
-        sum += m.cents;
-    }
-    EXPECT_TRUE(pilots);
-    EXPECT_TRUE(p.income.empty());
-    EXPECT_EQ(p.totalCents, sum);
-}
-
 TEST(Reading, MissingFieldsInFormOrder) {
     SimbriefReading r;
     r.registration = "N738SX";

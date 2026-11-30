@@ -113,13 +113,15 @@ protected:
     }
 
     // N814SX's delivery flight, KBFI to KSAN. Returns its planned flight id.
-    std::int64_t planDelivery() {
+    // N814SX (a BBJ2) from KBFI to KSAN: a delivery, or a VIP flight with 20 passengers (costs to look at, D-287).
+    std::int64_t planDelivery(FlightKind kind = FlightKind::Delivery) {
         NewPlannedFlight f;
         f.airplaneId = loadFlightAirplane(db_, "N814SX")->airplaneId;
         f.originIcao = "KBFI";
         f.destinationIcao = "KSAN";
         f.flightNumber = "8";
-        f.kind = FlightKind::Delivery;
+        f.kind = kind;
+        if (kind == FlightKind::Vip) f.cabins = {{"economy", 20}};
         f.fuelPriceCentsPer100Lb = 4100;
         f.plannedAt = kPlannedAt;
         f.originRunway = "14R";
@@ -288,14 +290,8 @@ TEST_F(Settlement, DeliveryFlight) {
     EXPECT_EQ(s->logFlightId, kOut);
     EXPECT_EQ(s->arrivalIcao, "KSAN");
     EXPECT_FALSE(s->diverted);
-    EXPECT_TRUE(s->money.income.empty());
-    const Lines costs = lines(s->money.costs);
-    ASSERT_EQ(costs.size(), 5u) << ::testing::PrintToString(costs);
-    EXPECT_EQ(costs[0], "fuel -8200");
-    EXPECT_EQ(costs[1], "landing_fee -660");
-    EXPECT_EQ(costs[2].rfind("atc -", 0), 0u);
-    EXPECT_EQ(costs[3], "pilots -1420");       // 2 x $250 (VIP crew) x 2.843 h
-    EXPECT_EQ(costs[4], "maintenance -855");   // $300 x 2.843 h
+    EXPECT_EQ(lines(s->money.income), (Lines{"self_delivery_bonus 1000"}));  // free, with the bonus (D-287)
+    EXPECT_TRUE(s->money.costs.empty());
 
     EXPECT_EQ(count("flight"), 1);
     EXPECT_EQ(count("planned_flight"), 0);
@@ -305,15 +301,15 @@ TEST_F(Settlement, DeliveryFlight) {
     EXPECT_EQ(integer("SELECT fuel_on_board_lb FROM airplane WHERE registration = 'N814SX'"), 9400);
     EXPECT_EQ(integer("SELECT awaiting_delivery FROM airplane WHERE registration = 'N814SX'"), 0);
     EXPECT_EQ(cashCents(db_) - cashBefore, s->money.totalCents);
-    EXPECT_EQ(count("flight_money_line"), 5);
-    EXPECT_EQ(integer("SELECT COUNT(*) FROM ledger_line WHERE posted_at = '2026-11-23T13:20:41Z'"), 5);
+    EXPECT_EQ(count("flight_money_line"), 1);
+    EXPECT_EQ(integer("SELECT COUNT(*) FROM ledger_line WHERE posted_at = '2026-11-23T13:20:41Z'"), 1);
     EXPECT_EQ(text("SELECT block_out_at || ' ' || block_in_at || ' ' || fuel_on_record_lb || ' ' || fuel_out_lb ||"
                    " ' ' || fuel_in_lb || ' ' || COALESCE(origin_runway, '-') FROM flight"),
               "2026-11-23T10:30:05Z 2026-11-23T13:20:41Z 0 20000 9400 14R");
 }
 
 TEST_F(Settlement, FuelAddedNotBurned) {
-    const auto id = planDelivery();
+    const auto id = planDelivery(FlightKind::Vip);
     ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 12000 WHERE registration = 'N814SX'"));
     writeLog({blockOut(kOut, id, 18000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
     std::string error;
@@ -325,7 +321,7 @@ TEST_F(Settlement, FuelAddedNotBurned) {
 
 // A $0 fuel line is shown but never posted: the ledger holds no $0 lines.
 TEST_F(Settlement, NoFuelPostedWhenNoneWasAdded) {
-    const auto id = planDelivery();
+    const auto id = planDelivery(FlightKind::Vip);
     ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 12000 WHERE registration = 'N814SX'"));
     writeLog({blockOut(kOut, id, 11800), blockIn(kOut, kIn, kSanLat, kSanLon, 3000)});
     std::string error;
@@ -706,7 +702,7 @@ TEST_F(Settlement, NearestAirportAndHours) {
 }
 
 TEST_F(Settlement, LedgerTextForFlightLines) {
-    const auto id = planDelivery();
+    const auto id = planDelivery(FlightKind::Vip);
     writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
     std::string error;
     ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
@@ -719,7 +715,7 @@ TEST_F(Settlement, LedgerTextForFlightLines) {
 }
 
 TEST_F(Settlement, ListFlightsReadsLinesBack) {
-    const auto id = planDelivery();
+    const auto id = planDelivery(FlightKind::Vip);
     writeLog({blockOut(kOut, id, 20000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
     std::string error;
     const auto s = settleIfFlown(db_, dir_, Rates{}, &error);
@@ -731,7 +727,7 @@ TEST_F(Settlement, ListFlightsReadsLinesBack) {
     EXPECT_EQ(f.flightNumber, "8");
     EXPECT_EQ(f.registration, "N814SX");
     EXPECT_EQ(f.typeCode, "737-800 BBJ2");
-    EXPECT_EQ(f.kind, "delivery");
+    EXPECT_EQ(f.kind, "vip");
     EXPECT_EQ(f.origin, "KBFI");
     EXPECT_EQ(f.plannedDestination, "KSAN");
     EXPECT_EQ(f.arrival, "KSAN");
@@ -786,7 +782,7 @@ void copyFixture(const fs::path& dir, std::int64_t id) { test::copyFixtureAs(tes
 }  // namespace
 
 TEST_F(Settlement, WritesMeasurementsInTheTransaction) {
-    copyFixture(dir_, planDelivery());
+    copyFixture(dir_, planDelivery(FlightKind::Vip));
     std::string error;
     ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
     const auto stored = loadMeasurements(db_);
@@ -811,7 +807,7 @@ TEST_F(Settlement, WritesMeasurementsInTheTransaction) {
 
 // D-262: the runway and touchdown spot are stored; NULL stays NULL.
 TEST_F(Settlement, LandingSpotRoundTrip) {
-    copyFixture(dir_, planDelivery());
+    copyFixture(dir_, planDelivery(FlightKind::Vip));
     std::string error;
     ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
     FlightMeasurements m = loadMeasurements(db_).at(kFixtureFlight);
@@ -834,7 +830,7 @@ TEST_F(Settlement, LandingSpotRoundTrip) {
 
 // The money, fuel and block time on a real log (review 6.1): catches a block event field renamed in the writer.
 TEST_F(Settlement, RealLogSettlesTheMoneyFuelAndTimes) {
-    copyFixture(dir_, planDelivery());
+    copyFixture(dir_, planDelivery(FlightKind::Vip));
     std::string error;
     const auto settled = settleIfFlown(db_, dir_, Rates{}, &error);
     ASSERT_TRUE(settled.has_value()) << error;
@@ -858,7 +854,7 @@ TEST_F(Settlement, RealLogSettlesTheMoneyFuelAndTimes) {
 // Some errors (a full disk, an I/O error) make SQLite roll back the whole transaction from inside the debrief's
 // savepoint. Settlement must then fail, not go on writing money line by line in autocommit (review 1.3).
 TEST_F(Settlement, TransactionLostInsideTheDebriefPostsNothing) {
-    copyFixture(dir_, planDelivery());
+    copyFixture(dir_, planDelivery(FlightKind::Vip));
     ASSERT_TRUE(db_.exec("CREATE TEMP TRIGGER lose_tx BEFORE INSERT ON flight_landing BEGIN"
                          " SELECT RAISE(ROLLBACK, 'test'); END;"));
     const auto linesBefore = count("ledger_line");
@@ -873,7 +869,7 @@ TEST_F(Settlement, TransactionLostInsideTheDebriefPostsNothing) {
 // D-160, D-200: check 2's window moved to the transition altitude for new flights; a stored measurement is never
 // measured again, so an old flight keeps the value it was settled with.
 TEST_F(Settlement, StoredMeasurementIsNotRemeasured) {
-    copyFixture(dir_, planDelivery());
+    copyFixture(dir_, planDelivery(FlightKind::Vip));
     std::string error;
     ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
     // As an older BlockTime would have measured it (to 10,000 ft).
@@ -900,7 +896,7 @@ TEST_F(Settlement, SkipsAreStoredWithTheirReason) {
 
 TEST_F(Settlement, DebriefFailureStillSettles) {
     // The debrief is extra; the money isn't: a debrief that can't be written leaves the flight settled without one.
-    copyFixture(dir_, planDelivery());
+    copyFixture(dir_, planDelivery(FlightKind::Vip));
     ASSERT_TRUE(db_.exec("CREATE TRIGGER no_landing BEFORE INSERT ON flight_landing BEGIN"
                          " SELECT RAISE(ABORT, 'test'); END;"));
     std::string error;
@@ -925,7 +921,7 @@ TEST_F(Settlement, MalformedFieldStillMeasures) {
 }
 
 TEST_F(Settlement, ReviewStoredOnce) {
-    copyFixture(dir_, planDelivery());
+    copyFixture(dir_, planDelivery(FlightKind::Vip));
     std::string error;
     ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
     StoredReview r{"A tidy flight.", "Firm at 591 fpm.", "Levelled at FL360 as cleared.", "claude-opus-5-5",
@@ -946,7 +942,7 @@ TEST_F(Settlement, ReviewStoredOnce) {
 
 // D-236: the flight_accepted marker and its snapshots before block_out don't change what settles.
 TEST_F(Settlement, IgnoresAcceptedLines) {
-    const auto id = planDelivery();
+    const auto id = planDelivery(FlightKind::Vip);
     const std::string marker = line("flight_accepted", R"({"planned_flight_id":)" + std::to_string(id) +
                                                            R"(,"planned_at":"2026-11-23T10:00:00Z","registration":)"
                                                            R"("N814SX","origin":"KBFI","destination":"KSAN",)"
@@ -959,9 +955,10 @@ TEST_F(Settlement, IgnoresAcceptedLines) {
     ASSERT_TRUE(s.has_value()) << error;
     EXPECT_EQ(s->logFlightId, kOut);
     const Lines costs = lines(s->money.costs);
-    ASSERT_EQ(costs.size(), 5u) << ::testing::PrintToString(costs);
+    ASSERT_FALSE(costs.empty());
     EXPECT_EQ(costs[0], "fuel -8200");
-    EXPECT_EQ(costs[3], "pilots -1420");
+    EXPECT_NE(std::find(costs.begin(), costs.end(), "pilots -1420"), costs.end())  // 2 × $250 (VIP crew) × 2.843 h
+        << ::testing::PrintToString(costs);
 }
 
 // D-222: what settles is what was shown. Only crew, maintenance and fuel are worked out again, at the locked rates.
@@ -1308,8 +1305,9 @@ TEST_F(Settlement, SettledMoneyMismatchFallsBack) {
     EXPECT_EQ(m.money.totalCents, f.totalCents);  // the ledger's, never re-worked amounts
 }
 
-TEST_F(Settlement, SettledMoneyDeliveryLoss) {
-    // A delivery with a plan and an acceptance: no fares, a loss.
+// Review Focus 4 (milestone 18): a delivery accepted on the dispatch report, then flown, settles to the bonus only,
+// with no fuel line, and its summary rebuilds (D-287, D-294).
+TEST_F(Settlement, SettledMoneyDeliveryBonus) {
     const auto id = planDelivery();
     SimbriefPlan p;
     p.requestId = "r1";
@@ -1331,9 +1329,9 @@ TEST_F(Settlement, SettledMoneyDeliveryLoss) {
     ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
     const SettledMoney m = settledMoney(db_, viewOf(db_, kOut));
     EXPECT_TRUE(m.workings);
-    EXPECT_TRUE(ring(m.money).loss);
-    for (const BoardRow& r : boardRows(m.money)) EXPECT_NE(r.tone, BoardRow::Tone::Income);
-    const SettledChange* profit = change(m, "profit");
-    ASSERT_NE(profit, nullptr);  // 2:50 flown against 2:30 planned
-    EXPECT_TRUE(profit->tag.starts_with("−$")) << profit->tag;
+    EXPECT_EQ(lines(m.money.income), (Lines{"self_delivery_bonus 1000"}));
+    EXPECT_TRUE(m.money.costs.empty());
+    EXPECT_EQ(m.money.totalCents, 100000);
+    EXPECT_FALSE(ring(m.money).loss);
+    EXPECT_EQ(change(m, "profit"), nullptr);  // 2:50 flown against 2:30 planned changes nothing
 }

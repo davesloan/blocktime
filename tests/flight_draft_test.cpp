@@ -64,7 +64,7 @@ TEST(Draft, SwitchingKindKeepsEachKindsRoll) {
     EXPECT_EQ(rolls.calls, 2u);
 }
 
-TEST(Draft, DeliveryPreviewIsALoss) {
+TEST(Draft, DeliveryPreviewIsTheBonus) {  // D-287
     db::Database db = test::testAirline();
     Rolls rolls;
     FlightDraft d = draftFor(db, "N814SX", rolls);
@@ -73,8 +73,10 @@ TEST(Draft, DeliveryPreviewIsALoss) {
     d.setDestination(checkDestination(db, d.airplane(), "KSAN"));
     const auto p = d.preview();
     ASSERT_TRUE(p.has_value());
-    EXPECT_TRUE(p->income.empty());
-    EXPECT_LT(p->totalCents, 0);
+    ASSERT_EQ(p->income.size(), 1u);
+    EXPECT_EQ(p->income[0].category, "self_delivery_bonus");
+    EXPECT_TRUE(p->costs.empty());
+    EXPECT_EQ(p->totalCents, 100000);
     EXPECT_TRUE(d.loads().cabins.empty());
     EXPECT_EQ(rolls.calls, 0u);
 }

@@ -75,12 +75,12 @@ protected:
 
 }  // namespace
 
-TEST(AirlineDb, EmptyDatabaseMigratesTo15) {
+TEST(AirlineDb, EmptyDatabaseMigratesTo16) {
     db::Database d = db::Database::openInMemory();
     std::string error;
     EXPECT_TRUE(migrateAirlineDatabase(d, &error)) << error;
-    EXPECT_EQ(d.userVersion(), 15);
-    EXPECT_EQ(kAirlineSchemaVersion, 15);
+    EXPECT_EQ(d.userVersion(), 16);
+    EXPECT_EQ(kAirlineSchemaVersion, 16);
     for (const char* table : {"accepted_breakdown", "accepted_line", "accepted_line_quantity",
                               "planned_flight_acceptance", "flight_acceptance"}) {
         EXPECT_TRUE(hasTable(d, table)) << table;
@@ -925,7 +925,7 @@ TEST(AirlineDb, Migration15RenamesHandling) {
     std::string error;
     ASSERT_TRUE(migrateAirlineDatabaseTo(d, 14, &error)) << error;
     auto before = snapshot(d);
-    ASSERT_TRUE(migrateAirlineDatabase(d, &error)) << error;
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 15, &error)) << error;
     EXPECT_EQ(d.userVersion(), 15);
     db::Statement q(d, "SELECT label FROM ledger_category WHERE code = 'handling'");
     ASSERT_TRUE(q.next());

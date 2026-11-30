@@ -700,7 +700,8 @@ protected:
         f.originIcao = "KBFI";
         f.destinationIcao = "KSAN";
         f.flightNumber = "8";
-        f.kind = FlightKind::Delivery;
+        f.kind = FlightKind::Vip;  // a VIP flight, so its money has costs to show (a delivery is only its bonus, D-287)
+        f.cabins = {{"economy", 20}};
         f.fuelPriceCentsPer100Lb = 4100;
         f.plannedAt = kLivePlannedAt;
         std::string error;
@@ -1095,22 +1096,22 @@ TEST_F(LiveFlight, FlightListRowsFromDatabaseAndTrackFromLog) {
     EXPECT_EQ(list.data(i, FlightListModel::RegistrationRole).toString(), "N814SX");
     EXPECT_EQ(list.data(i, FlightListModel::BlockTextRole).toString(), "2:50");
     EXPECT_EQ(list.data(i, FlightListModel::FuelUsedLbRole).toInt(), 10600);
-    EXPECT_LT(list.data(i, FlightListModel::TotalCentsRole).toLongLong(), 0);  // a delivery is a loss
-    EXPECT_TRUE(list.data(i, FlightListModel::TotalTextRole).toString().startsWith("-$"));
+    EXPECT_GT(list.data(i, FlightListModel::TotalCentsRole).toLongLong(), 0);
+    EXPECT_TRUE(list.data(i, FlightListModel::TotalTextRole).toString().startsWith("$"));
     EXPECT_GT(list.track(0).path().size(), 2);  // the logged telemetry, not just the two airports
     EXPECT_GT(list.data(i, FlightListModel::DistanceNmRole).toDouble(), 0.0);
 
     const QVariantMap summary = list.summary(0);
     EXPECT_EQ(summary["title"].toString(), QString::fromUtf8("XLY8 · KBFI → KSAN"));
-    EXPECT_EQ(summary["routeText"].toString(), QString::fromUtf8("N814SX · 737-800 BBJ2 · Delivery flight"));
+    EXPECT_EQ(summary["routeText"].toString(), QString::fromUtf8("N814SX · 737-800 BBJ2 · VIP airliner"));
     EXPECT_EQ(summary["blockText"].toString(), "2:50");
     EXPECT_EQ(summary["fuelText"].toString(), "10,600 lb used");
-    EXPECT_TRUE(summary["income"].toList().isEmpty());
+    EXPECT_EQ(summary["income"].toList().size(), 1);
     const QVariantList costs = summary["costs"].toList();
-    ASSERT_EQ(costs.size(), 5);
+    ASSERT_FALSE(costs.isEmpty());
     EXPECT_EQ(costs[0].toMap()["label"].toString(), "Fuel");
     EXPECT_EQ(costs[0].toMap()["amount"].toString(), "-$8,200");
-    EXPECT_TRUE(summary["totalText"].toString().startsWith("-$"));
+    EXPECT_FALSE(summary["totalText"].toString().startsWith("-$"));
     EXPECT_EQ(list.rowOf(kLiveOut), 0);
     EXPECT_EQ(list.rowOf("nope"), -1);
 }
@@ -3909,17 +3910,22 @@ TEST_F(Dispatch, CancelGoesBackToEmpty) {
     EXPECT_FALSE(target_.get().has_value());
 }
 
-// Review Focus 4: a delivery flight's report is a loss: no fares row, the ring is the costs, "Loss" in the centre.
-TEST_F(Dispatch, DeliveryIsALoss) {
+// A delivery flight's report is its bonus alone (D-287): one income row, no costs, a profit.
+TEST_F(Dispatch, DeliveryIsTheBonus) {
     ASSERT_TRUE(db_.exec("UPDATE airplane SET awaiting_delivery = 1 WHERE registration = 'N814SX'"));
     auto y = your();
     auto d = dispatchOn(*y);
     dispatchAndImport(*d);
-    for (const QVariant& r : d->boardRows()) EXPECT_NE(r.toMap().value("tone").toString(), "income");
-    EXPECT_EQ(d->boardRows().last().toMap().value("tone").toString(), "loss");
-    EXPECT_TRUE(d->ring().value("loss").toBool());
-    EXPECT_EQ(d->centerLabel(), "Loss");
-    EXPECT_EQ(d->centerTone(), "loss");
+    int income = 0;
+    for (const QVariant& r : d->boardRows()) {
+        const QString tone = r.toMap().value("tone").toString();
+        EXPECT_NE(tone, "cost");
+        income += tone == "income";
+    }
+    EXPECT_EQ(income, 1);
+    EXPECT_EQ(d->boardRows().last().toMap().value("tone").toString(), "profit");
+    EXPECT_FALSE(d->ring().value("loss").toBool());
+    EXPECT_EQ(d->centerLabel(), "Profit");
 }
 
 TEST_F(Dispatch, SelectShowsTheWorking) {
@@ -4115,13 +4121,14 @@ TEST_F(LiveFlight, SummaryHasReadoutsProgressAndMilestones) {
     EXPECT_EQ(progress["shareText"].toString(), "+2.8");
     EXPECT_EQ(progress["slotText"].toString(), "slot 3 at 10 h");
     EXPECT_FALSE(progress["cashText"].toString().isEmpty());
-    EXPECT_TRUE(progress["resultText"].toString().startsWith(QString::fromUtf8("−$"))) << progress["resultText"].toString().toStdString();
-    EXPECT_EQ(progress["resultTone"].toString(), "loss");
+    EXPECT_TRUE(progress["resultText"].toString().startsWith("+$")) << progress["resultText"].toString().toStdString();
+    EXPECT_EQ(progress["resultTone"].toString(), "income");
     EXPECT_EQ(s["milestones"].toStringList(), QStringList{"First arrival at KSAN"});
 }
 
 TEST_F(LiveFlight, SummaryMoneyRowsCarryTags) {
     // Accepted at the plan's 2:50 block; flown 10,236 s, so maintenance ($300 / h) costs $5 more.
+    // A VIP flight with fares, the profit in the ring's centre.
     const PlannedFlightView v = *currentPlannedFlight(db_);
     std::string error;
     ASSERT_TRUE(acceptPlannedFlight(db_, v.id, pricePreview(priceInput(v), Rates{}), "2026-11-22T10:10:00Z", false,
@@ -4137,12 +4144,12 @@ TEST_F(LiveFlight, SummaryMoneyRowsCarryTags) {
     ASSERT_FALSE(rows.isEmpty());
     EXPECT_EQ(rowWithId(rows, "maintenance")["tag"].toString(), "+$5");
     EXPECT_EQ(rowWithId(rows, "fuel")["tag"].toString(), "");
-    EXPECT_TRUE(money["ring"].toMap()["loss"].toBool());  // a delivery
+    EXPECT_FALSE(money["ring"].toMap()["loss"].toBool());
     const QVariantMap mx = money["details"].toMap()["maintenance"].toMap();
     EXPECT_EQ(mx["label"].toString(), "Maintenance");
     EXPECT_FALSE(mx["lines"].toStringList().isEmpty());
     EXPECT_TRUE(mx["note"].toString().endsWith("1 minute longer than planned")) << mx["note"].toString().toStdString();
-    EXPECT_EQ(money["centers"].toMap()[""].toMap()["label"].toString(), "Loss");
+    EXPECT_EQ(money["centers"].toMap()[""].toMap()["label"].toString(), "Profit");
     EXPECT_EQ(money["centers"].toMap()["pilots"].toMap()["label"].toString(), "Pilots");
     EXPECT_TRUE(money["hint"].toString().contains("amber"));
 }

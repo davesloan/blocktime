@@ -93,12 +93,12 @@ TEST(SettleAccepted, ThirdPilotOverEightHours) {
     EXPECT_DOUBLE_EQ(find(settled, "pilots")->quantities.at(1).value, 3);
 }
 
-TEST(SettleAccepted, AddsAMissingFuelLine) {
+// D-294: a missing fuel line stays missing (only a free delivery lacks one, and it must stay free).
+TEST(SettleAccepted, NoMissingFuelLineAdded) {
     Preview accepted = pricePreview(passengers(), Rates{});
     std::erase_if(accepted.costs, [](const MoneyLine& m) { return m.category == "fuel"; });
     const Preview settled = settleAccepted(accepted, 1.8, 800, 4100);
-    ASSERT_NE(find(settled, "fuel"), nullptr);
-    EXPECT_EQ(find(settled, "fuel")->cents, -33000);  // 800 lb × $41 / 100 lb = $328, to $5
+    EXPECT_EQ(find(settled, "fuel"), nullptr);
 }
 
 TEST(Working, HoursTwoDecimals) {
@@ -141,9 +141,9 @@ TEST(Board, RowsAndText) {
     EXPECT_EQ(boardValue(876000, BoardRow::Tone::Profit), "$8,760");
 }
 
-TEST(Board, DeliveryHasNoFaresAndALoss) {
+// A flight with nobody aboard has no fares and a loss.
+TEST(Board, EmptyFlightHasNoFaresAndALoss) {
     PriceInput in = vip();
-    in.kind = FlightKind::Delivery;
     in.cabins = {};
     const std::vector<BoardRow> rows = boardRows(pricePreview(in, Rates{}));
     for (const BoardRow& r : rows) EXPECT_NE(r.tone, BoardRow::Tone::Income) << r.id;
@@ -170,8 +170,7 @@ TEST(Ring, ProfitCircleIsTheFares) {
 
 TEST(Ring, LossCircleIsTheCosts) {
     PriceInput in = vip();
-    in.kind = FlightKind::Delivery;
-    in.cabins = {};
+    in.cabins = {};  // nobody aboard
     const Ring r = ring(pricePreview(in, Rates{}));
     EXPECT_TRUE(r.loss);
     for (const RingSlice& s : r.slices) EXPECT_NE(s.id, "profit");

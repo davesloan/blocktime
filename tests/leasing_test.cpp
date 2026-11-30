@@ -157,31 +157,6 @@ TEST_F(Leasing, FinNumberIsTheTailAndFlightNumberIsKept) {
     EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'aft'"), 9803);
 }
 
-TEST_F(Leasing, InstantDeliveryPostsItsLines) {
-    LeaseRequest r = b738("N738SX", "1_1", d(2026, 11, 22));
-    r.instantDeliveryIcao = "KSAN";
-    lease(r);
-    const AirplaneView a = listAirplanes(db_)[0];
-    EXPECT_EQ(a.locationIcao, "KSAN");
-    EXPECT_FALSE(a.awaitingDelivery);
-    EXPECT_EQ(a.fuelOnBoardLb, 0);
-    EXPECT_EQ(count("SELECT COUNT(*) FROM instant_delivery"), 1);
-
-    const auto distance = airportDistanceNm(db_, "KBFI", "KSAN");
-    ASSERT_TRUE(distance.has_value());
-    const Preview price = instantDeliveryPrice(*catalog_.type("737-800"), *distance, 146300, rates_);
-    EXPECT_EQ(count("SELECT COUNT(*) FROM instant_delivery_line"), static_cast<std::int64_t>(price.costs.size()));
-    EXPECT_EQ(count("SELECT SUM(l.amount_cents) FROM ledger_line l JOIN instant_delivery_line USING (ledger_line_id)"),
-              price.totalCents);
-    EXPECT_EQ(count("SELECT COUNT(*) FROM ledger_line WHERE category = 'delivery_fee'"), 1);
-    EXPECT_EQ(cashCents(db_), 500'000'000 - 23'500'000 + price.totalCents);
-    bool feeLine = false;
-    for (const LedgerView& line : listLedger(db_)) {
-        feeLine = feeLine || line.text == "N738SX instant delivery KBFI–KSAN · Delivery fee";
-    }
-    EXPECT_TRUE(feeLine);
-}
-
 // Review Focus 4: delivering to the factory itself costs nothing and the plane is delivered there.
 TEST_F(Leasing, InstantDeliveryToFactoryIsFree) {
     LeaseRequest r = b738("N738SX", "1_1", d(2026, 11, 22));
