@@ -49,6 +49,8 @@ struct TelemetrySample {
     std::int32_t lightLanding;       // LIGHT LANDING, bool: the 777's and the 737's fixed landing lights
     std::int32_t seatBeltSign;       // CABIN SEATBELTS ALERT SWITCH, bool: follows the 777's switch, not the 737's
     double gearExtended;             // GEAR TOTAL PCT EXTENDED, "percent" unit but reads 0 to 1 (1 = down)
+    double windDirDeg;               // AMBIENT WIND DIRECTION, degrees (true): the wind on final in the log (D-267)
+    double windKt;                   // AMBIENT WIND VELOCITY, knots
     char title[256];            // TITLE, string256
     char atcId[64];              // ATC ID, string64 (tail number)
 };
@@ -86,6 +88,8 @@ inline constexpr SimVarSpec kTelemetryVars[] = {
     {"LIGHT LANDING", "bool", VarType::Int32, 0.0f},
     {"CABIN SEATBELTS ALERT SWITCH", "bool", VarType::Int32, 0.0f},
     {"GEAR TOTAL PCT EXTENDED", "percent", VarType::Float64, 0.01f},  // 0 to 1, so a fine epsilon
+    {"AMBIENT WIND DIRECTION", "degrees", VarType::Float64, 1.0f},
+    {"AMBIENT WIND VELOCITY", "knots", VarType::Float64, 1.0f},
     {"TITLE", nullptr, VarType::String256, 0.0f},
     {"ATC ID", nullptr, VarType::String64, 0.0f},
 };

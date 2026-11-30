@@ -5,6 +5,7 @@
 #include "telemetry_json.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <string>
 
@@ -78,6 +79,8 @@ nlohmann::json toJson(const TelemetrySample& s) {
         {"mach", s.mach},
         {"flaps_te_pct", s.flapsTrailingPct},
         {"flaps_handle", s.flapsHandleIndex},
+        {"wind_dir_deg", std::lround(s.windDirDeg)},  // D-267: whole degrees and knots are plenty
+        {"wind_kt", std::lround(s.windKt)},
         {"title", std::string(simString(s.title, sizeof(s.title)))},
         {"atc_id", std::string(simString(s.atcId, sizeof(s.atcId)))},
     };
@@ -110,6 +113,8 @@ TelemetrySample telemetryFromJson(const nlohmann::json& d) {
     s.mach = number(d, "mach");
     s.flapsTrailingPct = number(d, "flaps_te_pct");
     s.flapsHandleIndex = static_cast<std::int32_t>(number(d, "flaps_handle"));
+    s.windDirDeg = number(d, "wind_dir_deg");  // 0 on a line from before 0.21.0
+    s.windKt = number(d, "wind_kt");
     copyString(s.title, sizeof(s.title), text(d, "title"));
     copyString(s.atcId, sizeof(s.atcId), text(d, "atc_id"));
     return s;

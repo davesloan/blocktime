@@ -141,3 +141,27 @@ TEST(TelemetryJson, BlockEventsRoundTrip) {
     EXPECT_FALSE(blockEventFromJson("block_out_refused", {{"time", "2026-11-25T18:43:04.053Z"}}));
     EXPECT_FALSE(blockEventFromJson("block_out", {{"flight_id", "x"}, {"time", "not a time"}}));
 }
+
+// D-267: the sim's wind at 1 Hz, so the log shows how it changed on final.
+TEST(TelemetryJson, CarriesTheWind) {
+    TelemetrySample s{};
+    s.windDirDeg = 203.4;
+    s.windKt = 9.3;
+    const nlohmann::json j = toJson(s);
+    EXPECT_EQ(j.at("wind_dir_deg"), 203);
+    EXPECT_EQ(j.at("wind_kt"), 9);
+    const TelemetrySample r = telemetryFromJson(j);
+    EXPECT_DOUBLE_EQ(r.windDirDeg, 203);
+    EXPECT_DOUBLE_EQ(r.windKt, 9);
+}
+
+// Review Focus 5: a 0.20 telemetry line has no wind; it reads as 0 and doesn't throw.
+TEST(TelemetryJson, OldLineHasNoWind) {
+    const nlohmann::json old = nlohmann::json::parse(
+        R"({"alt_agl_ft":3.9,"alt_ft":17.0,"alt_ind_ft":20.0,"atc_id":"N771CR","beacon":true,"engines":2,)"
+        R"("fuel_lb":50079.0,"gs_kt":0.0,"lat":27.97,"lon":-82.53,"mach":0.0,"on_ground":true,"title":"PMDG 777-300ER"})");
+    const TelemetrySample r = telemetryFromJson(old);
+    EXPECT_DOUBLE_EQ(r.windDirDeg, 0);
+    EXPECT_DOUBLE_EQ(r.windKt, 0);
+    EXPECT_DOUBLE_EQ(r.fuelTotalLb, 50079.0);
+}

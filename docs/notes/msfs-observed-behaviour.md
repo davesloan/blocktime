@@ -3,6 +3,13 @@
 These facts come from BlockTime Recorder logs. Each entry says when and with what it was seen. Add new
 observations at the top.
 
+## Unverified until the first flight on 0.21.0: the wind in telemetry (D-267)
+
+BlockTime 0.21.0 adds `AMBIENT WIND DIRECTION` (degrees, true) and `AMBIENT WIND VELOCITY` (knots) to the 1 Hz
+telemetry request, logged as `wind_dir_deg` and `wind_kt`. The touchdown's fast definition already read both (its
+`wind_dir_deg` / `wind_kt` look right on the logged touchdowns), so the units are expected to match. Check on the first
+flight that the telemetry values move with the weather and agree with the touchdown line, then replace this entry.
+
 ## 2026-11-29: runway thresholds read, ENABLE is always 0 (0.20.0, D-262, D-266)
 
 Seen on the first flights on 0.20.0 (KSAN → MMSD, KMEM → KTPA, KTPA → MMUN). The `DEF_THRESHOLDS` request in
