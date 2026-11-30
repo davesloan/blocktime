@@ -12,26 +12,45 @@ landing_per_1000lb_mlw: 4.50
 cargo_handling_per_1000lb: 40
 flight_attendant_per_hour: 55       # each
 
-# Rates that differ by size: narrowbody is the 737 family, widebody the 777.
-narrowbody: { gate: 300, handling: 900, atc_per_nm: 1.00, pilot_per_hour: 200, maintenance_per_hour: 300 }
-widebody:   { gate: 900, handling: 2800, atc_per_nm: 2.00, pilot_per_hour: 300, maintenance_per_hour: 700 }
+# Rates that differ by size: narrowbody is the 737 family, widebody the 777. `handling` is the ground crew, per turn.
+# Freighters' cargo is per 100 lb: freighter_cargo_base_per_100lb + freighter_cargo_per_100lb_per_nm x distance
+# (small freighters fly express parcels at a premium, big ones bulk freight, D-285).
+narrowbody:
+  gate: 300
+  handling: 900
+  atc_per_nm: 1.00
+  pilot_per_hour: 200
+  maintenance_per_hour: 300
+  freighter_cargo_base_per_100lb: 42
+  freighter_cargo_per_100lb_per_nm: 0.042
+widebody:
+  gate: 900
+  handling: 7500
+  atc_per_nm: 2.00
+  pilot_per_hour: 300
+  maintenance_per_hour: 2500
+  freighter_cargo_base_per_100lb: 29
+  freighter_cargo_per_100lb_per_nm: 0.029
 
 catering_per_passenger: { under_3h: 5, 3h_to_8h: 15, 8h_and_over: 35 }   # by block time
 
 # Passenger fares: economy_base + economy_per_nm x great-circle distance, per passenger.
-fares: { economy_base: 90, economy_per_nm: 0.075, business_times_economy: 3, first_times_economy: 5 }
+fares: { economy_base: 90, economy_per_nm: 0.10, business_times_economy: 3, first_times_economy: 5 }
 
 # Executive jets (the BBJ2). VIP airliner fares are per seat sold; the crew and catering rates apply to charters too.
 vip:
-  fare_base: 180
-  fare_per_nm: 0.48
+  fare_base: 300
+  fare_per_nm: 0.45
   pilot_per_hour: 250
   flight_attendant_per_hour: 75
   flight_attendants_times: 3        # three times the FAA minimum crew
   catering_times: 2                 # twice the airline catering rate
 
 # Charters bill by block hour, with a minimum, and pay GA services instead of a gate and handling.
-charter: { per_hour: 7500, min_hours: 2, ga_services: 1500 }
+charter: { per_hour: 12500, min_hours: 2, ga_services: 1500 }
 
-# Cargo, per 100 lb: base_per_100lb + per_100lb_per_nm x distance.
+# Belly cargo on passenger flights, per 100 lb: base_per_100lb + per_100lb_per_nm x distance.
 cargo: { base_per_100lb: 15, per_100lb_per_nm: 0.028 }
+
+# A delivery flight flown yourself has no costs; its only line is this bonus, whatever its distance (D-287).
+self_delivery_bonus: 1000

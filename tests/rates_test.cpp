@@ -44,8 +44,8 @@ TEST(Rates, RepoFileMatchesTheDefaults) {
     EXPECT_EQ(rates->narrowbody, d.narrowbody);
     EXPECT_EQ(rates->widebody, d.widebody);
     EXPECT_EQ(rates->catering, d.catering);
-    EXPECT_EQ(rates->economyPerNm, 0.075);
-    EXPECT_EQ(rates->vipFarePerNm, 0.48);
+    EXPECT_EQ(rates->economyPerNm, 0.10);
+    EXPECT_EQ(rates->vipFarePerNm, 0.45);
     EXPECT_EQ(rates->cargoPer100LbPerNm, 0.028);
     EXPECT_EQ(*rates, d);  // every field, including the ones not named above
 }
@@ -70,4 +70,29 @@ TEST(Rates, FuelPriceKeepsCents) {
     const auto rates = loadRates(writeTemp(text), &error);
     ASSERT_TRUE(rates) << error;
     EXPECT_EQ(rates->fuelPer100Lb, 4150);
+}
+
+TEST(Rates, MilestoneEighteenValues) {
+    const Rates r;
+    EXPECT_EQ(r.economyPerNm, 0.10);
+    EXPECT_EQ(r.widebody.handling, 7500);
+    EXPECT_EQ(r.widebody.maintenancePerHour, 2500);
+    EXPECT_EQ(r.vipFareBase, 300);
+    EXPECT_EQ(r.vipFarePerNm, 0.45);
+    EXPECT_EQ(r.charterPerHour, 12500);
+    EXPECT_EQ(r.narrowbody.freighterCargoBasePer100Lb, 42);
+    EXPECT_EQ(r.narrowbody.freighterCargoPer100LbPerNm, 0.042);
+    EXPECT_EQ(r.widebody.freighterCargoBasePer100Lb, 29);
+    EXPECT_EQ(r.widebody.freighterCargoPer100LbPerNm, 0.029);
+    EXPECT_EQ(r.selfDeliveryBonus, 1000);
+}
+
+TEST(Rates, MissingSelfDeliveryBonusNamed) {
+    std::string text = repoRates();
+    const auto at = text.find("self_delivery_bonus:");
+    ASSERT_NE(at, std::string::npos);
+    text.replace(at, std::string("self_delivery_bonus:").size(), "delivery_bonus:");
+    std::string error;
+    EXPECT_FALSE(loadRates(writeTemp(text), &error));
+    EXPECT_NE(error.find("missing self_delivery_bonus"), std::string::npos) << error;
 }

@@ -26,7 +26,9 @@ bool family(YamlReader& r, const YAML::Node& root, const char* key, FamilyRates&
     YAML::Node m;
     return section(r, root, key, m) && r.number(m, "gate", f.gate) && r.number(m, "handling", f.handling) &&
            r.number(m, "atc_per_nm", f.atcPerNm) && r.number(m, "pilot_per_hour", f.pilotPerHour) &&
-           r.number(m, "maintenance_per_hour", f.maintenancePerHour);
+           r.number(m, "maintenance_per_hour", f.maintenancePerHour) &&
+           r.number(m, "freighter_cargo_base_per_100lb", f.freighterCargoBasePer100Lb) &&
+           r.number(m, "freighter_cargo_per_100lb_per_nm", f.freighterCargoPer100LbPerNm);
 }
 
 bool parse(YamlReader& r, const YAML::Node& root, Rates& x) {
@@ -62,7 +64,8 @@ bool parse(YamlReader& r, const YAML::Node& root, Rates& x) {
         return false;
     }
     return section(r, root, "cargo", m) && r.number(m, "base_per_100lb", x.cargoBasePer100Lb) &&
-           r.number(m, "per_100lb_per_nm", x.cargoPer100LbPerNm);
+           r.number(m, "per_100lb_per_nm", x.cargoPer100LbPerNm) &&
+           r.number(root, "self_delivery_bonus", x.selfDeliveryBonus);
 }
 
 }  // namespace
