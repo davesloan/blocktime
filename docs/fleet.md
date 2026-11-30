@@ -130,6 +130,7 @@ Opened by Manage. Layout as `3-aircraft-screen.html` B.
 **Right: four cards**, each saying where its values come from:
 
 - **Layout** (catalog): the layout's name, seats per class, the holds' total and each hold's maximum, drawn as a bar.
+  (The 777-300ER Standard is 12 first, 42 business, 316 economy from 0.21.0, D-269.)
 - **Weights** (SimBrief, with the date read): empty weight, MZFW, MTOW, MLW, max fuel, passenger and bag weight.
 - **SimBrief**: Internal ID, base type, min runway, max payload (MZFW − empty weight).
 - **Record & lease**: fuel on board, flights and hours, the monthly rate, the next charge, and the refund if returned

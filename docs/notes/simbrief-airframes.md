@@ -46,3 +46,13 @@ From Dave's SimBrief airframe, 2026-11-22. Dave checked every number in the sim'
 
   Where these live (the catalog airframe, or each airplane, copied at lease time like the seats) is decided in
   milestone 5's plan. SimBrief has no public airframe API that we know of, so they're typed in once from this page.
+
+## The 777-300ER (2026-11-29, D-269)
+
+- Dave's layout: 12 first, 42 business, 316 economy, the 370 total being SimBrief's max passengers for the airframe.
+  The shipped `data/aircraft/pmdg-777-300er.yaml` "777-300ER Standard" uses it from 0.21.0; N771CR, leased before,
+  keeps its own seats until Dave runs the one-off SQL in the 0.21.0 progress entry (settled flights keep their
+  `flight_cabin` rows).
+- PMDG's load page holds are 40,074 / 34,131 / 7,813 lb (82,018 lb), against SimBrief's 82,020 lb max cargo split
+  10:8:2 in the catalog. Dave: the totals matching is enough. Cap the layout's holds to PMDG's only if PMDG ever
+  refuses a full load.

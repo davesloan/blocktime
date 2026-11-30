@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -164,4 +165,21 @@ TEST(AircraftFiles, RequiresSimFolderBaseTypesAndFactory) {
     EXPECT_NE(parseError(replaced(kFreighter, "simbrief_base_types: [B77L]\n", "")).find("simbrief_base_types"),
               std::string::npos);
     EXPECT_NE(parseError(replaced(kFreighter, "factory: KPAE\n", "")).find("factory"), std::string::npos);
+}
+
+// D-269: Dave's 777-300ER layout, three classes, 370 seats (SimBrief's max passengers).
+TEST(AircraftFiles, Shipped777300erHasThreeClasses) {
+    const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
+    const CatalogAirframe* standard = catalog.airframe("777-300ER Standard");
+    ASSERT_NE(standard, nullptr);
+    std::map<std::string, int> seats;
+    int total = 0;
+    for (const auto& c : standard->cabins) {
+        seats[c.cabinClass] = c.seats;
+        total += c.seats;
+    }
+    EXPECT_EQ(seats["first"], 12);
+    EXPECT_EQ(seats["business"], 42);
+    EXPECT_EQ(seats["economy"], 316);
+    EXPECT_EQ(total, 370);
 }

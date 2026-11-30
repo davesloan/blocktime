@@ -18,7 +18,7 @@ factory: KPAE
 delivery_fee_per_nm: 18   # about 25 lb per nm at $0.70 per lb (D-246)
 layouts:
   - name: 777-300ER Standard
-    cabins: { business: 42, economy: 328 }      # estimate, split; the 370 total is N916SX's SimBrief max passengers
+    cabins: { first: 12, business: 42, economy: 316 }  # Dave's layout (2026-11-29); the 370 total is SimBrief's max passengers
     holds:   # N916SX's 82,020 lb max cargo, split 10:8:2 (estimate)
       - { hold: forward, share_lb: 41010, ratio: 10 }
       - { hold: aft, share_lb: 32808, ratio: 8 }
