@@ -173,3 +173,12 @@ endpoints, more than above: also `sayAs`, `getTransponder`, `setTransponder`, `a
 A recipe that doesn't depend on `getCurrentFrequencies`: now = COM1, checked against the latest ATC entry; next =
 the last handoff not yet tuned, else the airport's published frequencies on the ground or `getAirSpaceFrequencies`
 in cruise.
+
+## setVar (R13, D-277, untried)
+
+The SAPI reference appears to list `setVar` with the variable `L:SIAI_SEATBELT_LIGHT` (0 off, 1 on), which plays the
+cabin crew's matching announcement. That part of the page couldn't be read verbatim, and SayIntentions already
+announces the seat belts on its own at times (flights A and C of 2026-11-29), so BlockTime could double it.
+`tools/si-setvar.ps1` sends `GET https://apipri.sayintentions.ai/sapi/setVar?api_key=…&var=SIAI_SEATBELT_LIGHT&value=0&category=L`
+with the developer key in `X-Developer-Key`, as the other calls. Nothing in the app uses it until Dave has tried it in
+cruise and heard what one call does. Result: not yet tried (a call with the sim closed wasn't run either).

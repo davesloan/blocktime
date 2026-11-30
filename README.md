@@ -240,6 +240,15 @@ while the app is open. A month you can't pay returns the airplane (design.md §5
   nothing: the database is opened read-only, and nothing calls SayIntentions, SimBrief or Claude.
 - Use the **release** build for flights. The debug build is much heavier.
 
+### The seat-belt announcement probe
+
+`tools\si-setvar.ps1` sends one SayIntentions `setVar` (by default `L:SIAI_SEATBELT_LIGHT`, `-Value 0` or `1`) with the
+keys from `settings.json`, and prints only the HTTP status and the answer (D-277). Run it in cruise with a flight loaded:
+
+```powershell
+powershell -File tools\si-setvar.ps1 -Value 0
+```
+
 ### The debrief replay tool
 
 `blocktime-debrief.exe` runs the debrief on a flight in a saved event log, with the app's own code, so the checks and
