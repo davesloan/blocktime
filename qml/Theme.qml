@@ -107,6 +107,9 @@ QtObject {
     readonly property color arcTodTick: "#E2E8F0"       // the plan's top of descent across the arc (D-192)
     readonly property int arcTodTickWidth: 2
     readonly property int arcTodTickLength: 14
+    readonly property color arcMarkReached: good        // a TOC, step or TOD once flown (D-273)
+    readonly property int arcStepTickLength: 9          // a step climb's tick, shorter than TOC's and TOD's
+    readonly property int arcStepChevron: 5             // the step's upward chevron
     readonly property int arcMarkerSize: 20
     readonly property int arcMarkerBorder: 3
     readonly property int airportBlockWidth: 240

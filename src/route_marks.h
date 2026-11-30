@@ -39,8 +39,9 @@ public:
     // The plan's shares, in route order. A missing TOC or TOD (no plan, an old OFP) draws nothing until it's flown.
     RouteMarks(std::optional<double> tocShare, std::vector<double> stepShares, std::optional<double> todShare);
 
-    // "cruise" marks TOC reached at `share` and takes the cruise level (rounded to 1,000 ft); "descent" marks TOD
-    // reached there and drops the planned steps not flown. Other phases change nothing.
+    // "cruise" marks TOC reached at `share`; the cruise level (rounded to 1,000 ft) is taken once the airplane has
+    // settled, as after a step, since cruise can begin short of it. "descent" marks TOD reached there and drops the
+    // planned steps not flown. Other phases change nothing.
     void onPhase(std::string_view phase, double share, double altitudeFt);
 
     // A sample in cruise. Within 200 ft of the level, `share` is where the level would be left. At the level + 1,000 ft

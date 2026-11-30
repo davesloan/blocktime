@@ -281,7 +281,6 @@ Rectangle {
                 readonly property real length: Math.max(0, x2 - x0)
                 readonly property real progress: card.header.progress
                 readonly property var shares: card.header.arcShares
-                readonly property real todShare: card.header.todShare
                 // The 1% pieces flown so far, painted ahead of the glide and clipped to it.
                 readonly property int pieces: Math.min(shares.length, Math.ceil(progress * shares.length))
                 // The share shown: it glides to each sample over its one second, like the gauge needles (D-205). Only
@@ -365,14 +364,47 @@ Rectangle {
                     }
                 }
 
-                // The plan's top of descent: a short tick across the line (D-192).
-                Rectangle {
-                    visible: arc.todShare >= 0
-                    x: arc.x0 + arc.todShare * arc.length - width / 2
-                    y: arc.yEnds - height / 2
-                    width: Theme.arcTodTickWidth
-                    height: Theme.arcTodTickLength
-                    color: Theme.arcTodTick
+                // TOC, step climbs and TOD (D-192, D-273): ticks across the line at the plan's places, moved to where
+                // each happened and green once flown. A step is a shorter tick with a small upward chevron above it.
+                Repeater {
+                    model: card.header.routeMarks
+
+                    Item {
+                        id: mark
+
+                        required property var modelData
+                        readonly property bool step: mark.modelData.kind === "step"
+                        readonly property color colour: mark.modelData.reached ? Theme.arcMarkReached : Theme.arcTodTick
+
+                        x: arc.x0 + mark.modelData.share * arc.length - width / 2
+                        y: arc.yEnds - height / 2
+                        width: Theme.arcStepChevron * 2
+                        height: Theme.arcTodTickLength
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: Theme.arcTodTickWidth
+                            height: mark.step ? Theme.arcStepTickLength : Theme.arcTodTickLength
+                            color: mark.colour
+                        }
+
+                        // The chevron: two short strokes meeting above the tick.
+                        Repeater {
+                            model: mark.step ? [-45, 45] : []
+
+                            Rectangle {
+                                required property int modelData
+
+                                x: mark.width / 2 - width / 2 + (modelData < 0 ? 1 : -1) * Theme.arcStepChevron / 3
+                                y: (mark.height - Theme.arcStepTickLength) / 2 - Theme.arcStepChevron
+                                width: Theme.arcTodTickWidth
+                                height: Theme.arcStepChevron
+                                rotation: modelData
+                                antialiasing: true
+                                color: mark.colour
+                            }
+                        }
+                    }
                 }
             }
 

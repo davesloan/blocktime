@@ -33,6 +33,11 @@ std::vector<M> marks(const RouteMarks& r) {
     return out;
 }
 
+// 30 steady samples at one place: the airplane has settled on its level.
+void settle(RouteMarks& r, double share, double altitudeFt) {
+    for (int i = 0; i < 30; ++i) r.onCruiseSample(share, altitudeFt, 0);
+}
+
 // Level at `level` from share `from` to `to`, one sample every 0.01.
 void level(RouteMarks& r, double from, double to, double altitudeFt) {
     for (double s = from; s <= to + 1e-9; s += 0.01) r.onCruiseSample(s, altitudeFt, 0);
@@ -76,6 +81,7 @@ TEST(RouteMarks, TodMovesToDescent) {
 TEST(RouteMarks, PlannedStepFlown) {
     RouteMarks r(0.20, {0.50}, 0.80);
     r.onPhase("cruise", 0.20, 32000);
+    settle(r, 0.20, 32000);
     level(r, 0.21, 0.46, 32050);
     r.onCruiseSample(0.47, 32500, 1000);
     r.onCruiseSample(0.48, 33100, 1000);
@@ -95,6 +101,7 @@ TEST(RouteMarks, UnplannedStepAdded) {
 TEST(RouteMarks, OneStepForOneClimb) {
     RouteMarks r(0.20, {}, 0.80);
     r.onPhase("cruise", 0.20, 32000);
+    settle(r, 0.20, 32000);
     level(r, 0.21, 0.40, 32000);
     for (int i = 1; i <= 8; ++i) r.onCruiseSample(0.40 + i * 0.001, 32000 + i * 500, 1500);  // FL320 to FL360
     for (int i = 0; i < 40; ++i) r.onCruiseSample(0.41 + i * 0.001, 36000, 0);
@@ -137,4 +144,15 @@ TEST(RouteMarks, NoPlanNoTicks) {
     EXPECT_TRUE(r.marks().empty());
     r.onPhase("cruise", 0.30, 35000);
     EXPECT_EQ(marks(r), (std::vector<M>{{MarkKind::Toc, 0.30, true}}));
+}
+
+// Flight 12's replay: cruise began at about 31,000 ft, short of FL320. Levelling off there isn't a step climb.
+TEST(RouteMarks, CruiseBelowTheLevelIsNotAStep) {
+    RouteMarks r(0.20, {}, 0.80);
+    r.onPhase("cruise", 0.13, 31040);
+    for (int i = 1; i <= 6; ++i) r.onCruiseSample(0.13 + i * 0.001, 31040 + i * 160, 1000);
+    level(r, 0.14, 0.60, 32000);
+    EXPECT_EQ(marks(r), (std::vector<M>{{MarkKind::Toc, 0.13, true}, {MarkKind::Tod, 0.80, false}}));
+    r.onCruiseSample(0.61, 33000, 1000);  // a real step from FL320 later
+    EXPECT_EQ(marks(r).size(), 3u);
 }

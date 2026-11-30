@@ -11,6 +11,7 @@
 
 #include <functional>
 #include <optional>
+#include <string>
 
 #include <QDateTime>
 #include <QObject>
@@ -24,6 +25,7 @@
 #include "flight_source.h"
 #include "predictions.h"
 #include "recorder_bridge.h"
+#include "route_marks.h"
 #include "route_progress.h"
 
 class DashboardHeader : public QObject {
@@ -54,7 +56,8 @@ class DashboardHeader : public QObject {
     Q_PROPERTY(QString punctuality READ punctuality NOTIFY changed)  // "", "on_time", "early", "delayed": the colour
     // "127 NM flown · 103 NM to go", with " · FL350 · M.74" from liftoff to touchdown (D-210)
     Q_PROPERTY(QString distanceText READ distanceText NOTIFY changed)
-    Q_PROPERTY(double todShare READ todShare NOTIFY changed)  // the plan's TOD as a share of the route; -1 = none
+    // D-273: [{kind: "toc" | "step" | "tod", share, reached}], at the plan's places until flown, then where they happened
+    Q_PROPERTY(QVariantList routeMarks READ routeMarks NOTIFY changed)
     Q_PROPERTY(double progress READ progress NOTIFY changed)                 // 0..1 along the route
     // AltitudeArc::kPieces numbers: each piece's altitude as a share of the plan's cruise (0..1), -1 not flown.
     Q_PROPERTY(QVariantList arcShares READ arcShares NOTIFY changed)
@@ -82,7 +85,7 @@ public:
     QString punctualityText() const;
     QString punctuality() const;
     QString distanceText() const;
-    double todShare() const;
+    QVariantList routeMarks() const;
     // The predictions for the in-flight panel (InFlightModel) and the lines above; nothing without a plan's times.
     blocktime::Predictions predictions() const;
     double progress() const { return progress_.share(); }
@@ -102,6 +105,7 @@ private:
     std::optional<blocktime::TimePoint> punctualityReference() const;
     std::optional<blocktime::TimePoint> blockOutPoint() const;  // this flight's block out, once it happened
     void onBlockEvent(const QString& type);
+    void buildMarks();  // the plan's TOC, steps and TOD, none reached
     void updateTimer();
     int planBlockS() const;
 
@@ -116,6 +120,8 @@ private:
     blocktime::RouteProgress progress_{{}};
     blocktime::AltitudeArc arc_;
     blocktime::PlanTimeline timeline_;  // the plan's times and fuel along the route
+    blocktime::RouteMarks marks_{std::nullopt, {}, std::nullopt};
+    std::string phase_;  // the last phase_changed, for the step climbs in cruise
     bool airborne_ = false;  // from liftoff to block in
     QDateTime liftoff_, touchdown_, blockIn_;
     // The latest sample's time: airborne, the predictions run on it, so the clock and the distance flown move

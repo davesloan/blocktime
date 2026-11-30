@@ -169,6 +169,15 @@ images `images/dashboard-header-v2-*.png`). It's about 130 px shorter than the f
   - The flown line and the marker glide to each new sample over one second, linearly, as the gauge needles do
     (D-205). Only the flown line's clip and the marker's position move; its colours are painted ahead of it when a
     1% piece is added or changes, so nothing is repainted on every frame.
+  - **Ticks for TOC, step climbs and TOD (D-273, 0.21.0):** a tick across the line at the navlog's TOC and TOD, and a
+    shorter tick with a small upward chevron at each planned step climb (SimBrief's `stepclimb_string`; a planned step
+    down gets none). All are white (`Theme.arcTodTick`) until flown; then each moves to where it happened and turns
+    green (`Theme.arcMarkReached`): TOC where cruise began, TOD where descent began, a step where the airplane left its
+    level for a climb of 1,000 ft or more. An unplanned step (ATC's climb) gets a green tick too; a planned step not
+    flown by the descent disappears. The cruise level is taken once the airplane has settled (30 s under 300 fpm), so
+    a cruise that begins short of the level isn't a step. No TOC or TOD fix in the plan, no tick (`RouteMarks`,
+    `route_marks.h`). After a restart mid-flight, or a replay opened mid-flight, the ticks start again at the plan's
+    places.
 - **Below the line**, centred between the airports: `Flight 8`, the cities, then the distance.
 - **The airport lines:** see the table below (`Departing soon` → `Departed 10:43 AM`; `Arriving ~12:24 PM` →
   `Arrived 12:24 PM · Gate 4`).
@@ -707,7 +716,7 @@ From the stored SimBrief navlog (D-182 already reads its fixes) and the route pr
   passed); this keeps slipping with the clock, as Dave wants. Before liftoff the plan's taxi-out counts too.
 - **Top of climb and top of descent:** the navlog's TOC and TOD fixes, as distance to go along the route and a local
   time (now plus the plan's time from here to there). After TOD is passed it goes. The TOD tick on the header's arc
-  (D-182's open item) comes with it.
+  (D-182's open item) comes with it; from 0.21.0 it's one of the route line's TOC, step and TOD ticks (D-273).
 - **Landing:** the arrival time less the plan's taxi-in, with the plan's landing time beside it.
 - **Fuel:** the plan's fuel on board at the current position (the navlog's planned fuel, interpolated; before liftoff
   the takeoff fuel, `fuel.plan_ramp − fuel.taxi`) is the fuel gauge's bug; FUEL AT LANDING is the current fuel less

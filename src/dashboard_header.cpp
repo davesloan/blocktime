@@ -81,6 +81,7 @@ void DashboardHeader::refreshFlight() {
         progress_ = RouteProgress(flight_ ? flight_->route : std::vector<RoutePoint>{});
         const int takeoffFuelLb = flight_ && flight_->brief ? flight_->brief->rampLb - flight_->brief->taxiLb : 0;
         timeline_ = flight_ ? PlanTimeline(flight_->planFixes, progress_, takeoffFuelLb) : PlanTimeline();
+        buildMarks();
         arc_.reset();
         airborne_ = false;
         liftoff_ = touchdown_ = blockIn_ = QDateTime();
@@ -104,8 +105,26 @@ void DashboardHeader::refreshFlight() {
     emit changed();
 }
 
+void DashboardHeader::buildMarks() {
+    phase_.clear();
+    const double total = progress_.totalNm();
+    const auto shareOf = [&](const std::string& fix) -> std::optional<double> {
+        const auto nm = timeline_.fixNm(fix);
+        if (!nm || total <= 0) return std::nullopt;
+        return *nm / total;
+    };
+    std::vector<double> steps;
+    if (flight_ && flight_->brief) {
+        for (const PlannedStep& s : parseStepClimbs(flight_->brief->stepClimbs)) {
+            if (const auto share = shareOf(s.fix)) steps.push_back(*share);  // a fix not on the navlog is skipped
+        }
+    }
+    marks_ = RouteMarks(shareOf("TOC"), std::move(steps), shareOf("TOD"));
+}
+
 void DashboardHeader::resetFlight() {
     settledBefore_ = false;
+    buildMarks();
     progress_.reset();
     arc_.reset();
     airborne_ = false;
@@ -120,10 +139,18 @@ void DashboardHeader::onSample() {
     progress_.update(s.latitudeDeg, s.longitudeDeg);
     sampleAt_ = bridge_.now();
     arc_.record(progress_.share(), bridge_.altitudeFt());
+    if (phase_ == "cruise") marks_.onCruiseSample(progress_.share(), s.altitudeFt, s.verticalSpeedFpm);
     emit changed();
 }
 
 void DashboardHeader::onFlightEvent(const QString& type, const QVariantMap& data) {
+    if (type == "phase_changed") {
+        phase_ = data.value("phase").toString().toStdString();
+        const double altFt = data.contains("alt_ft") ? data.value("alt_ft").toDouble() : bridge_.altitudeFt();
+        marks_.onPhase(phase_, progress_.share(), altFt);
+        emit changed();
+        return;
+    }
     if (type == "touchdown") {
         touchdown_ = fromIso(data.value("time").toString());
         emit changed();
@@ -263,9 +290,13 @@ QString DashboardHeader::punctuality() const {
     return {};
 }
 
-double DashboardHeader::todShare() const {
-    const auto tod = timeline_.fixNm("TOD");
-    return tod && progress_.totalNm() > 0 ? *tod / progress_.totalNm() : -1.0;
+QVariantList DashboardHeader::routeMarks() const {
+    QVariantList out;
+    for (const RouteMark& m : marks_.marks()) {
+        const char* kind = m.kind == MarkKind::Toc ? "toc" : m.kind == MarkKind::Step ? "step" : "tod";
+        out << QVariantMap{{"kind", kind}, {"share", m.share}, {"reached", m.reached}};
+    }
+    return out;
 }
 
 QString DashboardHeader::distanceText() const {

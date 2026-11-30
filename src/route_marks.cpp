@@ -51,9 +51,11 @@ RouteMarks::RouteMarks(std::optional<double> tocShare, std::vector<double> stepS
 void RouteMarks::onPhase(std::string_view phase, double share, double altitudeFt) {
     if (phase == "cruise") {
         toc_ = RouteMark{MarkKind::Toc, share, true};
+        // Cruise can begin short of the level (flight 12: about 31,000 ft for FL320), so the level is taken once the
+        // airplane has settled, like after a step.
         levelFt_ = roundedLevel(altitudeFt);
         levelLeftShare_ = share;
-        changingLevel_ = false;
+        changingLevel_ = true;
         steadySamples_ = 0;
     } else if (phase == "descent") {
         tod_ = RouteMark{MarkKind::Tod, share, true};

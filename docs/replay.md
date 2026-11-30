@@ -62,6 +62,9 @@ Greyed out, with the reason beside it, when the flight's log is gone: `The log f
 
 When the log is gone or the flight isn't in it, the window says so in place of Live.
 
+The header's TOC, step and TOD ticks (D-273) replay too: they come from the logged phase changes and telemetry, so a
+replay shows them move and turn green where they did in flight.
+
 - **Speed** 1×, 2×, 3× or 10×, changeable at any time. Starts at 1× (Dave).
 - **Pause / Resume.**
 - **Close** closes the replay window.

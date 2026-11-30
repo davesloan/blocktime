@@ -2627,13 +2627,46 @@ TEST(DashboardHeader, DistanceLineAltitudeAndSpeed) {
     EXPECT_TRUE(r.h.distanceText().endsWith(QString::fromUtf8(" · FL350 · M.78"))) << r.h.distanceText().toStdString();
 }
 
-TEST(DashboardHeader, TodShare) {
+// D-273: TOC and TOD at the plan's places, white until flown.
+TEST(DashboardHeader, MarksFromThePlan) {
     qtApp();
     HeaderRig withPlan(ksjcView());
-    EXPECT_GT(withPlan.h.todShare(), 0.0);
-    EXPECT_LT(withPlan.h.todShare(), 1.0);
+    const QVariantList marks = withPlan.h.routeMarks();
+    ASSERT_EQ(marks.size(), 2);
+    EXPECT_EQ(marks[0].toMap()["kind"].toString(), "toc");
+    EXPECT_EQ(marks[1].toMap()["kind"].toString(), "tod");
+    for (const QVariant& m : marks) {
+        EXPECT_GT(m.toMap()["share"].toDouble(), 0.0);
+        EXPECT_LT(m.toMap()["share"].toDouble(), 1.0);
+        EXPECT_FALSE(m.toMap()["reached"].toBool());
+    }
+    EXPECT_LT(marks[0].toMap()["share"].toDouble(), marks[1].toMap()["share"].toDouble());
+}
+
+// TOC jumps to where cruise began and turns green.
+TEST(DashboardHeader, MarksTurnGreenWhereFlown) {
+    qtApp();
+    const PlannedFlightView v = ksjcView();
+    HeaderRig r(v);
+    r.blockOut();
+    r.liftoff();
+    r.phase("climb");
+    r.at(v.planFixes[0].at.lat, v.planFixes[0].at.lon, 20000);
+    const double share = r.h.progress();
+    ASSERT_GT(share, 0.0);
+    r.b.applyFlightEvent("phase_changed", {{"phase", "cruise"}, {"time", HeaderRig::isoAt(r.now)}, {"alt_ft", 35000}});
+    const QVariantMap toc = r.h.routeMarks()[0].toMap();
+    EXPECT_EQ(toc["kind"].toString(), "toc");
+    EXPECT_DOUBLE_EQ(toc["share"].toDouble(), share);
+    EXPECT_TRUE(toc["reached"].toBool());
+    EXPECT_FALSE(r.h.routeMarks().last().toMap()["reached"].toBool());  // TOD still planned
+}
+
+// Review Focus 1: a plan without TOC or TOD fixes draws no tick (never one at share 0).
+TEST(DashboardHeader, NoFixesNoMarks) {
+    qtApp();
     HeaderRig noFixes(headerView());
-    EXPECT_DOUBLE_EQ(noFixes.h.todShare(), -1.0);
+    EXPECT_TRUE(noFixes.h.routeMarks().isEmpty());
 }
 
 // Review finding 1: between samples the clock moves but the distance flown doesn't. Airborne, the predictions run on
