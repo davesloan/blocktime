@@ -62,6 +62,7 @@ PlanBrief parsePlanBrief(std::string_view ofpJson) {
             if (!ident.empty()) b.runways.push_back({ident, number(at(r, {"magnetic_course"}))});
         }
     }
+    b.stepClimbs = text(at(root, {"general", "stepclimb_string"}));
     b.star = text(at(root, {"general", "star_ident"}));
     b.starTransition = text(at(root, {"general", "star_trans"}));
     b.landingRunway = normalizeRunway(text(at(root, {"destination", "plan_rwy"})));

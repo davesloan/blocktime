@@ -153,3 +153,8 @@ TEST(PlanBrief, TaxiAndEnrouteTimes) {
     EXPECT_EQ(b.taxiInS, 1200);
     EXPECT_EQ(b.enrouteS, 3600 + 4 * 60 + 36);
 }
+
+// D-273: the planned step climbs, from flight 12's stored OFP (KTPA → MMUN, no steps).
+TEST(PlanBrief, ReadsStepClimbs) {
+    EXPECT_EQ(parsePlanBrief(fixture("ofp-ktpa-mmun-navlog.json")).stepClimbs, "KTPA/0320");
+}

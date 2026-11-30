@@ -33,6 +33,7 @@ struct PlanBrief {
     int enduranceS = 0;              // times.endurance: seconds, or "HH:MM:SS" as Dave's stored OFPs have it
     // times.taxi_out, taxi_in, est_time_enroute: the predictions' fallback taxi times and the plan's enroute time
     int taxiOutS = 0, taxiInS = 0, enrouteS = 0;
+    std::string stepClimbs;          // general.stepclimb_string, "KTPA/0320/CIGAR/0340" (D-273)
 };
 
 // Missing fields stay empty or 0; anything that isn't JSON gives an empty brief.

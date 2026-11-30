@@ -41,4 +41,8 @@ in flight. Made with `tools/make_replay_fixture.py`, which drops:
 - four telemetry lines in five, except within 2 minutes of block out, the touchdown and block in (1,448 of 4,876
   lines kept, about 900 KB).
 
+`ofp-ktpa-mmun-navlog.json` is flight 12's stored OFP (KTPA → MMUN, 2026-11-29) cut to `general.stepclimb_string`
+(`KTPA/0320`: no steps), `general.initial_altitude` and the navlog fixes' `ident`, `type`, `stage`, `altitude_feet`,
+`pos_lat`, `pos_long`, `distance`, `time_total`, `fuel_plan_onboard` and `ind_airspeed` (the route marks, D-273).
+
 The other files are described in the tests that read them.

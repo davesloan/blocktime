@@ -99,6 +99,7 @@ add_library(blocktime-core STATIC
   src/your_flight_stage.cpp
   src/rates.cpp
   src/runway_match.cpp
+  src/route_marks.cpp
   src/parking.cpp
   src/lined_up.cpp
   src/gate_picker.cpp
@@ -228,6 +229,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/pmdg_probe_test.cpp
     tests/phase_detector_test.cpp
     tests/runway_match_test.cpp
+    tests/route_marks_test.cpp
     tests/parking_test.cpp
     tests/lined_up_test.cpp
     tests/gate_picker_test.cpp
