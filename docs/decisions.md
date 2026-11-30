@@ -4677,3 +4677,31 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   visible.
 - Alternatives considered: a CLAUDE.md paragraph only; a personal skill in `~/.claude/skills` (not versioned with the
   repo); a second independent agent on every audit (more usage; left to Dave per audit).
+
+## D-281 — Milestone 17b's build: the calls
+- Date: 2026-11-30
+- Status: Proposed (for Dave)
+- Decided by: Claude
+- Area: app, recorder, data
+- Decision: The calls made while building milestone 17b (its plan's ledger and the review's fix pass):
+  - GSX: a pending request is also forgotten at an interruption and a sim stop, not only at bypassed, not available
+    and block out.
+  - The ATIS runway reader also takes "AND" between runways and drops repeats; `active_runway` is a one-runway list.
+  - The working panel (the dispatch report's and the summary's) shows the ledger's line name ("Ground handling",
+    "Maintenance", "Flight attendants"); only the board and the ring use the short labels. The delivery fee's board
+    label is "Delivery". The label test covers the lines a flight can carry, not opening cash, lease or lease refund.
+  - The board row's state property is `flipState` (`state` is QML's own).
+  - The cruise level for step climbs is taken only once the airplane has settled (30 samples under 300 fpm), also
+    after the cruise phase change: flight 12's cruise began about 1,000 ft short of FL320, which read as a step.
+  - The header reads a phase change's `alt_ft` when the line has one, else the last sample's altitude (Dave's logs'
+    `phase_changed` lines have none).
+  - The wind on final takes the telemetry nearest 1,000 and 500 ft AGL within 300 ft of each; an autopilot still on
+    at block in reads "still on at block in".
+  - The 777's V/S window showing FPA logs `vs_fpm` null. The debrief's MCP line names speed as "SPD 250" or
+    "SPD M.78" and adds AP and A/T on or off when they change.
+  - The seat-belt probe masks both keys in whatever it prints. It wasn't run with the sim closed (the session's
+    permission check refused the call), only parsed.
+  - The lamp's glow is two flat translucent halos (no blur); the debrief legend says "grey not checked".
+- Why: each has a plausible alternative a later session might otherwise undo by accident.
+- Alternatives considered: the plan's own wording where it gave one (the request cleared only at bypassed, not
+  available and block out; the level taken at the cruise phase change; a blur glow).

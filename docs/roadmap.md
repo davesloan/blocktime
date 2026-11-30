@@ -264,7 +264,7 @@ its own plan in `docs/plans/` first.
    report, the debrief with Claude's review (…more), the checks as lamps under the stages, and the landing. Planned
    (`docs/plans/2026-11-28-milestone-17-summary-and-debrief.md`): milestones computed from the database (D-261), the
    touchdown measured from the displaced threshold read from the sim (D-262).
-5. **Milestone 17b — fixes from the first flights on 0.20.0** (D-266 to D-279). Planned (0.21.0,
+5. **Milestone 17b — fixes from the first flights on 0.20.0** (D-266 to D-281). Built (0.21.0, 2026-11-30;
    `docs/plans/2026-11-29-milestone-17b-fixes.md`) from Dave's three flights of 2026-11-29: displaced thresholds from
    LENGTH, GSX catering without "performing", the summary map's fit, SI's gate on ARR GATE; the dispatch cards and
    board (labels, GRD CREW, the flip), TOC / step / TOD ticks that move to where they happened, flat gauges and
