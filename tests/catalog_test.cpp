@@ -21,12 +21,11 @@ family: "777"
 role: freighter
 turnaround_min: 60
 cruise_speed_kt: 490
-lease_per_month: 500000
+lease_per_block_hour: 5195
 sim_folder: PMDG 777F
 wingspan_m: 64.8
 simbrief_base_types: [B77L]
 factory: KPAE
-delivery_fee_per_nm: 18
 layouts:
   - name: 777F Freighter
     holds:
@@ -38,12 +37,11 @@ family: "737"
 role: airliner
 turnaround_min: 35
 cruise_speed_kt: 450
-lease_per_month: 235000
+lease_per_block_hour: 940
 sim_folder: PMDG 737-800
 wingspan_m: 35.8
 simbrief_base_types: [B738]
 factory: KBFI
-delivery_fee_per_nm: 8
 layouts:
   - name: 737-800 Two-class
     cabins: { business: 16, economy: 144 }
@@ -87,14 +85,13 @@ TEST(AircraftFiles, ShippedFilesAllLoad) {
     // N814SX's SimBrief airframe (docs/notes/simbrief-airframes.md): base type BBJ2, 48 seats, 17,645 lb split 4:5.
     const CatalogType* bbj = catalog.type("737-800 BBJ2");
     EXPECT_EQ(bbj->simbriefBaseTypes, std::vector<std::string>{"BBJ2"});
-    EXPECT_EQ(bbj->monthlyLeaseCents, 15'000'000);
+    EXPECT_EQ(bbj->hourlyLeaseCents, 60'000);
     const CatalogAirframe* vip = catalog.airframe("737-800 BBJ2 VIP");
     ASSERT_NE(vip, nullptr);
     EXPECT_EQ(vip->cabins[0].seats, 48);
     EXPECT_EQ(vip->holds[0].maxLb, 7842);
     EXPECT_EQ(vip->holds[1].maxLb, 9803);
     EXPECT_EQ(catalog.type("777-300ER")->factoryIcao, "KPAE");
-    EXPECT_EQ(catalog.type("777-300ER")->deliveryFeePerNmDollars, 18);
 }
 
 TEST(AircraftFiles, ParsesTypeAndLayouts) {
@@ -105,7 +102,6 @@ TEST(AircraftFiles, ParsesTypeAndLayouts) {
     const CatalogType& t = catalog->types[0];
     EXPECT_EQ(t.simbriefBaseTypes, std::vector<std::string>{"B738"});
     EXPECT_EQ(t.factoryIcao, "KBFI");
-    EXPECT_EQ(t.deliveryFeePerNmDollars, 8);
     EXPECT_EQ(t.turnaroundMin, 35);
     EXPECT_DOUBLE_EQ(t.wingspanM, 35.8);
     ASSERT_EQ(catalog->airframes.size(), 2u);
@@ -149,7 +145,9 @@ TEST(AircraftFiles, RejectsCabinsOnAFreighter) {
 }
 
 TEST(AircraftFiles, RejectsLeaseNotMultipleOfFive) {
-    EXPECT_NE(parseError(replaced(kFreighter, "500000", "500001")).find("multiple of 5"), std::string::npos);
+    EXPECT_NE(parseError(replaced(kFreighter, "lease_per_block_hour: 5195", "lease_per_block_hour: 5196"))
+                  .find("multiple of 5"),
+              std::string::npos);
 }
 
 TEST(AircraftFiles, RejectsBadRoleAndDuplicateHold) {
@@ -182,4 +180,13 @@ TEST(AircraftFiles, Shipped777300erHasThreeClasses) {
     EXPECT_EQ(seats["business"], 42);
     EXPECT_EQ(seats["economy"], 316);
     EXPECT_EQ(total, 370);
+}
+
+TEST(Catalog, HourlyLeaseFromFile) {  // D-284
+    std::vector<std::string> notices;
+    const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", &notices);
+    ASSERT_NE(catalog.type("737-800"), nullptr);
+    ASSERT_NE(catalog.type("777F"), nullptr);
+    EXPECT_EQ(catalog.type("737-800")->hourlyLeaseCents, 94000);
+    EXPECT_EQ(catalog.type("777F")->hourlyLeaseCents, 519500);
 }

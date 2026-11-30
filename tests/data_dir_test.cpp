@@ -33,7 +33,7 @@ protected:
         ASSERT_TRUE(db.has_value()) << error;
         ASSERT_TRUE(migrateAirlineDatabase(*db, &error)) << error;
         ASSERT_TRUE(db->exec("INSERT INTO ledger_line (category, posted_at, amount_cents)"
-                             " VALUES ('opening_cash', '2026-11-22T00:00:00Z', 500000000)"));
+                             " VALUES ('fuel', '2026-11-22T00:00:00Z', -500)"));
         source_ = std::move(db);  // kept open, as a recording copy would have it
     }
     void TearDown() override {
@@ -62,7 +62,7 @@ TEST_F(DataDirSeed, CopiesTheDatabaseAndConfig) {
     EXPECT_EQ(copy->userVersion(), kAirlineSchemaVersion);
     db::Statement q(*copy, "SELECT SUM(amount_cents) FROM ledger_line");
     ASSERT_TRUE(q.next());
-    EXPECT_EQ(q.integer(0), 500000000);
+    EXPECT_EQ(q.integer(0), -500);
 
     // Writing to the copy leaves the real airline alone.
     ASSERT_TRUE(copy->exec("INSERT INTO ledger_line (category, posted_at, amount_cents)"

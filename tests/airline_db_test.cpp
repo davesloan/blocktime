@@ -40,10 +40,13 @@ void addParents(db::Database& d) {
             "  simbrief_airframe_id, leased_on, monthly_lease_cents, location_airport_id, fuel_on_board_lb,"
             "  awaiting_delivery) VALUES (1, 'N814SX', 1, 1, '737-800 BBJ2 VIP', '730097_1', '2026-11-22', 90000000, 1, 0, 1);"));
     } else {
+        // Schema 16 charges the lease by the block hour (D-284); 60,000 cents fits either column's CHECK.
+        db::Statement hourly(d, "SELECT 1 FROM pragma_table_info('airplane') WHERE name = 'hourly_lease_cents'");
+        const std::string lease = hourly.next() ? "hourly_lease_cents" : "monthly_lease_cents";
         ASSERT_TRUE(d.exec(
             "INSERT INTO airplane (airplane_id, registration, aircraft_type_id, airframe_name,"
-            "  simbrief_airframe_id, leased_on, monthly_lease_cents, location_airport_id, fuel_on_board_lb,"
-            "  awaiting_delivery) VALUES (1, 'N814SX', 1, '737-800 BBJ2 VIP', '730097_1', '2026-11-22', 90000000, 1, 0, 1);"));
+            "  simbrief_airframe_id, leased_on, " + lease + ", location_airport_id, fuel_on_board_lb,"
+            "  awaiting_delivery) VALUES (1, 'N814SX', 1, '737-800 BBJ2 VIP', '730097_1', '2026-11-22', 60000, 1, 0, 1);"));
     }
 }
 
@@ -182,24 +185,12 @@ TEST(AirlineDb, ChecksRejectBadRows) {
     EXPECT_FALSE(d.exec("INSERT INTO aircraft_type (code, family, role, turnaround_min, cruise_speed_kt)"
                         " VALUES ('747-400', '747', 'airliner', 60, 490)"));
     EXPECT_FALSE(d.exec("UPDATE airplane SET return_reason = 'unpaid' WHERE airplane_id = 1"));
-    ASSERT_TRUE(d.exec("INSERT INTO ledger_line (category, posted_at, amount_cents)"
-                       " VALUES ('opening_cash', '2026-11-22T00:00:00Z', 500000000)"));
     EXPECT_FALSE(d.exec("INSERT INTO ledger_line (category, posted_at, amount_cents)"
-                        " VALUES ('opening_cash', '2026-11-23T00:00:00Z', 500000000)"));
+                        " VALUES ('opening_cash', '2026-11-23T00:00:00Z', 500000000)"));  // gone (D-288)
     // And a valid row of each kind goes in, so the failures above are the rules, not a broken table.
     EXPECT_TRUE(d.exec("INSERT INTO ledger_line (category, posted_at, amount_cents)"
                        " VALUES ('lease', '2026-11-22T00:00:00Z', -90000000)"));
     EXPECT_TRUE(d.exec("UPDATE airplane SET returned_on = '2026-12-22', return_reason = 'unpaid' WHERE airplane_id = 1"));
-}
-
-TEST(AirlineDb, LeaseMonthCannotBeChargedTwice) {
-    db::Database d = migrated();
-    addParents(d);
-    ASSERT_TRUE(d.exec("INSERT INTO ledger_line (ledger_line_id, category, posted_at, amount_cents) VALUES"
-                       " (1, 'lease', '2026-11-22T00:00:00Z', -90000000),"
-                       " (2, 'lease', '2026-11-22T00:00:00Z', -90000000);"
-                       "INSERT INTO lease_charge (ledger_line_id, airplane_id, period_start) VALUES (1, 1, '2026-11-22');"));
-    EXPECT_FALSE(d.exec("INSERT INTO lease_charge (ledger_line_id, airplane_id, period_start) VALUES (2, 1, '2026-11-22')"));
 }
 
 TEST(AirlineDb, QueryPlansUseIndexes) {
@@ -208,7 +199,6 @@ TEST(AirlineDb, QueryPlansUseIndexes) {
              "SELECT airplane_id FROM airplane WHERE location_airport_id = 1",
              "SELECT ledger_line_id FROM ledger_line ORDER BY posted_at DESC",
              "SELECT SUM(amount_cents) FROM ledger_line WHERE posted_at <= '2026-11-22T00:00:00Z'",
-             "SELECT 1 FROM lease_charge WHERE airplane_id = 1 AND period_start = '2026-11-22'",
              "SELECT planned_flight_id FROM planned_flight WHERE destination_airport_id = 1",
              "SELECT planned_flight_id FROM planned_flight WHERE origin_airport_id = 1",
              "SELECT flight_id FROM flight WHERE airplane_id = 1",
@@ -233,7 +223,6 @@ TEST(AirlineDb, QueryPlansUseIndexes) {
              "SELECT airplane_id FROM airplane WHERE simbrief_airframe_id = '1_1' AND returned_on IS NULL",
              "SELECT instant_delivery_id FROM instant_delivery WHERE from_airport_id = 1",
              "SELECT instant_delivery_id FROM instant_delivery WHERE to_airport_id = 1",
-             "SELECT ledger_line_id FROM instant_delivery_line WHERE instant_delivery_id = 1",
              "SELECT position, cents FROM accepted_line WHERE accepted_breakdown_id = 1 ORDER BY position",
              "SELECT value FROM accepted_line_quantity WHERE accepted_breakdown_id = 1 AND position = 0"
              " ORDER BY quantity_position",
@@ -282,7 +271,7 @@ TEST_F(AirlineDbFiles, ReadOnlyRefusesWrites) {
     db::Statement q(*ro, "SELECT COUNT(*) FROM airport");
     EXPECT_TRUE(q.next()) << q.error();
     EXPECT_FALSE(ro->exec("INSERT INTO ledger_line (category, posted_at, amount_cents)"
-                          " VALUES ('opening_cash', '2026-11-22T00:00:00Z', 500000000)"));
+                          " VALUES ('lease', '2026-11-22T00:00:00Z', -500)"));
     db::Statement fk(*ro, "PRAGMA foreign_keys");
     ASSERT_TRUE(fk.next());
     EXPECT_EQ(fk.integer(0), 1);
@@ -296,8 +285,9 @@ TEST_F(AirlineDbFiles, ClobberedVersionOfARealAirlineIsRestored) {
         auto opened = db::Database::open(file, &error);
         ASSERT_TRUE(opened.has_value()) << error;
         ASSERT_TRUE(migrateAirlineDatabaseTo(*opened, 2, &error)) << error;
-        ASSERT_TRUE(opened->exec("INSERT INTO ledger_line (category, posted_at, amount_cents)"
-                                 " VALUES ('opening_cash', '2026-11-22T00:00:00Z', 500000000)"));
+        ASSERT_TRUE(opened->exec("INSERT INTO airport (icao_code, name, latitude, longitude, elevation_ft,"
+                                 " country_code, time_zone, longest_runway_ft) VALUES ('KBFI', 'Boeing Field', 47.53,"
+                                 " -122.30, 21, 'US', 'America/Los_Angeles', 10007)"));
         // What BlockTime 0.4 and older did to any blocktime.db it opened (D-061's FleetStore).
         ASSERT_TRUE(opened->exec("CREATE TABLE IF NOT EXISTS airframes (registration TEXT PRIMARY KEY);"
                                     "PRAGMA user_version = 1;"));
@@ -308,7 +298,7 @@ TEST_F(AirlineDbFiles, ClobberedVersionOfARealAirlineIsRestored) {
     EXPECT_TRUE(again.versionRestored);
     EXPECT_EQ(again.db->userVersion(), kAirlineSchemaVersion);
     EXPECT_FALSE(fs::exists(dir_ / "blocktime.test-schema.db"));
-    db::Statement q(*again.db, "SELECT COUNT(*) FROM ledger_line");
+    db::Statement q(*again.db, "SELECT COUNT(*) FROM airport");  // the data survived (the ledger is reset, D-288)
     ASSERT_TRUE(q.next());
     EXPECT_EQ(q.integer(0), 1);
 }
@@ -367,8 +357,8 @@ TEST(AirlineDb, FreeFlightNumberIsUniqueDigits) {
     addParents(d);
     ASSERT_TRUE(d.exec(
         "INSERT INTO airplane (airplane_id, registration, aircraft_type_id, airframe_name,"
-        "  simbrief_airframe_id, leased_on, monthly_lease_cents, location_airport_id, fuel_on_board_lb,"
-        "  awaiting_delivery) VALUES (2, 'N815SX', 1, '737-800 BBJ2 VIP', '730097_2', '2026-11-22', 90000000, 1, 0, 1)"));
+        "  simbrief_airframe_id, leased_on, hourly_lease_cents, location_airport_id, fuel_on_board_lb,"
+        "  awaiting_delivery) VALUES (2, 'N815SX', 1, '737-800 BBJ2 VIP', '730097_2', '2026-11-22', 60000, 1, 0, 1)"));
     EXPECT_FALSE(d.exec("UPDATE airplane SET free_flight_number = 'A1' WHERE airplane_id = 1"));
     EXPECT_FALSE(d.exec("UPDATE airplane SET free_flight_number = '12345' WHERE airplane_id = 1"));
     EXPECT_TRUE(d.exec("UPDATE airplane SET free_flight_number = '8' WHERE airplane_id = 1"));
@@ -792,7 +782,9 @@ std::vector<std::string> airplaneRows(db::Database& d) {
 }  // namespace
 
 TEST(AirlineDb, Migration11FromEmpty) {
-    db::Database d = migrated();
+    db::Database d = db::Database::openInMemory();
+    std::string error;
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 11, &error)) << error;
     EXPECT_FALSE(hasTable(d, "fleet"));
     for (const char* t : {"airplane_simbrief", "instant_delivery", "instant_delivery_line", "lease_refund"}) {
         EXPECT_TRUE(hasTable(d, t)) << t;
@@ -844,8 +836,8 @@ TEST(AirlineDb, RegistrationReusableAfterReturn) {
     ASSERT_TRUE(d.exec("UPDATE airplane SET free_flight_number = '8' WHERE airplane_id = 1"));
     const std::string second =
         "INSERT INTO airplane (airplane_id, registration, aircraft_type_id, airframe_name, simbrief_airframe_id,"
-        " leased_on, monthly_lease_cents, location_airport_id, fuel_on_board_lb, awaiting_delivery,"
-        " free_flight_number) VALUES (2, 'N814SX', 1, '737-800 BBJ2 VIP', '730097_1', '2026-12-01', 90000000, 1, 0, 1,"
+        " leased_on, hourly_lease_cents, location_airport_id, fuel_on_board_lb, awaiting_delivery,"
+        " free_flight_number) VALUES (2, 'N814SX', 1, '737-800 BBJ2 VIP', '730097_1', '2026-12-01', 60000, 1, 0, 1,"
         " '8')";
     EXPECT_FALSE(d.exec(second));  // both in the fleet
     ASSERT_TRUE(d.exec("UPDATE airplane SET returned_on = '2026-11-30', return_reason = 'returned' WHERE airplane_id = 1"));
@@ -917,6 +909,44 @@ TEST(AirlineDb, Migration14AddsLandingColumns) {
     before.erase("flight_landing");
     EXPECT_EQ(after, before);
     EXPECT_FALSE(d.exec("UPDATE flight_landing SET past_threshold_m = 20000"));  // the CHECK
+}
+
+// Milestone 18 (D-284, D-288): airplane gets each type's frozen lease per block hour, returned airplanes included; the
+// monthly lease's tables and the ledger's opening cash, delivery fee and refund categories go.
+TEST(AirlineDb, MigrationSixteenAirplaneHourlyLease) {
+    db::Database d = db::Database::openInMemory();
+    std::string error;
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 15, &error)) << error;
+    ASSERT_TRUE(d.exec(
+        "INSERT INTO airport (airport_id, icao_code, name, latitude, longitude, elevation_ft, country_code, time_zone,"
+        "  longest_runway_ft) VALUES (1, 'KBFI', 'Boeing Field', 47.53, -122.30, 21, 'US', 'America/Los_Angeles', 10007);"
+        "INSERT INTO aircraft_type (aircraft_type_id, code, family, role, turnaround_min, cruise_speed_kt) VALUES"
+        "  (1, '737-800', '737', 'airliner', 35, 450), (2, '777-300ER', '777', 'airliner', 60, 490);"
+        "INSERT INTO airplane (airplane_id, registration, aircraft_type_id, airframe_name, simbrief_airframe_id,"
+        "  leased_on, monthly_lease_cents, location_airport_id, fuel_on_board_lb, awaiting_delivery, returned_on,"
+        "  return_reason) VALUES"
+        "  (1, 'N1', 1, '737-800 Two-class', 'a1', '2026-11-22', 23500000, 1, 0, 0, NULL, NULL),"
+        "  (2, 'N3', 2, '777-300ER Standard', 'a3', '2026-11-22', 38500000, 1, 0, 0, '2026-11-25', 'returned');"
+        "INSERT INTO ledger_line (ledger_line_id, category, posted_at, amount_cents) VALUES"
+        "  (1, 'opening_cash', '2026-11-22T00:00:00Z', 500000000), (2, 'lease', '2026-11-22T00:00:00Z', -23500000);"
+        "INSERT INTO lease_charge (ledger_line_id, airplane_id, period_start) VALUES (2, 1, '2026-11-22');"));
+    ASSERT_TRUE(migrateAirlineDatabase(d, &error)) << error;
+    EXPECT_EQ(d.userVersion(), 16);
+    db::Statement lease(d, "SELECT group_concat(hourly_lease_cents, ',') FROM"
+                           " (SELECT hourly_lease_cents FROM airplane ORDER BY airplane_id)");
+    ASSERT_TRUE(lease.next());
+    EXPECT_EQ(lease.text(0), "94000,400000");
+    for (const char* t : {"lease_charge", "lease_refund", "instant_delivery_line"}) EXPECT_FALSE(hasTable(d, t)) << t;
+    db::Statement categories(d, "SELECT group_concat(code, ',') FROM (SELECT code FROM ledger_category"
+                                " WHERE code IN ('self_delivery_bonus', 'opening_cash', 'delivery_fee', 'lease_refund'))");
+    ASSERT_TRUE(categories.next());
+    EXPECT_EQ(categories.text(0), "self_delivery_bonus");
+    db::Statement lines(d, "SELECT count(*) FROM ledger_line");
+    ASSERT_TRUE(lines.next());
+    EXPECT_EQ(lines.integer(0), 0);
+    db::Statement fk(d, "PRAGMA foreign_key_check");
+    EXPECT_FALSE(fk.next());
+    EXPECT_FALSE(d.exec("UPDATE airplane SET hourly_lease_cents = 94001"));  // the CHECK
 }
 
 // D-282: the handling line is "Ground crew" everywhere, like the board's GRD CREW. Only the lookup's label changes.

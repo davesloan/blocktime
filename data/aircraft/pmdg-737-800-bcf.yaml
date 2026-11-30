@@ -10,12 +10,11 @@ family: "737"
 role: freighter
 turnaround_min: 35
 cruise_speed_kt: 450      # estimate
-lease_per_month: 85000
+lease_per_block_hour: 340   # charged on each flight's block time (D-284)
 sim_folder: PMDG 737-800BCF
 wingspan_m: 35.8          # for the arrival gate's size (D-147)
 simbrief_base_types: [B738]   # estimate: confirm from a SimBrief screenshot
 factory: KBFI
-delivery_fee_per_nm: 8    # about 11 lb per nm at $0.70 per lb (D-246)
 layouts:
   - name: 737-800 BCF Freighter
     holds:   # the 737-800BCF max-load distribution from Dave's simbrief.ps1, used as the ratios too (D-188)

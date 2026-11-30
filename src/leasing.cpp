@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <format>
-#include <queue>
 
 #include "airline_queries.h"
 #include "money.h"
@@ -14,24 +13,6 @@
 namespace blocktime {
 
 namespace {
-
-// One lease month to settle: a leased airplane's next month.
-struct LeaseEvent {
-    Date date;
-    std::string registration;
-    int period = 0;
-    std::int64_t airplaneId = 0;
-    Date leasedOn;
-    Cents monthlyCents = 0;
-
-    // Min-heap order: the earliest date first, then by registration.
-    bool operator>(const LeaseEvent& other) const {
-        if (date != other.date) return date > other.date;
-        return registration > other.registration;
-    }
-};
-
-using EventQueue = std::priority_queue<LeaseEvent, std::vector<LeaseEvent>, std::greater<>>;
 
 // Airplanes in the fleet: leased and not returned. Slots cap them (design.md §6). nullopt if the read failed.
 std::optional<std::int64_t> fleetSize(db::Database& db) {
@@ -65,18 +46,6 @@ bool run(db::Statement& q, std::string& error) {
     return false;
 }
 
-// Posts a lease line and its lease_charge row. Call inside a transaction.
-bool postLeaseMonth(db::Database& db, std::int64_t airplaneId, Date periodStart, Cents charge, std::string& error) {
-    db::Statement line(db, "INSERT INTO ledger_line (category, posted_at, amount_cents) VALUES ('lease', ?, ?)");
-    line.bind(1, formatInstant(periodStart));
-    line.bind(2, -charge);
-    if (!run(line, error)) return false;
-    db::Statement charged(db, "INSERT INTO lease_charge (ledger_line_id, airplane_id, period_start) VALUES (last_insert_rowid(), ?, ?)");
-    charged.bind(1, airplaneId);
-    charged.bind(2, formatDate(periodStart));
-    return run(charged, error);
-}
-
 std::string joined(const std::vector<std::string>& items) {
     std::string out;
     for (const std::string& item : items) out += (out.empty() ? "" : ", ") + item;
@@ -99,14 +68,12 @@ struct LeasePlan {
     bool awaitingDelivery = true;
     std::int64_t factoryId = 0;
     std::optional<std::int64_t> deliveryAirportId;  // instant delivery somewhere other than the factory
-    Preview delivery;
     std::vector<Hold> holds;
     AirplaneLimits limits;
 };
 
 // Every check a lease must pass, in the form's order; fills `plan` when it passes. "" means it would be leased.
-std::string check(db::Database& db, const LeaseRequest& req, const Rates& rates, std::optional<int> slots,
-                  LeasePlan& plan) {
+std::string check(db::Database& db, const LeaseRequest& req, std::optional<int> slots, LeasePlan& plan) {
     if (!req.type || !req.layout) return "Pick a layout.";
     const SimbriefReading& r = req.reading;
     if (const auto missing = missingFields(r); !missing.empty()) {
@@ -167,16 +134,11 @@ std::string check(db::Database& db, const LeaseRequest& req, const Rates& rates,
         }
         plan.locationId = destination->id;
         plan.awaitingDelivery = false;
-        if (to != req.type->factoryIcao) {
-            const auto distance = airportDistanceNm(db, req.type->factoryIcao, to);
-            if (!distance) return std::format("{} isn't in the airport data.", to);
-            plan.deliveryAirportId = destination->id;
-            plan.delivery = instantDeliveryPrice(*req.type, *distance, *r.mlwLb, rates);
-        }
+        if (to != req.type->factoryIcao) plan.deliveryAirportId = destination->id;  // free (D-287)
     }
-    const Cents needed = req.type->monthlyLeaseCents - plan.delivery.totalCents;
-    if (const Cents cash = cashCents(db); cash < needed) {
-        return std::format("Not enough cash: {} needed, {} in cash.", formatMoneyFull(needed), formatMoneyFull(cash));
+    // Nothing is charged at lease (D-284), so only a balance already below zero stops one (design.md §5).
+    if (const Cents cash = cashCents(db); cash < 0) {
+        return std::format("Cash is below zero (\u2212{}). Fly a leg to bring it back first.", formatMoneyFull(-cash));
     }
     {
         db::Statement type(db, "SELECT aircraft_type_id FROM aircraft_type WHERE code = ?");
@@ -194,7 +156,7 @@ std::optional<std::int64_t> write(db::Database& db, const LeaseRequest& req, con
     const SimbriefReading& r = req.reading;
     db::Statement insert(db,
                          "INSERT INTO airplane (registration, tail_number, aircraft_type_id, airframe_name,"
-                         " simbrief_airframe_id, leased_on, monthly_lease_cents, location_airport_id, fuel_on_board_lb,"
+                         " simbrief_airframe_id, leased_on, hourly_lease_cents, location_airport_id, fuel_on_board_lb,"
                          " awaiting_delivery, free_flight_number) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)"
                          " RETURNING airplane_id");
     insert.bind(1, r.registration);
@@ -207,7 +169,7 @@ std::optional<std::int64_t> write(db::Database& db, const LeaseRequest& req, con
     insert.bind(4, req.layout->name);
     insert.bind(5, r.internalId);
     insert.bind(6, formatDate(req.today));
-    insert.bind(7, req.type->monthlyLeaseCents);
+    insert.bind(7, req.type->hourlyLeaseCents);
     insert.bind(8, plan.locationId);
     insert.bind(9, static_cast<std::int64_t>(plan.awaitingDelivery ? 1 : 0));
     if (req.flightNumber.empty()) {
@@ -230,33 +192,16 @@ std::optional<std::int64_t> write(db::Database& db, const LeaseRequest& req, con
         if (!run(cabin, error)) return std::nullopt;
     }
     if (!writeHolds(db, id, plan.holds, error) || !writeLimits(db, id, plan.limits, error) ||
-        !writeSimbriefValues(db, id, r, formatInstant(req.today), error) ||
-        !postLeaseMonth(db, id, req.today, req.type->monthlyLeaseCents, error)) {
+        !writeSimbriefValues(db, id, r, formatInstant(req.today), error)) {
         return std::nullopt;
     }
     if (plan.deliveryAirportId) {
         db::Statement delivery(db, "INSERT INTO instant_delivery (airplane_id, from_airport_id, to_airport_id)"
-                                   " VALUES (?, ?, ?) RETURNING instant_delivery_id");
+                                   " VALUES (?, ?, ?)");
         delivery.bind(1, id);
         delivery.bind(2, plan.factoryId);
         delivery.bind(3, *plan.deliveryAirportId);
-        if (!delivery.next()) {
-            error = delivery.error();
-            return std::nullopt;
-        }
-        const std::int64_t deliveryId = delivery.integer(0);
-        delivery.reset();
-        for (const MoneyLine& m : plan.delivery.costs) {
-            db::Statement line(db, "INSERT INTO ledger_line (category, posted_at, amount_cents) VALUES (?, ?, ?)");
-            line.bind(1, m.category);
-            line.bind(2, formatInstant(req.today));
-            line.bind(3, m.cents);
-            if (!run(line, error)) return std::nullopt;
-            db::Statement fact(db, "INSERT INTO instant_delivery_line (ledger_line_id, instant_delivery_id)"
-                                   " VALUES (last_insert_rowid(), ?)");
-            fact.bind(1, deliveryId);
-            if (!run(fact, error)) return std::nullopt;
-        }
+        if (!run(delivery, error)) return std::nullopt;
     }
     return id;
 }
@@ -336,19 +281,6 @@ bool syncCatalogTypes(db::Database& db, const Catalog& catalog, std::string* err
     return tx.commit(error);
 }
 
-bool postOpeningCash(db::Database& db, const AirlineConfig& config, std::string* error) {
-    db::Statement insert(db,
-                         "INSERT INTO ledger_line (category, posted_at, amount_cents) SELECT 'opening_cash', ?, ?"
-                         " WHERE NOT EXISTS (SELECT 1 FROM ledger_line WHERE category = 'opening_cash')");
-    insert.bind(1, formatInstant(config.foundedOn));
-    insert.bind(2, roundToFiveDollars(config.startingCashCents));
-    if (!insert.run()) {
-        if (error) *error = insert.error();
-        return false;
-    }
-    return true;
-}
-
 int slotsEarned(double hoursFlown) {
     int n = kStartingSlots;
     while (n < kMaxSlots && hoursForSlot(n + 1) <= hoursFlown) ++n;
@@ -357,16 +289,18 @@ int slotsEarned(double hoursFlown) {
 
 double hoursForSlot(int n) { return n <= kStartingSlots ? 0.0 : 10.0 * (n - kStartingSlots); }
 
-std::string leaseRefusal(db::Database& db, const LeaseRequest& request, const Rates& rates, std::optional<int> slots) {
+std::string leaseRefusal(db::Database& db, const LeaseRequest& request, const Rates& /*rates*/,
+                         std::optional<int> slots) {
     LeasePlan plan;
-    return check(db, request, rates, slots, plan);
+    return check(db, request, slots, plan);
 }
 
-LeaseResult leaseAirplane(db::Database& db, const LeaseRequest& request, const Rates& rates, std::optional<int> slots) {
+LeaseResult leaseAirplane(db::Database& db, const LeaseRequest& request, const Rates& /*rates*/,
+                          std::optional<int> slots) {
     db::Transaction tx(db);
     if (!tx.active()) return {std::nullopt, "Couldn't start a transaction: " + tx.error()};
     LeasePlan plan;
-    if (std::string refusal = check(db, request, rates, slots, plan); !refusal.empty()) {
+    if (std::string refusal = check(db, request, slots, plan); !refusal.empty()) {
         return {std::nullopt, std::move(refusal)};
     }
     std::string error;
@@ -381,8 +315,6 @@ namespace {
 struct Current {
     std::string registration, typeCode, simbriefId, tail, layoutName;
     bool returned = false, planned = false;
-    Date leasedOn;
-    Cents monthlyCents = 0;
     AirplaneLimits limits;
     std::optional<SimbriefReading> simbrief;  // the airplane_simbrief row, if it has one
     std::vector<Hold> holds;
@@ -394,7 +326,7 @@ std::optional<Current> current(db::Database& db, std::int64_t id) {
     {
         db::Statement q(db,
                         "SELECT a.registration, t.code, a.simbrief_airframe_id, COALESCE(a.tail_number, ''),"
-                        " a.airframe_name, a.returned_on IS NOT NULL, a.leased_on, a.monthly_lease_cents,"
+                        " a.airframe_name, a.returned_on IS NOT NULL,"
                         " EXISTS (SELECT 1 FROM planned_flight p WHERE p.airplane_id = a.airplane_id),"
                         " (SELECT COALESCE(SUM(seats), 0) FROM airplane_cabin c WHERE c.airplane_id = a.airplane_id)"
                         " FROM airplane a JOIN aircraft_type t USING (aircraft_type_id) WHERE a.airplane_id = ?");
@@ -406,10 +338,8 @@ std::optional<Current> current(db::Database& db, std::int64_t id) {
         c.tail = q.text(3);
         c.layoutName = q.text(4);
         c.returned = q.integer(5) != 0;
-        c.leasedOn = parseDate(q.text(6)).value_or(Date{});
-        c.monthlyCents = q.integer(7);
-        c.planned = q.integer(8) != 0;
-        c.seats = static_cast<int>(q.integer(9));
+        c.planned = q.integer(6) != 0;
+        c.seats = static_cast<int>(q.integer(7));
     }
     c.limits = airplaneLimits(db, id).value_or(AirplaneLimits{});
     {
@@ -569,18 +499,6 @@ std::string applyReread(db::Database& db, const Catalog& catalog, std::int64_t a
     return "";
 }
 
-Cents refundIfReturned(db::Database& db, std::int64_t airplaneId, Date today) {
-    const auto c = current(db, airplaneId);
-    if (!c || c->returned) return 0;
-    // Only a month already charged is refunded (a month whose day has come but isn't charged yet costs nothing).
-    int k = 0;
-    while (leasePeriodStart(c->leasedOn, k + 1) <= today) ++k;
-    db::Statement charged(db, "SELECT 1 FROM lease_charge WHERE airplane_id = ? AND period_start = ?");
-    charged.bind(1, airplaneId);
-    charged.bind(2, formatDate(leasePeriodStart(c->leasedOn, k)));
-    return charged.next() ? leaseRefundCents(c->monthlyCents, c->leasedOn, today) : 0;
-}
-
 std::string returnAirplane(db::Database& db, std::int64_t airplaneId, Date today) {
     db::Transaction tx(db);
     if (!tx.active()) return "Couldn't start a transaction: " + tx.error();
@@ -589,89 +507,13 @@ std::string returnAirplane(db::Database& db, std::int64_t airplaneId, Date today
     if (c->returned) return c->registration + " has been returned.";
     if (c->planned) return c->registration + " has a flight planned. Settle or cancel it first.";
 
-    const Cents refund = refundIfReturned(db, airplaneId, today);
-
     std::string error;
     db::Statement ret(db, "UPDATE airplane SET returned_on = ?, return_reason = 'returned' WHERE airplane_id = ?");
     ret.bind(1, formatDate(today));
     ret.bind(2, airplaneId);
     if (!run(ret, error)) return "Couldn't return it: " + error;
-    if (refund > 0) {
-        db::Statement line(db, "INSERT INTO ledger_line (category, posted_at, amount_cents) VALUES ('lease_refund', ?, ?)");
-        line.bind(1, formatInstant(today));
-        line.bind(2, refund);
-        db::Statement fact(db, "INSERT INTO lease_refund (ledger_line_id, airplane_id) VALUES (last_insert_rowid(), ?)");
-        fact.bind(1, airplaneId);
-        if (!run(line, error) || !run(fact, error)) return "Couldn't return it: " + error;
-    }
     if (!tx.commit(&error)) return "Couldn't return it: " + error;
     return "";
-}
-
-LeaseOutcome settleLeases(db::Database& db, Date today) {
-    LeaseOutcome outcome;
-    // A read that fails stops the run (review 1.4): read as 0, it would return airplanes for good.
-    const auto readFailed = [&outcome](const std::string& what) {
-        outcome.error = "couldn't read " + what;
-        return outcome;
-    };
-    EventQueue events;
-    // Each airplane in the fleet: its next uncharged month. Months are charged in order, so it's the count of charged
-    // months.
-    {
-        db::Statement q(db,
-                        "SELECT a.airplane_id, a.registration, a.leased_on, a.monthly_lease_cents,"
-                        " (SELECT COUNT(*) FROM lease_charge c WHERE c.airplane_id = a.airplane_id)"
-                        " FROM airplane a WHERE a.returned_on IS NULL");
-        while (q.next()) {
-            const auto leasedOn = parseDate(q.text(2));
-            if (!leasedOn) continue;
-            LeaseEvent e;
-            e.airplaneId = q.integer(0);
-            e.registration = q.text(1);
-            e.leasedOn = *leasedOn;
-            e.monthlyCents = q.integer(3);
-            e.period = static_cast<int>(q.integer(4));
-            e.date = leasePeriodStart(e.leasedOn, e.period);
-            if (e.date <= today) events.push(e);
-        }
-        if (!q.error().empty()) return readFailed("the airplanes: " + q.error());
-    }
-
-    while (!events.empty()) {
-        LeaseEvent e = events.top();
-        events.pop();
-        const auto cashRead = cashCentsAsOf(db, formatInstant(e.date));
-        if (!cashRead) return readFailed("the cash on " + formatDate(e.date));
-        std::string error;
-        if (*cashRead < e.monthlyCents) {
-            db::Statement ret(db, "UPDATE airplane SET returned_on = ?, return_reason = 'unpaid' WHERE airplane_id = ?");
-            ret.bind(1, formatDate(e.date));
-            ret.bind(2, e.airplaneId);
-            if (!ret.run()) {
-                outcome.error = ret.error();
-                return outcome;
-            }
-            ++outcome.returned;
-            outcome.notices.push_back(std::format("{} returned on {}: the lease month couldn't be paid.", e.registration,
-                                                  formatDayMonthYear(e.date)));
-            continue;  // no later months
-        }
-        db::Transaction tx(db);
-        if (!tx.active()) {
-            outcome.error = "couldn't start a transaction: " + tx.error();
-            return outcome;
-        }
-        if (!postLeaseMonth(db, e.airplaneId, e.date, e.monthlyCents, error) || !tx.commit(&error)) {
-            outcome.error = error;
-            return outcome;
-        }
-        ++outcome.monthsCharged;
-        ++e.period;
-        e.date = leasePeriodStart(e.leasedOn, e.period);
-        if (e.date <= today) events.push(e);
-    }
-    return outcome;
 }
 
 }  // namespace blocktime

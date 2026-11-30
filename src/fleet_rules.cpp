@@ -89,49 +89,4 @@ std::vector<Hold> holdsForMaxCargo(const std::vector<Hold>& layoutHolds, int max
     return out;
 }
 
-namespace {
-
-// The lease month holding `day`: its start and the next month's start.
-std::pair<Date, Date> leaseMonthOf(Date leasedOn, Date day) {
-    int k = 0;
-    while (leasePeriodStart(leasedOn, k + 1) <= day) ++k;
-    return {leasePeriodStart(leasedOn, k), leasePeriodStart(leasedOn, k + 1)};
-}
-
-int daysBetween(Date from, Date to) {
-    return static_cast<int>((std::chrono::sys_days{to} - std::chrono::sys_days{from}).count());
-}
-
-}  // namespace
-
-int unusedLeaseDays(Date leasedOn, Date returnedOn) {
-    const auto [start, next] = leaseMonthOf(leasedOn, returnedOn);
-    (void)start;
-    return std::max(0, daysBetween(returnedOn, next) - 1);
-}
-
-Cents leaseRefundCents(Cents monthlyCents, Date leasedOn, Date returnedOn) {
-    const auto [start, next] = leaseMonthOf(leasedOn, returnedOn);
-    const int monthDays = daysBetween(start, next);
-    if (monthDays <= 0) return 0;
-    // Integer arithmetic, rounded half up to the cent, then to $5 (no floating-point money, CLAUDE.md).
-    const Cents cents = (monthlyCents * unusedLeaseDays(leasedOn, returnedOn) * 2 + monthDays) / (2 * monthDays);
-    return std::max<Cents>(0, roundToFiveDollars(cents));
-}
-
-Preview instantDeliveryPrice(const CatalogType& type, double distanceNm, int mlwLb, const Rates& rates) {
-    PriceInput in;
-    in.kind = FlightKind::Delivery;
-    in.family = type.family;
-    in.role = type.role;
-    in.distanceNm = distanceNm;
-    in.cruiseSpeedKt = type.cruiseSpeedKt;
-    in.mlwLb = mlwLb;
-    Preview p = pricePreview(in, rates);  // no plan: no fuel line
-    MoneyLine fee = costLine("delivery_fee", "Delivery fee", {{distanceNm, "nm"}}, type.deliveryFeePerNmDollars);
-    p.totalCents += fee.cents;
-    p.costs.insert(p.costs.begin(), std::move(fee));
-    return p;
-}
-
 }  // namespace blocktime

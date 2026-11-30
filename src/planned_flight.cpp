@@ -60,7 +60,7 @@ std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::string_v
     db::Statement q(db,
                     "SELECT a.airplane_id, a.registration, t.code, t.family, t.role, a.simbrief_airframe_id,"
                     " p.icao_code, p.name, p.time_zone, p.latitude, p.longitude, t.cruise_speed_kt,"
-                    " a.awaiting_delivery, COALESCE(a.free_flight_number, '')"
+                    " a.awaiting_delivery, COALESCE(a.free_flight_number, ''), a.hourly_lease_cents"
                     " FROM airplane a JOIN aircraft_type t USING (aircraft_type_id)"
                     " JOIN airport p ON p.airport_id = a.location_airport_id"
                     " WHERE a.registration = ? AND a.returned_on IS NULL");
@@ -81,6 +81,7 @@ std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::string_v
     a.cruiseSpeedKt = static_cast<int>(q.integer(11));
     a.awaitingDelivery = q.integer(12) != 0;
     a.freeFlightNumber = q.text(13);
+    a.hourlyLeaseCents = q.integer(14);
     a.cabins = cabinsOf(db, a.airplaneId);
     a.holds = holdsOf(db, a.airplaneId);
     const auto limits = airplaneLimits(db, a.airplaneId);
@@ -256,7 +257,7 @@ std::optional<PlannedFlightView> readFlightView(db::Database& db, const ViewTabl
                     " f.cargo_lb, f.fuel_price_cents_per_100lb, f.planned_at, COALESCE(f.origin_runway, ''),"
                     " COALESCE(f.destination_runway, ''), o.latitude, o.longitude, d.latitude, d.longitude,"
                     " a.airplane_id, COALESCE(" + t.parking + ", ''), IIF(o.city = '', o.name, o.city),"
-                    " IIF(d.city = '', d.name, d.city), " + t.fuelOnRecord + ", f.additional_fuel_lb" +
+                    " IIF(d.city = '', d.name, d.city), " + t.fuelOnRecord + ", f.additional_fuel_lb, a.hourly_lease_cents" +
                     " FROM " + t.flight + " f JOIN airplane a USING (airplane_id)"
                     " JOIN aircraft_type t USING (aircraft_type_id)"
                     " JOIN airport o ON o.airport_id = f.origin_airport_id"
@@ -289,6 +290,7 @@ std::optional<PlannedFlightView> readFlightView(db::Database& db, const ViewTabl
     v.destinationCity = q.text(25);
     v.fuelOnRecordLb = static_cast<int>(q.integer(26));
     v.additionalFuelLb = static_cast<int>(q.integer(27));
+    v.hourlyLeaseCents = q.integer(28);
     const std::int64_t airplaneId = q.integer(22);
     for (const Cabin& c : cabinsOf(db, airplaneId)) v.seatsInstalled += c.seats;
     v.limits = airplaneLimits(db, airplaneId).value_or(AirplaneLimits{});
@@ -476,6 +478,7 @@ PriceInput priceInput(const PlannedFlightView& f) {
     in.fuelPriceCentsPer100Lb = f.fuelPriceCentsPer100Lb;
     in.cruiseSpeedKt = f.cruiseSpeedKt;
     in.fuelOnRecordLb = f.fuelOnRecordLb;
+    in.leaseCentsPerHour = f.hourlyLeaseCents;
     if (f.plan) {
         in.planBlockS = f.plan->estBlockS;
         in.planRampFuelLb = f.plan->rampFuelLb;

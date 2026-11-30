@@ -27,7 +27,6 @@ inline AirlineConfig testAirlineConfig() {
     AirlineConfig c;
     c.identity = {"Soxxly Airlines", "XLY", "SOCKS"};
     c.foundedOn = Date{year{2026}, month{11}, day{22}};
-    c.startingCashCents = 500'000'000;
     return c;
 }
 
@@ -80,7 +79,6 @@ inline void setUpTestAirline(db::Database& db) {
     ASSERT_EQ(catalog.types.size(), 7u);
     const AirlineConfig config = testAirlineConfig();
     ASSERT_TRUE(syncCatalogTypes(db, catalog, &error)) << error;
-    ASSERT_TRUE(postOpeningCash(db, config, &error)) << error;
     const LeaseRequest bbj{testBbjReading(), catalog.type("737-800 BBJ2"), catalog.airframe("737-800 BBJ2 VIP"), "8",
                            std::nullopt, config.foundedOn};
     ASSERT_EQ(leaseAirplane(db, bbj, Rates{}, 2).refusal, "");

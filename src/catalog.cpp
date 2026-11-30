@@ -42,11 +42,11 @@ bool readType(YamlReader& r, const YAML::Node& node, CatalogType& t) {
         return false;
     }
     std::int64_t lease = 0;
-    if (!r.integer(node, "lease_per_month", lease)) return false;
+    if (!r.integer(node, "lease_per_block_hour", lease)) return false;
     if (lease <= 0 || lease % 5 != 0) {
-        return r.fail(node["lease_per_month"], "lease_per_month must be a positive multiple of 5 dollars");
+        return r.fail(node["lease_per_block_hour"], "lease_per_block_hour must be a positive multiple of 5 dollars");
     }
-    t.monthlyLeaseCents = lease * 100;
+    t.hourlyLeaseCents = lease * 100;
     if (!r.string(node, "sim_folder", t.simFolder) || !r.number(node, "wingspan_m", t.wingspanM)) return false;
     if (t.wingspanM <= 0) return r.fail(node["wingspan_m"], "wingspan_m must be positive");
     const YAML::Node bases = node["simbrief_base_types"];
@@ -54,8 +54,7 @@ bool readType(YamlReader& r, const YAML::Node& node, CatalogType& t) {
         return r.fail(node, "needs simbrief_base_types, a list like [B738]");
     }
     for (const YAML::Node& b : bases) t.simbriefBaseTypes.push_back(b.as<std::string>());
-    if (!r.string(node, "factory", t.factoryIcao)) return false;
-    return positive(r, node, "delivery_fee_per_nm", t.deliveryFeePerNmDollars);
+    return r.string(node, "factory", t.factoryIcao);
 }
 
 bool readLayout(YamlReader& r, const YAML::Node& node, const CatalogType* type, CatalogAirframe& a) {

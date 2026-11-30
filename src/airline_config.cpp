@@ -56,12 +56,7 @@ std::optional<AirlineConfig> parseAirlineConfig(std::string_view yaml, std::stri
             return r.fail(airline["icao"], "icao must be 3 capital letters"), finish();
         }
         if (!date(r, *root, "founded_on", config.foundedOn)) return finish();
-        std::int64_t cash = 0;
-        if (!r.integer(*root, "starting_cash", cash)) return finish();
-        if (cash <= 0 || cash % 5 != 0) {
-            return r.fail((*root)["starting_cash"], "starting_cash must be a positive multiple of 5 dollars"), finish();
-        }
-        config.startingCashCents = cash * 100;
+        // starting_cash, if an older file still has it, is ignored: an airline starts at $0 (D-288).
 
         // fleets and airplanes, if an older file still has them, are ignored: airplanes are leased in the app
         // (D-242) and fleets are gone (D-244).

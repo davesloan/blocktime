@@ -31,6 +31,7 @@ struct FlightAirplane {
     std::string registration, typeCode, family, role, simbriefAirframeId, originIcao, originName, originTimeZone;
     double originLat = 0, originLon = 0;
     int cruiseSpeedKt = 0;
+    Cents hourlyLeaseCents = 0;  // the airplane's lease per block hour (D-284)
     bool awaitingDelivery = false;
     std::string freeFlightNumber;  // "" = none (D-106)
     std::vector<Cabin> cabins;
@@ -85,6 +86,7 @@ struct PlannedFlightView {
     FlightKind kind = FlightKind::Passenger;
     std::string family, role;
     int seatsInstalled = 0, cruiseSpeedKt = 0;
+    Cents hourlyLeaseCents = 0;  // the airplane's lease per block hour (D-284)
     AirplaneLimits limits;
     std::vector<CabinLoad> cabins;
     int cargoLb = 0;

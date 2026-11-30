@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The airline as the app sees it: one call opens the database, reads the config files, syncs and settles the
-// leases, and then answers the screens' questions. Anything that goes wrong becomes a notice for the screens; the
+// The airline as the app sees it: one call opens the database, reads the config files and syncs the types, and then
+// answers the screens' questions. Anything that goes wrong becomes a notice for the screens; the
 // session still shows what the database holds.
 
 #pragma once
@@ -32,15 +32,13 @@ AirlinePaths defaultAirlinePaths();  // all in %LOCALAPPDATA%\BlockTime
 
 class AirlineSession {
 public:
-    // Opens the database, reads the aircraft files and airline.yaml and, if they're valid, syncs the types, posts the
-    // opening cash and settles the leases up to `today`.
+    // Opens the database, reads the aircraft files and airline.yaml and, if they're valid, syncs the types. Nothing is
+    // charged by the calendar: the lease is a line on each flight (D-284).
     static AirlineSession start(const AirlinePaths& paths, Date today);
-    // start() without settling the leases. The app settles a flown flight first, then calls tick(): a flight that
-    // blocked in before a lease month must be in the cash that month is checked against (review 1.4).
+    // start() without the first tick. The app settles a flown flight first, then calls tick().
     static AirlineSession open(const AirlinePaths& paths);
 
-    // Settles the leases again (the minute tick), with the config read at start. True if anything changed: a
-    // charge, a return, or the notices.
+    // The minute tick: refreshes the notices. True if they changed. It charges nothing (D-284).
     bool tick(Date today);
 
     // The notices from start, plus those of the latest settle.
@@ -65,7 +63,7 @@ public:
     db::Database* database() { return db_ ? &*db_ : nullptr; }
 
 private:
-    bool settle(Date today);  // true if it wrote anything
+    bool settle(Date today);  // refreshes the notices; nothing to write since D-284
 
     std::optional<db::Database> db_;
     std::optional<Catalog> catalog_;

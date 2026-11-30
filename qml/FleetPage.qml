@@ -204,12 +204,7 @@ Item {
                     value: page.fleet.cashText
                 }
 
-                Stat {
-                    label: "Leases / month"
-                    value: page.fleet.leasesText
-                }
-
-                // The airline's notices, one line each: a missing config file, no airport data, an unpaid lease.
+                // The airline's notices, one line each: a missing config file, no airport data.
                 Repeater {
                     model: page.fleet.notices
 

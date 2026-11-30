@@ -8,16 +8,6 @@
 
 namespace blocktime {
 
-namespace {
-
-// Which lease month of a lease from `leasedOn` starts on `periodStart`.
-int periodIndex(Date leasedOn, Date periodStart) {
-    const auto ym = [](Date d) { return static_cast<int>(d.year()) * 12 + static_cast<int>(static_cast<unsigned>(d.month())); };
-    return ym(periodStart) - ym(leasedOn);
-}
-
-}  // namespace
-
 std::vector<AirplaneView> listAirplanes(db::Database& db) {
     std::vector<AirplaneView> out;
     db::Statement q(db,
@@ -25,7 +15,7 @@ std::vector<AirplaneView> listAirplanes(db::Database& db) {
                     " a.fuel_on_board_lb, a.awaiting_delivery, a.returned_on, COALESCE(a.return_reason, ''),"
                     " (SELECT COUNT(*) FROM flight WHERE airplane_id = a.airplane_id),"
                     " (SELECT COALESCE(SUM(unixepoch(block_in_at) - unixepoch(block_out_at)), 0) FROM flight"
-                    "  WHERE airplane_id = a.airplane_id), a.airplane_id, a.monthly_lease_cents"
+                    "  WHERE airplane_id = a.airplane_id), a.airplane_id, a.hourly_lease_cents"
                     " FROM airplane a JOIN aircraft_type t USING (aircraft_type_id)"
                     " JOIN airport p ON p.airport_id = a.location_airport_id ORDER BY a.registration");
     while (q.next()) {
@@ -42,7 +32,7 @@ std::vector<AirplaneView> listAirplanes(db::Database& db) {
         a.flights = static_cast<int>(q.integer(9));
         a.blockHours = static_cast<double>(q.integer(10)) / 3600.0;
         a.airplaneId = q.integer(11);
-        a.monthlyLeaseCents = q.integer(12);
+        a.hourlyLeaseCents = q.integer(12);
         out.push_back(std::move(a));
     }
     return out;
@@ -51,40 +41,18 @@ std::vector<AirplaneView> listAirplanes(db::Database& db) {
 std::vector<LedgerView> listLedger(db::Database& db) {
     std::vector<LedgerView> out;
     db::Statement q(db,
-                    "SELECT l.posted_at, l.amount_cents, c.label, a.registration, a.leased_on, lc.period_start,"
-                    " fa.registration, o.icao_code, d.icao_code, da.registration, df.icao_code, dp.icao_code,"
-                    " ra.registration"
+                    "SELECT l.posted_at, l.amount_cents, c.label, fa.registration, o.icao_code, d.icao_code"
                     " FROM ledger_line l JOIN ledger_category c ON c.code = l.category"
-                    " LEFT JOIN lease_charge lc ON lc.ledger_line_id = l.ledger_line_id"
-                    " LEFT JOIN airplane a ON a.airplane_id = lc.airplane_id"
                     " LEFT JOIN flight_money_line fm ON fm.ledger_line_id = l.ledger_line_id"
                     " LEFT JOIN flight f ON f.flight_id = fm.flight_id"
                     " LEFT JOIN airplane fa ON fa.airplane_id = f.airplane_id"
                     " LEFT JOIN airport o ON o.airport_id = f.origin_airport_id"
                     " LEFT JOIN airport d ON d.airport_id = f.arrival_airport_id"
-                    " LEFT JOIN instant_delivery_line dl ON dl.ledger_line_id = l.ledger_line_id"
-                    " LEFT JOIN instant_delivery di ON di.instant_delivery_id = dl.instant_delivery_id"
-                    " LEFT JOIN airplane da ON da.airplane_id = di.airplane_id"
-                    " LEFT JOIN airport df ON df.airport_id = di.from_airport_id"
-                    " LEFT JOIN airport dp ON dp.airport_id = di.to_airport_id"
-                    " LEFT JOIN lease_refund lr ON lr.ledger_line_id = l.ledger_line_id"
-                    " LEFT JOIN airplane ra ON ra.airplane_id = lr.airplane_id"
                     " ORDER BY l.posted_at DESC, l.ledger_line_id DESC");
     while (q.next()) {
+        // Every line is a flight's since the reset (D-288): "N814SX KBFI–KSAN · Lease".
         LedgerView line{q.text(0), q.text(2), q.integer(1)};
-        const auto leasedOn = parseDate(q.text(4));
-        const auto start = parseDate(q.text(5));
-        if (leasedOn && start) {
-            const Date next = leasePeriodStart(*leasedOn, periodIndex(*leasedOn, *start) + 1);
-            line.text = "Lease " + q.text(3) + ", " + formatLeasePeriod(*start, next);
-        } else if (!q.isNull(6)) {
-            line.text = q.text(6) + " " + q.text(7) + "\u2013" + q.text(8) + " \u00b7 " + line.text;  // "N814SX KBFI–KSAN · Fuel"
-        } else if (!q.isNull(9)) {
-            // "N738SX instant delivery KBFI–KSAN · Delivery fee" (D-245).
-            line.text = q.text(9) + " instant delivery " + q.text(10) + "\u2013" + q.text(11) + " \u00b7 " + line.text;
-        } else if (!q.isNull(12)) {
-            line.text = line.text + " " + q.text(12);  // "Lease refund N814SX"
-        }
+        if (!q.isNull(3)) line.text = q.text(3) + " " + q.text(4) + "\u2013" + q.text(5) + " \u00b7 " + line.text;
         out.push_back(std::move(line));
     }
     return out;

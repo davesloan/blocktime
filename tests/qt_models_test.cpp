@@ -386,7 +386,7 @@ AirplaneView fleetPlane(std::int64_t id, const std::string& registration, const 
     a.locationIcao = awaitingDelivery ? "KBFI" : "KSAN";
     a.fuelOnBoardLb = fuel;
     a.awaitingDelivery = awaitingDelivery;
-    a.monthlyLeaseCents = monthly;
+    a.hourlyLeaseCents = monthly;
     return a;
 }
 
@@ -430,7 +430,6 @@ TEST(FleetModel, CardsAndSlots) {
     EXPECT_EQ(locked.last().toInt(), 180);
     EXPECT_EQ(m.hoursText(), "23.4 h");
     EXPECT_EQ(m.cashText(), "$3,980,215");
-    EXPECT_EQ(m.leasesText(), "$535,000");  // the two in the fleet
     EXPECT_EQ(m.airlineName(), "Soxxly Airlines");
     EXPECT_EQ(m.notices(), QStringList{"No airport data yet."});
 }
@@ -701,7 +700,7 @@ protected:
         f.destinationIcao = "KSAN";
         f.flightNumber = "8";
         f.kind = FlightKind::Vip;  // a VIP flight, so its money has costs to show (a delivery is only its bonus, D-287)
-        f.cabins = {{"economy", 20}};
+        f.cabins = {{"economy", 46}};
         f.fuelPriceCentsPer100Lb = 4100;
         f.plannedAt = kLivePlannedAt;
         std::string error;
@@ -3443,25 +3442,23 @@ TEST(AddAircraft, MissingFieldBlocksLease) {
     EXPECT_EQ(m.refusal(), "");
 }
 
-TEST(AddAircraft, InstantDeliveryPrice) {
+// D-284, D-287: the lease shows by the block hour, and instant delivery is free.
+TEST(QtModels, AddAircraftLeaseLinesHourly) {
     db::Database db = airlineWithASlot();
     FakeReviewClient claude;
     AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
     m.readImage(QByteArray("png bytes"), "image/png");
     claude.answer(200, readTestFile("airframe_read_ok.json"));
-    EXPECT_TRUE(m.deliveryLines().isEmpty());  // factory delivery: nothing to buy
+    QVariantList lines = m.leaseLines();
+    ASSERT_EQ(lines.size(), 1);
+    EXPECT_EQ(lines[0].toMap()["label"].toString(), "Lease");
+    EXPECT_EQ(lines[0].toMap()["amount"].toString(), "$940 per block hour");
     m.setDelivery("instant");
     m.setDeliveryIcao("KSAN");
-    const QVariantList lines = m.deliveryLines();
-    ASSERT_FALSE(lines.isEmpty());
-    EXPECT_EQ(lines[0].toMap()["label"].toString(), "Delivery fee");
-    const auto distance = blocktime::airportDistanceNm(db, "KBFI", "KSAN");
-    ASSERT_TRUE(distance.has_value());
-    const blocktime::Rates rates = blocktime::loadRates(kRatesFile, nullptr).value_or(blocktime::Rates{});
-    const blocktime::Preview price =
-        blocktime::instantDeliveryPrice(*shippedAircraft().type("737-800"), *distance, 146300, rates);
-    EXPECT_EQ(m.cashAfterText().toStdString(),
-              blocktime::formatMoneyFull(blocktime::cashCents(db) - 23'500'000 + price.totalCents));
+    lines = m.leaseLines();
+    ASSERT_EQ(lines.size(), 2);
+    EXPECT_EQ(lines[1].toMap()["label"].toString(), "Instant delivery");
+    EXPECT_EQ(lines[1].toMap()["amount"].toString(), "Free");
 }
 
 TEST(AddAircraft, NetworkErrorAllowsRetry) {
@@ -3532,21 +3529,38 @@ QString rowValue(const QVariantMap& card, const QString& label) {
 
 }  // namespace
 
-TEST(Aircraft, ShowsCardsAndRefund) {
+TEST(Aircraft, ShowsCards) {
     db::Database db = test::testAirline();
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
     ASSERT_TRUE(m.open("N814SX"));
     EXPECT_EQ(m.registration(), "N814SX");
     EXPECT_EQ(m.title(), "737-800 BBJ2 VIP");
-    EXPECT_EQ(m.leaseMonthText(), "6 of 30 days");
-    EXPECT_TRUE(m.returnText().contains("$120,000")) << m.returnText().toStdString();
-    EXPECT_TRUE(m.returnText().contains("24 days")) << m.returnText().toStdString();
     EXPECT_EQ(rowValue(m.weightsCard(), "MLW"), "146,300 lb");
     EXPECT_EQ(rowValue(m.simbriefCard(), "Max payload"), "36,113 lb");
-    EXPECT_EQ(rowValue(m.recordCard(), "Refund if returned today"), "$120,000");
     EXPECT_TRUE(m.canReturn());
     EXPECT_FALSE(m.open("N000XX"));
+}
+
+// D-284: the record card's lease is by the block hour; there's no lease month or refund.
+TEST(QtModels, AircraftRecordCardHourlyLease) {
+    db::Database db = test::testAirline();
+    FakeReviewClient claude;
+    AircraftModel m(db, shippedAircraft(), claude, day27);
+    ASSERT_TRUE(m.open("N738BT"));
+    QStringList labels;
+    for (const QVariant& row : m.recordCard()["rows"].toList()) labels << row.toMap()["label"].toString();
+    EXPECT_EQ(labels, (QStringList{"Fuel on board", QString::fromUtf8("Flights · hours"), "Lease"}));
+    EXPECT_EQ(rowValue(m.recordCard(), "Lease"), "$940 per block hour");
+}
+
+TEST(QtModels, ReturnTextNoRefund) {
+    db::Database db = test::testAirline();
+    FakeReviewClient claude;
+    AircraftModel m(db, shippedAircraft(), claude, day27);
+    ASSERT_TRUE(m.open("N814SX"));
+    EXPECT_EQ(m.returnText(), "The lease ends today. Its slot becomes empty. Its flights stay in your history. "
+                              "This can't be undone.");
 }
 
 TEST(Aircraft, NoScreenshotYet) {

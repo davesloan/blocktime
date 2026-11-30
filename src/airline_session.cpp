@@ -65,9 +65,9 @@ AirlineSession AirlineSession::open(const AirlinePaths& paths) {
     if (airportCount(*s.db_) == 0) s.startNotices_.push_back("No airport data yet. Run blocktime-import (README).");
 
     if (s.catalog_ && s.config_) {
-        if (!syncCatalogTypes(*s.db_, *s.catalog_, &error) || !postOpeningCash(*s.db_, *s.config_, &error)) {
+        if (!syncCatalogTypes(*s.db_, *s.catalog_, &error)) {
             s.startNotices_.push_back("Airline database error: " + error);
-            s.catalog_.reset();  // don't settle on a half-synced database
+            s.catalog_.reset();  // don't plan on a half-synced database
         }
     }
     s.notices_ = s.startNotices_;
@@ -79,13 +79,10 @@ bool AirlineSession::tick(Date today) {
     return settle(today) || notices_ != before;
 }
 
-bool AirlineSession::settle(Date today) {
+// Nothing falls due while Dave isn't flying (D-284): the lease is a line on each flight. Only the notices refresh.
+bool AirlineSession::settle(Date /*today*/) {
     notices_ = startNotices_;
-    if (!db_ || !catalog_ || !config_) return false;
-    const LeaseOutcome outcome = settleLeases(*db_, today);
-    notices_.insert(notices_.end(), outcome.notices.begin(), outcome.notices.end());
-    if (!outcome.error.empty()) notices_.push_back("Airline database error: " + outcome.error);
-    return outcome.monthsCharged + outcome.returned > 0;
+    return false;
 }
 
 std::vector<AirplaneView> AirlineSession::airplanes() { return db_ ? listAirplanes(*db_) : std::vector<AirplaneView>{}; }

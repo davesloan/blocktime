@@ -10,12 +10,11 @@ family: "777"
 role: freighter
 turnaround_min: 60
 cruise_speed_kt: 490      # estimate
-lease_per_month: 500000
+lease_per_block_hour: 5195   # charged on each flight's block time (D-284)
 sim_folder: PMDG 777F
 wingspan_m: 64.8          # for the arrival gate's size (D-147)
 simbrief_base_types: [B77L]   # estimate: confirm from a SimBrief screenshot
 factory: KPAE
-delivery_fee_per_nm: 18   # about 25 lb per nm at $0.70 per lb (D-246)
 layouts:
   - name: 777F Freighter
     holds:

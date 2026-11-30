@@ -18,7 +18,6 @@
 #include "airframe_read.h"
 #include "airline_queries.h"
 #include "money.h"
-#include "money_lines_qml.h"
 
 using namespace blocktime;
 
@@ -327,40 +326,15 @@ QString AddAircraftModel::deliveryCheck() const {
     return text;
 }
 
-std::optional<Preview> AddAircraftModel::deliveryPrice() const {
-    const CatalogType* t = type();
-    if (delivery_ != "instant" || !t || !reading_.mlwLb || deliveryIcao_.toStdString() == t->factoryIcao) return std::nullopt;
-    const auto nm = airportDistanceNm(db_, t->factoryIcao, deliveryIcao_.toStdString());
-    if (!nm) return std::nullopt;
-    return instantDeliveryPrice(*t, *nm, *reading_.mlwLb, rates_);
-}
-
-QVariantList AddAircraftModel::deliveryLines() const {
-    const auto price = deliveryPrice();
-    return price ? moneyLinesToQml(price->costs) : QVariantList{};
-}
-
-QString AddAircraftModel::deliveryTotalText() const {
-    const auto price = deliveryPrice();
-    return price ? q(formatMoneyFull(price->totalCents)) : QString();  // a cost: negative, as MoneyLines expects
-}
-
 QVariantList AddAircraftModel::leaseLines() const {
     QVariantList out;
     const CatalogType* t = type();
     if (!t) return out;
-    out.push_back(QVariantMap{{"label", "First month, charged today"}, {"amount", q(formatMoneyFull(t->monthlyLeaseCents))}});
-    if (const auto price = deliveryPrice()) {
-        out.push_back(QVariantMap{{"label", "Instant delivery"}, {"amount", q(formatMoneyFull(-price->totalCents))}});
-    }
+    // Nothing is charged at lease: the lease is a line on each flight (D-284), and instant delivery is free (D-287).
+    out.push_back(QVariantMap{{"label", "Lease"},
+                              {"amount", q(formatMoneyFull(t->hourlyLeaseCents) + " per block hour")}});
+    if (delivery_ == "instant") out.push_back(QVariantMap{{"label", "Instant delivery"}, {"amount", "Free"}});
     return out;
-}
-
-QString AddAircraftModel::cashAfterText() const {
-    const CatalogType* t = type();
-    if (!t) return {};
-    const auto price = deliveryPrice();
-    return q(formatMoneyFull(cashCents(db_) - t->monthlyLeaseCents + (price ? price->totalCents : 0)));
 }
 
 LeaseRequest AddAircraftModel::request() const {

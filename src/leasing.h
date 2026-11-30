@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The airline's lease processes (docs/database.md): types from the aircraft files (D-093), the starting cash from
-// airline.yaml, leasing an airplane from its SimBrief airframe (D-242), with factory or instant delivery (D-245), and
-// charging lease months in date order (D-082, D-083, D-096).
+// The airline's lease processes (docs/database.md): types from the aircraft files (D-093) and leasing an airplane from
+// its SimBrief airframe (D-242), with factory or instant delivery (D-245). Leasing charges nothing: the lease is a line
+// on each flight, by the block hour (D-284).
 
 #pragma once
 
@@ -24,8 +24,6 @@ namespace blocktime {
 
 // Inserts or updates every catalog type by code. Types are reference data (D-093).
 bool syncCatalogTypes(db::Database& db, const Catalog& catalog, std::string* error);
-// Posts the starting cash, rounded to $5, at the start of founded_on, unless it's already posted.
-bool postOpeningCash(db::Database& db, const AirlineConfig& config, std::string* error);
 
 // Fleet slots (design.md §6, D-083, D-114, D-240): two to start, then one more for every 10 hours flown by Dave (slot
 // 3 at 10 h, slot 4 at 20 h, ...), at most 20.
@@ -51,9 +49,11 @@ struct LeaseResult {
     std::string refusal;  // why it wasn't leased, as the form shows it; "" when it was
 };
 
-// Leases the airplane in one transaction (docs/fleet.md): the airplane with its cabins, its holds split from SimBrief's
-// Max Cargo, its limits and SimBrief values, the first lease month and instant delivery's lines. Every check is made
-// again inside the transaction; if one fails nothing is written. `slots` overrides the slots earned (tests).
+// Leases the airplane in one transaction (docs/fleet.md): the airplane with its type's lease per block hour (D-284), its
+// cabins, its holds split from SimBrief's Max Cargo, its limits and SimBrief values, and instant delivery's row (free,
+// D-287). Nothing is posted. Every check is made again inside the transaction; if one fails nothing is written. Only a
+// cash balance below zero refuses on money. `slots` overrides the slots earned (tests). `rates` is unused since D-287
+// (it priced instant delivery); it's kept so the callers don't change.
 LeaseResult leaseAirplane(db::Database& db, const LeaseRequest& request, const Rates& rates,
                           std::optional<int> slots = std::nullopt);
 // The same checks without writing: "" when the airplane would be leased.
@@ -66,13 +66,9 @@ bool writeLimits(db::Database& db, std::int64_t airplaneId, const AirplaneLimits
 bool writeSimbriefValues(db::Database& db, std::int64_t airplaneId, const SimbriefReading& reading,
                          std::string_view readAt, std::string& error);
 
-// Returns an airplane today (design.md §5, D-245): the lease ends, its slot frees up, and the unused days of a month
-// already charged come back as a lease refund. One transaction. "" when done, else why not (a planned flight, already
-// returned).
+// Returns an airplane today (design.md §5, D-245): the lease ends and its slot frees up. Nothing is refunded (D-284).
+// "" when done, else why not (a planned flight, already returned).
 std::string returnAirplane(db::Database& db, std::int64_t airplaneId, Date today);
-// What returning the airplane on `today` would refund: the unused days of the current lease month, if that month has
-// been charged (0 if not, or if the airplane isn't in the fleet).
-Cents refundIfReturned(db::Database& db, std::int64_t airplaneId, Date today);
 
 // What a new screenshot of an airplane's SimBrief airframe would change (docs/fleet.md, "New screenshot").
 struct RereadChange {
@@ -90,16 +86,5 @@ RereadPlan planReread(db::Database& db, const Catalog& catalog, std::int64_t air
 // changed. "" when saved, else the refusal.
 std::string applyReread(db::Database& db, const Catalog& catalog, std::int64_t airplaneId,
                         const SimbriefReading& reading, const CatalogAirframe* layout, std::string_view readAt);
-
-struct LeaseOutcome {
-    int monthsCharged = 0, returned = 0;
-    std::vector<std::string> notices;  // for the screens, in event order
-    std::string error;                 // a database failure; settling stopped there
-};
-
-// Charges every lease month that has started and isn't charged, all airplanes in date order (ties by registration),
-// one transaction per month. A month that costs more than the cash on its date isn't charged: the airplane is returned
-// (reason unpaid).
-LeaseOutcome settleLeases(db::Database& db, Date today);
 
 }  // namespace blocktime

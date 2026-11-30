@@ -10,12 +10,11 @@ family: "737"
 role: executive           # VIP airliner or charter, never belly cargo (D-089)
 turnaround_min: 35
 cruise_speed_kt: 450      # estimate
-lease_per_month: 150000
+lease_per_block_hour: 600   # charged on each flight's block time (D-284)
 sim_folder: PMDG 737-800BBJ2
 wingspan_m: 35.8          # for the arrival gate's size (D-147)
 simbrief_base_types: [BBJ2]   # N814SX's SimBrief airframe (docs/notes/simbrief-airframes.md)
 factory: KBFI
-delivery_fee_per_nm: 8    # about 11 lb per nm at $0.70 per lb (D-246)
 layouts:
   - name: 737-800 BBJ2 VIP
     cabins: { economy: 48 }    # 48 VIP seats; the VIP fare is per seat whatever the class (design.md §12)

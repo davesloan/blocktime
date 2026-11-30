@@ -56,14 +56,4 @@ std::optional<std::size_t> preselectedLayout(const std::vector<LayoutChoice>& ch
 // whole pounds with the remainder to the last hold (D-246). The ratios are kept.
 std::vector<Hold> holdsForMaxCargo(const std::vector<Hold>& layoutHolds, int maxCargoLb);
 
-// The days of the current lease month after `returnedOn` (from tomorrow to the day before the next month starts).
-int unusedLeaseDays(Date leasedOn, Date returnedOn);
-// The refund for returning on `returnedOn`: the month's charge x unused days / the month's days, rounded to $5
-// (design.md §5, D-246). Never negative.
-Cents leaseRefundCents(Cents monthlyCents, Date leasedOn, Date returnedOn);
-
-// Instant delivery's price (D-245): New Flight's delivery estimate (pilots only, maintenance, ATC, landing) with the
-// fuel replaced by a Delivery fee, the distance x the type's rate, first in the costs.
-Preview instantDeliveryPrice(const CatalogType& type, double distanceNm, int mlwLb, const Rates& rates);
-
 }  // namespace blocktime

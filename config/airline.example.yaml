@@ -10,8 +10,7 @@ airline:
   icao: BTA                  # 3 capital letters
   callsign: BLOCKTIME
 
-founded_on: 2026-11-22       # dates the starting cash
-starting_cash: 5000000       # design.md §6
+founded_on: 2026-11-22       # the airline starts with $0 and earns its money flying (D-288)
 
 # Optional (D-155): the airline's favourite spots, by airport, first choice first, in short form ("D14" for Gate D14,
 # "70" for Parking 70). BlockTime asks SayIntentions for the first one that fits instead of its own gate. Passenger

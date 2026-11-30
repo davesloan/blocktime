@@ -102,8 +102,3 @@ QString FleetModel::hoursText() const { return QString::fromStdString(std::forma
 
 QString FleetModel::cashText() const { return QString::fromStdString(blocktime::formatMoneyFull(state_.cashCents)); }
 
-QString FleetModel::leasesText() const {
-    blocktime::Cents total = 0;
-    for (const AirplaneView& a : cards_) total += a.monthlyLeaseCents;
-    return QString::fromStdString(blocktime::formatMoneyFull(total));
-}

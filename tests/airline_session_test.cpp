@@ -90,8 +90,8 @@ TEST_F(AirlineSessionTest, FreshStartHasTheAirlineAndNoAirplanes) {
     EXPECT_TRUE(session.notices().empty()) << session.notices().front();
     EXPECT_EQ(session.airlineName(), "BlockTime Air");
     EXPECT_TRUE(session.airplanes().empty());
-    EXPECT_EQ(session.cash(), 500'000'000);
-    EXPECT_EQ(session.ledger().size(), 1u);
+    EXPECT_EQ(session.cash(), 0);  // an airline starts at $0 (D-288)
+    EXPECT_TRUE(session.ledger().empty());
     EXPECT_EQ(session.catalog().types.size(), 7u);
 }
 
@@ -116,21 +116,20 @@ TEST_F(AirlineSessionTest, BadConfigStillShowsTheDatabase) {
     AirlineSession again = AirlineSession::start(paths_, d(2026, 11, 22));
     EXPECT_TRUE(hasNoticeStartingWith(again, "airline.yaml line ")) << ::testing::PrintToString(again.notices());
     EXPECT_EQ(again.airplanes().size(), 1u);
-    EXPECT_EQ(again.ledger().size(), 2u);
-    EXPECT_EQ(again.cash(), 485'000'000);
+    EXPECT_TRUE(again.ledger().empty());  // leasing charges nothing (D-284)
+    EXPECT_EQ(again.cash(), 0);
 }
 
-TEST_F(AirlineSessionTest, TickChargesAMonthThatFallsDueWhileOpen) {
+// D-284: nothing falls due while Dave isn't flying.
+TEST_F(AirlineSessionTest, TickChargesNothing) {
     copyConfig();
     importKbfi();
     AirlineSession session = AirlineSession::start(paths_, d(2026, 12, 21));
     leaseOne(session);
-    EXPECT_EQ(session.ledger().size(), 2u);
-    session.tick(d(2026, 12, 22));
-    EXPECT_EQ(session.ledger().size(), 3u);
-    EXPECT_EQ(session.cash(), 470'000'000);
-    session.tick(d(2026, 12, 22));
-    EXPECT_EQ(session.ledger().size(), 3u);
+    session.tick(d(2027, 2, 22));
+    EXPECT_TRUE(session.ledger().empty());
+    EXPECT_EQ(session.cash(), 0);
+    EXPECT_EQ(session.airplanes().size(), 1u);
 }
 
 TEST_F(AirlineSessionTest, NoAirportsIsANotice) {
@@ -158,8 +157,7 @@ TEST_F(AirlineSessionTest, TickReportsWhetherAnythingChanged) {
     AirlineSession session = AirlineSession::start(paths_, d(2026, 12, 21));
     leaseOne(session);
     EXPECT_FALSE(session.tick(d(2026, 12, 21)));
-    EXPECT_TRUE(session.tick(d(2026, 12, 22)));
-    EXPECT_FALSE(session.tick(d(2026, 12, 22)));
+    EXPECT_FALSE(session.tick(d(2026, 12, 22)));  // a lease month no longer exists (D-284)
 }
 
 TEST_F(AirlineSessionTest, GateContextFromCatalogAndConfig) {

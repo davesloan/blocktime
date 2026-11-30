@@ -4,7 +4,8 @@
 //
 // The aircraft screen (D-241, docs/fleet.md): one airplane's values in four cards (layout, weights, SimBrief, record
 // and lease), its lease month, and its two actions: New screenshot (re-read its SimBrief airframe, showing only what
-// changes before saving) and Return airplane (with the refund for the unused days). QML only displays.
+// changes before saving) and Return airplane (nothing to refund: the lease is charged per block hour, D-284). QML only
+// displays.
 
 #pragma once
 
@@ -36,8 +37,6 @@ class AircraftModel : public QObject {
     Q_PROPERTY(QString subtitle READ subtitle NOTIFY changed)      // "tail 1001 · flight number 8"
     Q_PROPERTY(QString statusText READ statusText NOTIFY changed)  // "Ready at KSAN"
     Q_PROPERTY(QString glyph READ glyph NOTIFY changed)            // as the Fleet card's
-    Q_PROPERTY(QString leaseMonthText READ leaseMonthText NOTIFY changed)  // "6 of 30 days"
-    Q_PROPERTY(double leaseMonthProgress READ leaseMonthProgress NOTIFY changed)
     // Each card: { source, rows: [{label, value}] }.
     Q_PROPERTY(QVariantMap layoutCard READ layoutCard NOTIFY changed)
     Q_PROPERTY(QVariantMap weightsCard READ weightsCard NOTIFY changed)
@@ -76,8 +75,6 @@ public:
     QString subtitle() const;
     QString statusText() const;
     QString glyph() const;
-    QString leaseMonthText() const;
-    double leaseMonthProgress() const;
     QVariantMap layoutCard() const;
     QVariantMap weightsCard() const;
     QVariantMap simbriefCard() const;
@@ -108,8 +105,7 @@ private:
         int fuelLb = 0, flights = 0;
         double hours = 0;
         bool awaitingDelivery = false, planned = false;
-        blocktime::Date leasedOn;
-        blocktime::Cents monthlyCents = 0;
+        blocktime::Cents hourlyCents = 0;  // the lease per block hour (D-284)
         blocktime::AirplaneLimits limits;
         std::optional<blocktime::SimbriefReading> simbrief;
         std::string readAt;
@@ -119,7 +115,6 @@ private:
 
     std::optional<Detail> load(const std::string& registration) const;
     const blocktime::CatalogAirframe* rereadLayout() const;
-    std::pair<blocktime::Date, blocktime::Date> leaseMonth() const;
 
     blocktime::db::Database& db_;
     const blocktime::Catalog& catalog_;

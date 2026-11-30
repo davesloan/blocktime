@@ -593,8 +593,6 @@ CREATE TABLE flight_acceptance (
 ) STRICT;
 )sql";
 
-#undef BT_INSTANT
-#undef BT_DATE
 
 using detail::Migration;
 
@@ -620,10 +618,65 @@ constexpr const char* kMigration15 = R"sql(
 UPDATE ledger_category SET label = 'Ground crew' WHERE code = 'handling';
 )sql";
 
-// Milestone 18 (docs/money.md, D-284 to D-288): the money's fresh start.
+// Milestone 18 (docs/money.md, D-284 to D-288): the money's fresh start. The lease is charged per block hour as a line
+// on each flight, so airplane is rebuilt with hourly_lease_cents in monthly_lease_cents' place (each airplane's value
+// from its type's new rate, frozen here, never read from the aircraft files) and the monthly lease's tables go. The
+// ledger is emptied; the C++ step prices every settled flight again (money_reset.cpp, D-288). instant_delivery stays
+// as the record of where a plane was delivered.
 constexpr const char* kMigration16 = R"sql(
+CREATE TABLE airplane_new (
+  airplane_id INTEGER PRIMARY KEY,
+  registration TEXT NOT NULL CHECK (registration <> '' AND registration NOT GLOB '*[^A-Z0-9-]*'),
+  tail_number TEXT CHECK (tail_number IS NULL OR tail_number <> ''),
+  aircraft_type_id INTEGER NOT NULL REFERENCES aircraft_type ON DELETE RESTRICT,
+  airframe_name TEXT NOT NULL CHECK (airframe_name <> ''),
+  simbrief_airframe_id TEXT NOT NULL CHECK (simbrief_airframe_id <> ''),
+  leased_on TEXT NOT NULL CHECK (leased_on GLOB )sql" BT_DATE R"sql(),
+  hourly_lease_cents INTEGER NOT NULL CHECK (hourly_lease_cents > 0 AND hourly_lease_cents % 500 = 0),
+  location_airport_id INTEGER NOT NULL REFERENCES airport ON DELETE RESTRICT,
+  fuel_on_board_lb INTEGER NOT NULL CHECK (fuel_on_board_lb >= 0),
+  awaiting_delivery INTEGER NOT NULL CHECK (awaiting_delivery IN (0, 1)),
+  returned_on TEXT CHECK (returned_on IS NULL OR returned_on GLOB )sql" BT_DATE R"sql(),
+  return_reason TEXT REFERENCES return_reason ON DELETE RESTRICT,
+  free_flight_number TEXT
+    CHECK (free_flight_number IS NULL OR
+           (length(free_flight_number) BETWEEN 1 AND 4 AND free_flight_number NOT GLOB '*[^0-9]*')),
+  CHECK ((returned_on IS NULL) = (return_reason IS NULL))
+) STRICT;
+INSERT INTO airplane_new (airplane_id, registration, tail_number, aircraft_type_id, airframe_name,
+                          simbrief_airframe_id, leased_on, hourly_lease_cents, location_airport_id, fuel_on_board_lb,
+                          awaiting_delivery, returned_on, return_reason, free_flight_number)
+  SELECT a.airplane_id, a.registration, a.tail_number, a.aircraft_type_id, a.airframe_name, a.simbrief_airframe_id,
+         a.leased_on,
+         CASE t.code WHEN '737-600' THEN 50000 WHEN '737-800 BBJ2' THEN 60000 WHEN '737-800' THEN 94000
+                     WHEN '737-800 BCF' THEN 34000 WHEN '777-200ER' THEN 327000 WHEN '777-300ER' THEN 400000
+                     WHEN '777F' THEN 519500 END,
+         a.location_airport_id, a.fuel_on_board_lb, a.awaiting_delivery, a.returned_on, a.return_reason,
+         a.free_flight_number
+  FROM airplane a JOIN aircraft_type t USING (aircraft_type_id);
+DROP TABLE airplane;
+ALTER TABLE airplane_new RENAME TO airplane;
+CREATE INDEX airplane_aircraft_type ON airplane (aircraft_type_id);
+CREATE INDEX airplane_location ON airplane (location_airport_id);
+CREATE INDEX airplane_return_reason ON airplane (return_reason);
+CREATE UNIQUE INDEX airplane_registration_in_fleet ON airplane (registration) WHERE returned_on IS NULL;
+CREATE UNIQUE INDEX airplane_simbrief_in_fleet ON airplane (simbrief_airframe_id) WHERE returned_on IS NULL;
+CREATE UNIQUE INDEX airplane_free_flight_number ON airplane (free_flight_number) WHERE returned_on IS NULL;
+
+DROP TABLE lease_charge;
+DROP TABLE lease_refund;
+DROP TABLE instant_delivery_line;
+
+DELETE FROM flight_money_line;
+DELETE FROM ledger_line;
+DROP INDEX ledger_line_one_opening_cash;
+
+DELETE FROM ledger_category WHERE code IN ('opening_cash', 'delivery_fee', 'lease_refund');
 INSERT INTO ledger_category (code, label) VALUES ('self_delivery_bonus', 'Self-Delivery Bonus');
 )sql";
+
+#undef BT_INSTANT
+#undef BT_DATE
 
 constexpr std::array kMigrations{Migration{2, kMigration2}, Migration{3, kMigration3}, Migration{4, kMigration4},
                                  Migration{5, kMigration5}, Migration{6, kMigration6}, Migration{7, kMigration7},
@@ -631,7 +684,7 @@ constexpr std::array kMigrations{Migration{2, kMigration2}, Migration{3, kMigrat
                                  Migration{10, kMigration10, true}, Migration{11, kMigration11, true},
                                  Migration{12, kMigration12}, Migration{13, kMigration13},
                                  Migration{14, kMigration14}, Migration{15, kMigration15},
-                                 Migration{16, kMigration16}};
+                                 Migration{16, kMigration16, true}};
 
 // The first row PRAGMA foreign_key_check finds pointing at nothing, as "flight row 3 → airplane"; "" if none.
 std::string firstDanglingRow(db::Database& db) {

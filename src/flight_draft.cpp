@@ -78,6 +78,7 @@ std::optional<Preview> FlightDraft::preview() const {
     in.cargoLb = l.cargoLb;
     in.distanceNm = destination_.distanceNm;
     in.cruiseSpeedKt = airplane_.cruiseSpeedKt;  // no plan yet: the estimate, no fuel
+    in.leaseCentsPerHour = airplane_.hourlyLeaseCents;
     in.mlwLb = airplane_.limits.mlwLb;
     in.fuelPriceCentsPer100Lb = rates_.fuelPer100Lb;
     return pricePreview(in, rates_);

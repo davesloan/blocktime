@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// airline.yaml (D-076): the airline's identity, read on every start (D-093), its founding date and starting cash, and
-// its preferred gates. Airplanes are leased in the app (D-242) and fleets are gone (D-244).
+// airline.yaml (D-076): the airline's identity, read on every start (D-093), its founding date and its preferred
+// gates. There's no starting cash: an airline starts at $0 (D-288). Airplanes are leased in the app (D-242) and fleets are gone (D-244).
 
 #pragma once
 
@@ -26,7 +26,6 @@ struct AirlineIdentity {
 struct AirlineConfig {
     AirlineIdentity identity;
     Date foundedOn;
-    Cents startingCashCents = 0;
     // By ICAO, SayIntentions' short gate names ("D14"), first choice first; only for gate flights (D-147).
     std::map<std::string, std::vector<std::string>> preferredGates;
 };

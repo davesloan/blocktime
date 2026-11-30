@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Fleet screen (D-241, docs/fleet.md): the airline as a character sheet (slots open, the next slot, hours, cash,
-// leases) and a card per airplane in the fleet, in lease order, with its main button. Rotation and journey cards come
+// The Fleet screen (D-241, docs/fleet.md): the airline as a character sheet (slots open, the next slot, hours, cash)
+// and a card per airplane in the fleet, in lease order, with its main button. Rotation and journey cards come
 // with those milestones; the `group` role is always "" until then.
 
 #pragma once
@@ -46,7 +46,6 @@ class FleetModel : public QAbstractListModel {
     Q_PROPERTY(QVariantList lockedSlotHours READ lockedSlotHours NOTIFY changed)
     Q_PROPERTY(QString hoursText READ hoursText NOTIFY changed)
     Q_PROPERTY(QString cashText READ cashText NOTIFY changed)
-    Q_PROPERTY(QString leasesText READ leasesText NOTIFY changed)
     Q_PROPERTY(QStringList notices READ notices NOTIFY changed)
 
 public:
@@ -74,7 +73,6 @@ public:
     QVariantList lockedSlotHours() const;
     QString hoursText() const;
     QString cashText() const;
-    QString leasesText() const;
     QStringList notices() const { return state_.notices; }
     QString plannedRegistration() const { return state_.plannedRegistration; }
     QString plannedLeg() const { return state_.plannedLeg; }

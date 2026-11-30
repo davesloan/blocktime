@@ -443,13 +443,6 @@ Item {
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.fontSizeSmall
                             }
-
-                            MoneyLines {
-                                visible: page.model.deliveryLines.length > 0
-                                Layout.fillWidth: true
-                                costs: page.model.deliveryLines
-                                totalText: page.model.deliveryTotalText
-                            }
                         }
                     }
 
@@ -468,13 +461,6 @@ Item {
                                 amount: modelData.amount
                             }
                         }
-
-                        AmountRow {
-                            visible: page.model.cashAfterText !== ""
-                            label: "Cash after"
-                            amount: page.model.cashAfterText
-                            strong: true
-                        }
                     }
                 }
             }
@@ -489,7 +475,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: page.model.refusal !== "" ? page.model.refusal
-                    : "Charged today. Returning it later refunds the unused days of the month."
+                    : "Nothing is charged until it flies: the lease is a line on each flight, by the block hour."
                 wrapMode: Text.WordWrap
                 color: page.model.refusal !== "" ? Theme.warn : Theme.textSecondary
                 font.family: Theme.fontFamily

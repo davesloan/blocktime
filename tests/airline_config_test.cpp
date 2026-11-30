@@ -15,7 +15,6 @@ namespace {
 
 const std::string kConfig = R"(airline: { name: BlockTime Air, icao: BTA, callsign: BLOCKTIME }
 founded_on: 2026-11-22
-starting_cash: 5000000
 )";
 
 std::string replaced(std::string text, const std::string& from, const std::string& to) {
@@ -39,7 +38,11 @@ TEST(Config, ParsesTheExample) {
     EXPECT_EQ(config->identity.icaoCode, "BTA");
     EXPECT_EQ(config->identity.callsign, "BLOCKTIME");
     EXPECT_EQ(config->foundedOn, (Date{year{2026}, month{11}, day{22}}));
-    EXPECT_EQ(config->startingCashCents, 500'000'000);
+}
+
+TEST(Config, OldStartingCashIgnored) {  // D-288: an airline starts at $0
+    std::string error;
+    EXPECT_TRUE(parseAirlineConfig(kConfig + "starting_cash: 5000000\n", &error).has_value()) << error;
 }
 
 // Airplanes are leased in the app now (D-242) and fleets are gone (D-244): an older file's lists are ignored.
@@ -58,7 +61,6 @@ airplanes:
 
 TEST(Config, RejectsBadValues) {
     EXPECT_NE(parseError(replaced(kConfig, "icao: BTA", "icao: bt")).find("icao"), std::string::npos);
-    EXPECT_NE(parseError(replaced(kConfig, "5000000", "5000001")).find("multiple of 5"), std::string::npos);
     EXPECT_NE(parseError(replaced(kConfig, "founded_on: 2026-11-22", "founded_on: 22/11/2026")).find("founded_on"),
               std::string::npos);
 }

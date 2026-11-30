@@ -25,7 +25,7 @@ struct AirplaneView {
     std::int64_t airplaneId = 0;  // lease order
     std::string registration, tailNumber /* "" = none */, typeCode, airframeName, locationIcao;
     int fuelOnBoardLb = 0;
-    Cents monthlyLeaseCents = 0;
+    Cents hourlyLeaseCents = 0;  // per block hour (D-284)
     bool awaitingDelivery = false;
     std::optional<Date> returnedOn;  // set once the lease has ended
     std::string returnReason;        // "" while leased, "unpaid"
@@ -35,7 +35,7 @@ struct AirplaneView {
 
 struct LedgerView {
     std::string postedAt;  // UTC instant, YYYY-MM-DDTHH:MM:SSZ
-    std::string text;      // "Opening cash", "Lease N814SX, 22 Nov – 21 Dec"
+    std::string text;      // "N814SX KBFI–KSAN · Lease"
     Cents amountCents = 0;
 };
 

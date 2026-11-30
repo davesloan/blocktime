@@ -21,12 +21,11 @@ namespace blocktime {
 struct CatalogType {
     std::string code, family, role;  // family "737" | "777"; role "airliner" | "executive" | "freighter"
     int turnaroundMin, cruiseSpeedKt;
-    Cents monthlyLeaseCents;
+    Cents hourlyLeaseCents;  // the lease per block hour, copied onto an airplane when it's leased (D-284)
     std::string simFolder;  // the sim's aircraft.cfg folder for this type, "PMDG 737-800BBJ2" (D-112)
     double wingspanM = 0;   // for the arrival gate's size (D-147)
     std::vector<std::string> simbriefBaseTypes;  // SimBrief's Base Type values this type accepts (D-242)
     std::string factoryIcao;                     // where a factory delivery starts (design.md §6)
-    int deliveryFeePerNmDollars = 0;             // instant delivery's stand-in for fuel (D-245)
 };
 
 struct Cabin {

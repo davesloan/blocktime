@@ -69,9 +69,7 @@ protected:
         ASSERT_EQ(catalog_.types.size(), 7u);
         config_.identity = {"BlockTime Air", "BTA", "BLOCKTIME"};
         config_.foundedOn = d(2026, 11, 22);
-        config_.startingCashCents = 500'000'000;
         ASSERT_TRUE(syncCatalogTypes(db_, catalog_, &error)) << error;
-        ASSERT_TRUE(postOpeningCash(db_, config_, &error)) << error;
     }
 
     LeaseRequest bbj(const std::string& registration, const std::string& internalId, Date today) const {
@@ -88,12 +86,6 @@ protected:
         EXPECT_EQ(result.refusal, "");
         EXPECT_TRUE(result.airplaneId.has_value());
         return result.airplaneId.value_or(0);
-    }
-
-    LeaseOutcome settle(Date today) {
-        LeaseOutcome outcome = settleLeases(db_, today);
-        EXPECT_EQ(outcome.error, "");
-        return outcome;
     }
 
     std::int64_t count(const std::string& sql) {
@@ -139,12 +131,28 @@ TEST_F(Leasing, LeaseFromReadingWritesEverything) {
     EXPECT_EQ(count("SELECT mtow_lb FROM airplane_simbrief"), 174700);
     EXPECT_EQ(count("SELECT max_cargo_lb FROM airplane_simbrief"), 18000);
     EXPECT_EQ(count("SELECT max_passengers FROM airplane_simbrief"), 160);
-    EXPECT_EQ(count("SELECT monthly_lease_cents FROM airplane"), 23'500'000);
-    EXPECT_EQ(cashCents(db_), 476'500'000);
-    const std::vector<LedgerView> ledger = listLedger(db_);
-    ASSERT_EQ(ledger.size(), 2u);
-    EXPECT_EQ(ledger[0].text, "Lease N738SX, 22 Nov – 21 Dec");
-    EXPECT_EQ(ledger[0].postedAt, "2026-11-22T00:00:00Z");
+    EXPECT_EQ(count("SELECT hourly_lease_cents FROM airplane"), 94'000);
+    EXPECT_TRUE(listLedger(db_).empty());
+}
+
+// D-284: the lease is a line on each flight, so leasing copies the type's hourly rate and posts nothing.
+TEST_F(Leasing, LeaseWritesHourlyRateAndPostsNothing) {
+    lease(b738("N738SX", "1_1", d(2026, 11, 22)));
+    EXPECT_EQ(count("SELECT hourly_lease_cents FROM airplane"), 94'000);
+    EXPECT_EQ(count("SELECT count(*) FROM ledger_line"), 0);
+}
+
+// D-287: instant delivery is free. The airplane is there at once with nothing on board.
+TEST_F(Leasing, InstantDeliveryIsFree) {
+    LeaseRequest r = b738("N738SX", "1_1", d(2026, 11, 22));
+    r.instantDeliveryIcao = "KSAN";
+    lease(r);
+    const AirplaneView a = listAirplanes(db_)[0];
+    EXPECT_EQ(a.locationIcao, "KSAN");
+    EXPECT_FALSE(a.awaitingDelivery);
+    EXPECT_EQ(a.fuelOnBoardLb, 0);
+    EXPECT_EQ(count("SELECT COUNT(*) FROM instant_delivery"), 1);
+    EXPECT_EQ(count("SELECT count(*) FROM ledger_line"), 0);
 }
 
 TEST_F(Leasing, FinNumberIsTheTailAndFlightNumberIsKept) {
@@ -166,7 +174,7 @@ TEST_F(Leasing, InstantDeliveryToFactoryIsFree) {
     EXPECT_EQ(a.locationIcao, "KBFI");
     EXPECT_FALSE(a.awaitingDelivery);
     EXPECT_EQ(count("SELECT COUNT(*) FROM instant_delivery"), 0);
-    EXPECT_EQ(cashCents(db_), 476'500'000);
+    EXPECT_EQ(cashCents(db_), 0);
 }
 
 TEST_F(Leasing, RefusalsWriteNothing) {
@@ -203,13 +211,21 @@ TEST_F(Leasing, RefusalsWriteNothing) {
     EXPECT_EQ(leaseRefusal(db_, b738("N738TT", "1_2", d(2026, 11, 22)), rates_, 10), "");  // and a good one passes
 }
 
-// Review Focus 5: the cash is checked again inside the lease's own transaction.
-TEST_F(Leasing, CashOneCentShortIsRefused) {
+// Review Focus 5 (milestone 18): a brand-new airline at $0 can lease its first airplanes.
+TEST_F(Leasing, NewAirlineAtZeroCanLease) {
+    EXPECT_EQ(cashCents(db_), 0);
+    EXPECT_EQ(leaseRefusal(db_, b738("N738SX", "1_1", d(2026, 11, 22)), rates_, slots_), "");
+}
+
+// Below $0 a lease is refused, checked again inside the lease's own transaction (design.md §5).
+TEST_F(Leasing, BelowZeroRefuses) {
     ASSERT_TRUE(db_.exec("INSERT INTO ledger_line (category, posted_at, amount_cents)"
-                         " VALUES ('lease', '2026-11-21T00:00:00Z', -476500500)"));  // $234,995 left
+                         " VALUES ('fuel', '2026-11-21T00:00:00Z', -500)"));
+    const std::string why = "Cash is below zero (−$5). Fly a leg to bring it back first.";
+    EXPECT_EQ(leaseRefusal(db_, b738("N738SX", "1_1", d(2026, 11, 22)), rates_, slots_), why);
     const LeaseResult result = leaseAirplane(db_, b738("N738SX", "1_1", d(2026, 11, 22)), rates_, slots_);
     EXPECT_FALSE(result.airplaneId.has_value());
-    EXPECT_EQ(result.refusal, "Not enough cash: $235,000 needed, $234,995 in cash.");
+    EXPECT_EQ(result.refusal, why);
     EXPECT_EQ(count("SELECT COUNT(*) FROM airplane"), 0);
 }
 
@@ -229,47 +245,6 @@ TEST_F(Leasing, ReturnedRegistrationCanBeLeasedAgain) {
     EXPECT_EQ(count("SELECT COUNT(*) FROM airplane WHERE registration = 'N738SX'"), 2);
 }
 
-TEST_F(Leasing, SettlingTwiceChangesNothing) {
-    lease(bbj("N738BT", "1_1", d(2026, 11, 22)));
-    settle(d(2026, 11, 22));
-    const LeaseOutcome again = settle(d(2026, 11, 22));
-    EXPECT_EQ(again.monthsCharged, 0);
-    EXPECT_EQ(count("SELECT COUNT(*) FROM ledger_line"), 2);
-}
-
-TEST_F(Leasing, NextMonthIsChargedOnItsDay) {
-    lease(bbj("N738BT", "1_1", d(2026, 11, 22)));
-    EXPECT_EQ(settle(d(2026, 12, 21)).monthsCharged, 0);
-    EXPECT_EQ(settle(d(2026, 12, 22)).monthsCharged, 1);
-    EXPECT_EQ(cashCents(db_), 470'000'000);
-    EXPECT_EQ(listLedger(db_)[0].text, "Lease N738BT, 22 Dec – 21 Jan");
-}
-
-TEST_F(Leasing, MonthsMissedWhileClosedAreChargedInDateOrder) {
-    // Cash $350,000: A leased 22 Nov ($150,000), B leased 5 Dec ($150,000), leaving $50,000.
-    ASSERT_TRUE(db_.exec("UPDATE ledger_line SET amount_cents = 35000000 WHERE category = 'opening_cash'"));
-    lease(bbj("N738AA", "1_1", d(2026, 11, 22)));
-    lease(bbj("N738BB", "1_2", d(2026, 12, 5)));
-    const LeaseOutcome later = settle(d(2027, 1, 10));
-    EXPECT_EQ(later.returned, 2);  // A on 22 Dec, B on 5 Jan
-    EXPECT_EQ(later.monthsCharged, 0);
-    ASSERT_EQ(later.notices.size(), 2u);
-    EXPECT_EQ(later.notices[0], "N738AA returned on 22 Dec 2026: the lease month couldn't be paid.");
-    EXPECT_EQ(later.notices[1], "N738BB returned on 5 Jan 2027: the lease month couldn't be paid.");
-    EXPECT_EQ(cashCents(db_), 5'000'000);
-    EXPECT_EQ(settle(d(2027, 3, 1)).monthsCharged, 0);  // a returned airplane is never charged again
-}
-
-// A cash read that fails isn't $0: returning an airplane can't be undone, so the run stops instead (review 1.4).
-TEST_F(Leasing, ReadErrorReturnsNothing) {
-    lease(bbj("N738BT", "1_1", d(2026, 11, 22)));
-    ASSERT_TRUE(db_.exec("ALTER TABLE ledger_line RENAME TO ledger_line_hidden"));  // every cash read now fails
-    const LeaseOutcome outcome = settleLeases(db_, d(2026, 12, 22));
-    EXPECT_NE(outcome.error, "");
-    EXPECT_EQ(outcome.returned, 0);
-    EXPECT_EQ(count("SELECT COUNT(*) FROM airplane WHERE returned_on IS NOT NULL"), 0);
-}
-
 TEST_F(Leasing, TransactionThatCantStartWritesNothing) {
     ASSERT_TRUE(db_.exec("BEGIN"));  // an open transaction makes the lease's own BEGIN fail
     const LeaseResult result = leaseAirplane(db_, bbj("N738BT", "1_1", d(2026, 11, 22)), rates_, slots_);
@@ -283,21 +258,14 @@ TEST_F(Leasing, TypesRefreshFromCatalog) {
     for (CatalogType& t : catalog_.types) {
         if (t.code == "737-800 BBJ2") {
             t.turnaroundMin = 40;
-            t.monthlyLeaseCents = 20'000'000;
+            t.hourlyLeaseCents = 70'000;
         }
     }
     std::string error;
     ASSERT_TRUE(syncCatalogTypes(db_, catalog_, &error)) << error;
     EXPECT_EQ(count("SELECT turnaround_min FROM aircraft_type WHERE code = '737-800 BBJ2'"), 40);
     EXPECT_EQ(count("SELECT COUNT(*) FROM aircraft_type"), 7);
-    EXPECT_EQ(count("SELECT monthly_lease_cents FROM airplane"), 15'000'000);  // the leased rate stays (D-082)
-}
-
-TEST_F(Leasing, OpeningCashPostedOnce) {
-    std::string error;
-    ASSERT_TRUE(postOpeningCash(db_, config_, &error)) << error;
-    EXPECT_EQ(count("SELECT COUNT(*) FROM ledger_line WHERE category = 'opening_cash'"), 1);
-    EXPECT_EQ(count("SELECT posted_at = '2026-11-22T00:00:00Z' FROM ledger_line"), 1);
+    EXPECT_EQ(count("SELECT hourly_lease_cents FROM airplane"), 60'000);  // the leased rate stays (D-082, D-284)
 }
 
 TEST_F(Leasing, TypeSyncWritesSimFolders) {
@@ -352,17 +320,13 @@ std::vector<std::string> changeLines(const RereadPlan& plan) {
 
 }  // namespace
 
-TEST_F(Leasing, ReturnRefundsAndFreesTheSlot) {
+// D-284: returning frees the slot and refunds nothing, since nothing was charged ahead.
+TEST_F(Leasing, ReturnPostsNothing) {
     const auto id = lease(bbj("N814SX", "1_1", d(2026, 11, 22)));
     EXPECT_EQ(returnAirplane(db_, id, d(2026, 11, 27)), "");
     EXPECT_EQ(count("SELECT returned_on = '2026-11-27' AND return_reason = 'returned' FROM airplane"), 1);
-    // 24 of the month's 30 days unused: $150,000 x 24 / 30.
-    EXPECT_EQ(count("SELECT l.amount_cents FROM ledger_line l JOIN lease_refund USING (ledger_line_id)"), 12'000'000);
-    EXPECT_EQ(count("SELECT category = 'lease_refund' FROM ledger_line JOIN lease_refund USING (ledger_line_id)"), 1);
-    EXPECT_EQ(listLedger(db_)[0].text, "Lease refund N814SX");
+    EXPECT_EQ(count("SELECT count(*) FROM ledger_line"), 0);
     EXPECT_EQ(count("SELECT COUNT(*) FROM airplane WHERE returned_on IS NULL"), 0);
-    EXPECT_EQ(settle(d(2026, 12, 22)).monthsCharged, 0);
-    EXPECT_EQ(cashCents(db_), 500'000'000 - 15'000'000 + 12'000'000);
     EXPECT_NE(returnAirplane(db_, id, d(2026, 11, 28)), "");  // already returned
 }
 
@@ -373,15 +337,6 @@ TEST_F(Leasing, ReturnRefusedWithPlannedFlight) {
                          " VALUES (" + std::to_string(id) + ", 1, 2, '8', 'vip', 0, 4100, '2026-11-23T14:00:00Z')"));
     EXPECT_EQ(returnAirplane(db_, id, d(2026, 11, 27)), "N814SX has a flight planned. Settle or cancel it first.");
     EXPECT_EQ(count("SELECT COUNT(*) FROM airplane WHERE returned_on IS NULL"), 1);
-    EXPECT_EQ(count("SELECT COUNT(*) FROM lease_refund"), 0);
-}
-
-// Money safety: a month that hasn't been charged yet can't be refunded.
-TEST_F(Leasing, NoRefundForAMonthNotCharged) {
-    const auto id = lease(bbj("N814SX", "1_1", d(2026, 11, 22)));
-    EXPECT_EQ(returnAirplane(db_, id, d(2026, 12, 23)), "");  // 22 Dec's month was never charged
-    EXPECT_EQ(count("SELECT COUNT(*) FROM lease_refund"), 0);
-    EXPECT_EQ(cashCents(db_), 485'000'000);
 }
 
 TEST_F(Leasing, RereadShowsOnlyChanges) {
@@ -447,12 +402,6 @@ TEST_F(Leasing, RereadRefusesAnInternalIdAnotherPlaneUses) {
     const auto id = lease(b738("N738SX", "1_1", d(2026, 11, 22)));
     EXPECT_EQ(planReread(db_, catalog_, id, b738Reading("N738SX", "1_9"), catalog_.airframe("737-800 Two-class")).refusal,
               "SimBrief airframe 1_9 already belongs to N814SX.");
-}
-
-TEST_F(Leasing, RefundIfReturnedMatchesTheReturn) {
-    const auto id = lease(bbj("N814SX", "1_1", d(2026, 11, 22)));
-    EXPECT_EQ(refundIfReturned(db_, id, d(2026, 11, 27)), 12'000'000);
-    EXPECT_EQ(refundIfReturned(db_, id, d(2026, 12, 23)), 0);  // that month isn't charged
 }
 
 // Final review: a 0 that the schema would reject is refused in words, not with a CHECK error.

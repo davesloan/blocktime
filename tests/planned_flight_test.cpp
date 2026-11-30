@@ -211,6 +211,26 @@ TEST(Planned, PriceInputUsesThePlanOnceImported) {
     EXPECT_EQ(in.fuelOnRecordLb, 3300);
 }
 
+// D-284: the airplane's hourly lease reaches the price input, so the preview has a Lease line.
+TEST(PlannedFlight, PriceInputCarriesHourlyLease) {
+    db::Database db = test::testAirline();
+    const auto a = loadFlightAirplane(db, "N738BT");
+    ASSERT_TRUE(a.has_value());
+    EXPECT_EQ(a->hourlyLeaseCents, 94'000);
+    NewPlannedFlight f;
+    f.airplaneId = a->airplaneId;
+    f.originIcao = "KBFI";
+    f.destinationIcao = "KSAN";
+    f.flightNumber = "101";
+    f.kind = FlightKind::Passenger;
+    f.cabins = {{"business", 16}, {"economy", 140}};
+    f.fuelPriceCentsPer100Lb = 4100;
+    f.plannedAt = "2026-11-23T14:00:00Z";
+    std::string error;
+    ASSERT_TRUE(createPlannedFlight(db, f, &error).has_value()) << error;
+    EXPECT_EQ(priceInput(*currentPlannedFlight(db)).leaseCentsPerHour, 94'000);
+}
+
 TEST(Planned, NearMlw) {
     PlannedFlightView v;
     v.limits.mlwLb = 146300;

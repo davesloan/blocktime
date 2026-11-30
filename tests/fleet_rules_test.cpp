@@ -81,8 +81,8 @@ TEST(Layouts, BbjAndBcfBySeats) {
 
 TEST(Layouts, TieGoesToFileOrder) {
     Catalog c;
-    c.types = {CatalogType{"A", "737", "airliner", 35, 450, 100'000, "PMDG A", 35.8, {"B738"}, "KBFI", 8},
-               CatalogType{"B", "737", "airliner", 35, 450, 100'000, "PMDG B", 35.8, {"B738"}, "KBFI", 8}};
+    c.types = {CatalogType{"A", "737", "airliner", 35, 450, 100'000, "PMDG A", 35.8, {"B738"}, "KBFI"},
+               CatalogType{"B", "737", "airliner", 35, 450, 100'000, "PMDG B", 35.8, {"B738"}, "KBFI"}};
     c.airframes = {CatalogAirframe{"A one", "A", {{"economy", 150}}, {{"forward", 1, 1}}},
                    CatalogAirframe{"B one", "B", {{"economy", 150}}, {{"forward", 1, 1}}}};
     const auto choices = candidateLayouts(c, "B738", 150);
@@ -111,27 +111,6 @@ TEST(Holds, ThreeHolds) {
     const std::vector<Hold> layout{{"forward", 10000, 10}, {"aft", 12000, 8}, {"bulk", 3000, 2}};
     EXPECT_EQ(maxima(holdsForMaxCargo(layout, 50000)), (std::vector<int>{20000, 24000, 6000}));
     EXPECT_EQ(maxima(holdsForMaxCargo(layout, 50001)), (std::vector<int>{20000, 24000, 6001}));
-}
-
-TEST(Refund, UnusedDaysFromTomorrow) {
-    // Leased 22 Nov: the month is 22 Nov - 21 Dec (30 days). Returned 27 Nov: 28 Nov - 21 Dec unused, 24 days.
-    EXPECT_EQ(leaseRefundCents(15'000'000, d(2026, 11, 22), d(2026, 11, 27)), 12'000'000);
-    EXPECT_EQ(unusedLeaseDays(d(2026, 11, 22), d(2026, 11, 27)), 24);
-}
-
-TEST(Refund, FirstAndLastDay) {
-    EXPECT_EQ(leaseRefundCents(15'000'000, d(2026, 11, 22), d(2026, 11, 22)), 14'500'000);  // 29 of 30 days
-    EXPECT_EQ(leaseRefundCents(15'000'000, d(2026, 11, 22), d(2026, 12, 21)), 0);
-    // A later month: 22 Dec - 21 Jan is 31 days; returned 22 Dec refunds 30 of them.
-    EXPECT_EQ(leaseRefundCents(15'500'000, d(2026, 11, 22), d(2026, 12, 22)), 15'000'000);
-}
-
-TEST(Refund, RoundsToFiveDollars) {
-    // Leased 1 Dec: the month is 1-31 Dec (31 days). Returned 21 Dec: 22-31 Dec unused, 10 days.
-    // $235,000 x 10 / 31 = $75,806.45, rounded to $75,805.
-    const Cents refund = leaseRefundCents(23'500'000, d(2026, 12, 1), d(2026, 12, 21));
-    EXPECT_EQ(refund, 7'580'500);
-    EXPECT_EQ(refund % 500, 0);
 }
 
 TEST(Reading, MissingFieldsInFormOrder) {

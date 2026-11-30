@@ -47,10 +47,6 @@ QString seatsText(const std::vector<Cabin>& cabins) {
                              : parts.join(QStringLiteral(" + ")) + QStringLiteral(" = %1").arg(total);
 }
 
-int daysBetween(Date from, Date to) {
-    return static_cast<int>((std::chrono::sys_days{to} - std::chrono::sys_days{from}).count());
-}
-
 }  // namespace
 
 AircraftModel::AircraftModel(db::Database& db, const Catalog& catalog, ReviewClient& claude,
@@ -63,7 +59,7 @@ std::optional<AircraftModel::Detail> AircraftModel::load(const std::string& regi
         db::Statement s(db_,
                         "SELECT a.airplane_id, COALESCE(a.tail_number, ''), COALESCE(a.free_flight_number, ''), t.code,"
                         " a.airframe_name, p.icao_code, a.simbrief_airframe_id, a.fuel_on_board_lb, a.awaiting_delivery,"
-                        " a.leased_on, a.monthly_lease_cents,"
+                        " a.hourly_lease_cents,"
                         " EXISTS (SELECT 1 FROM planned_flight f WHERE f.airplane_id = a.airplane_id),"
                         " (SELECT COUNT(*) FROM flight f WHERE f.airplane_id = a.airplane_id),"
                         " (SELECT COALESCE(SUM(unixepoch(block_in_at) - unixepoch(block_out_at)), 0) FROM flight f"
@@ -83,11 +79,10 @@ std::optional<AircraftModel::Detail> AircraftModel::load(const std::string& regi
         d.simbriefId = s.text(6);
         d.fuelLb = static_cast<int>(s.integer(7));
         d.awaitingDelivery = s.integer(8) != 0;
-        d.leasedOn = parseDate(s.text(9)).value_or(Date{});
-        d.monthlyCents = s.integer(10);
-        d.planned = s.integer(11) != 0;
-        d.flights = static_cast<int>(s.integer(12));
-        d.hours = static_cast<double>(s.integer(13)) / 3600.0;
+        d.hourlyCents = s.integer(9);
+        d.planned = s.integer(10) != 0;
+        d.flights = static_cast<int>(s.integer(11));
+        d.hours = static_cast<double>(s.integer(12)) / 3600.0;
     }
     d.limits = airplaneLimits(db_, d.id).value_or(AirplaneLimits{});
     {
@@ -137,12 +132,6 @@ void AircraftModel::reload() {
     emit changed();
 }
 
-std::pair<Date, Date> AircraftModel::leaseMonth() const {
-    int k = 0;
-    while (leasePeriodStart(detail_->leasedOn, k + 1) <= today_()) ++k;
-    return {leasePeriodStart(detail_->leasedOn, k), leasePeriodStart(detail_->leasedOn, k + 1)};
-}
-
 QString AircraftModel::registration() const { return detail_ ? q(detail_->registration) : QString(); }
 QString AircraftModel::title() const { return detail_ ? q(detail_->layoutName) : QString(); }
 
@@ -164,18 +153,6 @@ QString AircraftModel::statusText() const {
 QString AircraftModel::glyph() const {
     if (!detail_) return QStringLiteral("ready");
     return detail_->planned ? QStringLiteral("current") : detail_->awaitingDelivery ? QStringLiteral("delivery") : QStringLiteral("ready");
-}
-
-QString AircraftModel::leaseMonthText() const {
-    if (!detail_) return {};
-    const auto [start, next] = leaseMonth();
-    return QStringLiteral("%1 of %2 days").arg(daysBetween(start, today_()) + 1).arg(daysBetween(start, next));
-}
-
-double AircraftModel::leaseMonthProgress() const {
-    if (!detail_) return 0;
-    const auto [start, next] = leaseMonth();
-    return std::clamp(static_cast<double>(daysBetween(start, today_()) + 1) / daysBetween(start, next), 0.0, 1.0);
 }
 
 QVariantMap AircraftModel::layoutCard() const {
@@ -228,15 +205,11 @@ QVariantMap AircraftModel::simbriefCard() const {
 
 QVariantMap AircraftModel::recordCard() const {
     if (!detail_) return {};
-    const auto [start, next] = leaseMonth();
-    (void)start;
     return {{"source", ""},
             {"rows", QVariantList{
                          row("Fuel on board", pounds(detail_->fuelLb)),
                          row("Flights · hours", QStringLiteral("%1 · %2 h").arg(detail_->flights).arg(detail_->hours, 0, 'f', 1)),
-                         row("Monthly", q(formatMoneyFull(detail_->monthlyCents))),
-                         row("Next charge", q(formatDayMonthYear(next))),
-                         row("Refund if returned today", q(formatMoneyFull(refundIfReturned(db_, detail_->id, today_())))),
+                         row("Lease", q(formatMoneyFull(detail_->hourlyCents) + " per block hour")),  // D-284
                      }}};
 }
 
@@ -251,15 +224,9 @@ QString AircraftModel::blockedText() const {
 
 QString AircraftModel::returnText() const {
     if (!detail_) return {};
-    const Cents refund = refundIfReturned(db_, detail_->id, today_());
-    const QString money =
-        refund > 0 ? QStringLiteral("%1 comes back for the unused %2 days")
-                         .arg(q(formatMoneyFull(refund)))
-                         .arg(unusedLeaseDays(detail_->leasedOn, today_()))
-                   : QStringLiteral("nothing comes back");
-    return QStringLiteral("The lease ends today and %1. Its slot becomes empty. Its flights stay in your history. "
-                          "This can't be undone.")
-        .arg(money);
+    // Nothing was charged ahead, so nothing comes back (D-284).
+    return QStringLiteral("The lease ends today. Its slot becomes empty. Its flights stay in your history. "
+                          "This can't be undone.");
 }
 
 void AircraftModel::readImage(const QByteArray& bytes, const QString& mediaType) {

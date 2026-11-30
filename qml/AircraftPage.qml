@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The aircraft screen (D-241, docs/fleet.md): the airplane as a character sheet on the left (its glyph, registration,
-// status, lease month, New screenshot and Return airplane) and its values in four cards on the right. New screenshot
-// shows only what would change before saving; Return asks first and shows the refund.
+// status, New screenshot and Return airplane) and its values in four cards on the right. New screenshot
+// shows only what would change before saving; Return asks first.
 
 pragma ComponentBehavior: Bound
 
@@ -204,46 +204,6 @@ Item {
                         font.weight: Font.DemiBold
                     }
 
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.gap6
-
-                        RowLayout {
-                            Layout.fillWidth: true
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: "Lease month"
-                                color: Theme.textSecondary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                            }
-
-                            Text {
-                                text: page.model.leaseMonthText
-                                color: Theme.textSecondary
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeSmall
-                            }
-                        }
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: Theme.progressBarHeight
-                            radius: height / 2
-                            color: Theme.surfaceRaised
-                            border.color: Theme.border
-                            border.width: Theme.borderWidth
-
-                            Rectangle {
-                                width: parent.width * page.model.leaseMonthProgress
-                                height: parent.height
-                                radius: parent.radius
-                                color: Theme.accent
-                            }
-                        }
-                    }
-
                     Text {
                         visible: text !== ""
                         Layout.fillWidth: true
@@ -402,7 +362,7 @@ Item {
                     }
                 }
 
-                // Return: one confirmation, with the refund.
+                // Return: one confirmation.
                 Rectangle {
                     visible: page.panel === 2
                     Layout.fillWidth: true

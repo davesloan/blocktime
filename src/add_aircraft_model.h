@@ -46,10 +46,7 @@ class AddAircraftModel : public QObject {
     Q_PROPERTY(QString deliveryIcao READ deliveryIcao WRITE setDeliveryIcao NOTIFY changed)
     Q_PROPERTY(QString factoryText READ factoryText NOTIFY changed)
     Q_PROPERTY(QString deliveryCheck READ deliveryCheck NOTIFY changed)
-    Q_PROPERTY(QVariantList deliveryLines READ deliveryLines NOTIFY changed)
-    Q_PROPERTY(QString deliveryTotalText READ deliveryTotalText NOTIFY changed)
     Q_PROPERTY(QVariantList leaseLines READ leaseLines NOTIFY changed)  // {label, amount}
-    Q_PROPERTY(QString cashAfterText READ cashAfterText NOTIFY changed)
     Q_PROPERTY(QString refusal READ refusal NOTIFY changed)  // "" when Lease can be pressed
     Q_PROPERTY(QString leaseButtonText READ leaseButtonText NOTIFY changed)
     Q_PROPERTY(bool canRetry READ canRetry NOTIFY changed)  // a failed read that sending again could fix
@@ -87,10 +84,7 @@ public:
     void setDeliveryIcao(const QString& icao);
     QString factoryText() const;
     QString deliveryCheck() const;
-    QVariantList deliveryLines() const;
-    QString deliveryTotalText() const;
-    QVariantList leaseLines() const;
-    QString cashAfterText() const;
+    QVariantList leaseLines() const;  // "$940 per block hour", and instant delivery's "Free" (D-284, D-287)
     QString refusal() const;
     QString leaseButtonText() const;
     bool canRetry() const;
@@ -104,7 +98,6 @@ private:
     void refreshLayouts();
     const blocktime::CatalogType* type() const;
     const blocktime::CatalogAirframe* layout() const;
-    std::optional<blocktime::Preview> deliveryPrice() const;
     blocktime::LeaseRequest request() const;
 
     blocktime::db::Database& db_;
