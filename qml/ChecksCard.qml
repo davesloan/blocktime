@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The checks, where they happen (D-235): the dashboard's six stages, and under each its checks as glass lamps (D-179:
-// lamps are for what the debrief scores). Green passed, red missed, dark not checked. Clicking one shows on the right
+// lamps are for what the debrief scores). Green passed, red missed, grey not checked. Clicking one shows on the right
 // what was measured and what passes.
 
 pragma ComponentBehavior: Bound
@@ -193,7 +193,7 @@ Rectangle {
                     Text {
                         Layout.fillWidth: true
                         visible: !card.selected
-                        text: "Green passed, red missed, dark not checked. Click any lamp."
+                        text: "Green passed, red missed, grey not checked. Click any lamp."
                         color: Theme.textSecondary
                         wrapMode: Text.WordWrap
                         lineHeight: 1.35

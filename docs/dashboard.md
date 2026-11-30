@@ -479,6 +479,9 @@ One inset panel (D-179), top to bottom:
 #### Lamps (D-195)
 
 Beacon, strobes, landing lights, seat belts, APU, ALT STD and gear down, as in D-179 (each lamp its own lens colour).
+**From 0.21.0 (D-272)** each lamp is an LED bar, the light of a Boeing switch rather than the switch: 34 × 7 px with
+rounded ends, the lens colour with a soft glow when lit, grey (`Theme.lampOff`, #434C59) when off; the placard stays
+under it. The debrief's check lamps are the same bar beside each row.
 **Lit means on, dark means off** (ALT STD lit = both altimeters on STD; GEAR DN lit = gear down). **A lamp flashes,
 1 s lit and 1 s dark, while its switch is wrong right now**, and stops as soon as it's fixed or its window closes.
 

@@ -209,15 +209,20 @@ QtObject {
     readonly property int inflightRowGap: 6
     readonly property color lampStripRule: "#0AFFFFFF"
     readonly property int lampWidth: 74
-    readonly property int lampSize: 30          // the bezel; the lens is 4 px inside it
+    // D-272, Dave's pick from docs/mockups/m17b-lamps.html (version A): a 34 × 7 bar, off in #434C59.
+    readonly property int lampBarWidth: 34
+    readonly property int lampBarHeight: 7
+    readonly property int lampBarSlot: 14         // the bar's room on the strip, glow included
+    readonly property int lampDebriefBarWidth: 34 // the debrief's check rows: the same bar (as the mockup)
+    readonly property color lampOff: "#434C59"
+    readonly property int lampGlowOuter: 5        // the two halos around a lit bar, px beyond it
+    readonly property int lampGlowInner: 2
+    readonly property real lampGlowOpacity: 0.55
     readonly property int lampGap: 26
-    readonly property int lampGlow: 16
-    readonly property color lampBezelLight: "#9AA2AC"
-    readonly property color lampBezelDark: "#2C3138"
     readonly property color lampPlacardText: "#C9CED6"
     readonly property int fontSizeLampPlacard: 10
     readonly property real lampPlacardSpacing: 1.2
-    // Each lens's colours (D-179): dark tinted glass when off, an incandescent bulb behind it when lit.
+    // Each lens's colours (D-179): a lit bar uses on[1..3] top to bottom and the glow (D-272); `off` is no longer drawn.
     readonly property var lampLenses: ({
         "red":   { off: ["#3B1210", "#1A0807"], on: ["#FFF1D6", "#FF9A72", "#E3301F", "#7D0F09"], glow: "#73FF4028" },
         "white": { off: ["#2C2D2B", "#141513"], on: ["#FFFFFF", "#FFF4DC", "#E9D9B6", "#8D7E62"], glow: "#59FFECC8" },
@@ -243,7 +248,6 @@ QtObject {
     readonly property color gaugeHubRing: "#555C66"
     readonly property color gaugeWindow: "#000000"
     readonly property color gaugeWindowRing: "#3B4048"
-    readonly property color gaugeGlare: "#29FFFFFF"
     readonly property color gaugeLabel: "#9AA3AF"
     readonly property int fontSizeGaugeLabel: 10
     // A needle glides to each new value over the samples' one second, so it moves steadily a second behind (D-205)

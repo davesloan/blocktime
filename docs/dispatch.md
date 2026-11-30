@@ -165,7 +165,7 @@ Flights shows it too.
 - **Claude's review:** the review's opening as readable prose, a **…more** link that expands it to the full review
   in place (and "less" to fold it), and the "to work on" items as amber chips.
 - **The checks, where they happen:** the dashboard's six-stage bar; under each stage, its checks as glass lamps
-  (D-179: lamps are for what the debrief scores) with short names. Green passed, red missed, dark not checked; a stage
+  (D-179: lamps are for what the debrief scores) with short names. Green passed, red missed, grey not checked; a stage
   with none says so. Clicking a lamp shows on the right what was measured and what passes ("Landing lights came on
   100 s after passing 10,000 ft on the way down: 40 s past the minute allowed"), the points, or why it wasn't checked.
   The stage each check belongs to follows its window in `debrief.md` §2.

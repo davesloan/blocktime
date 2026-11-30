@@ -4541,8 +4541,8 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-272 — Indicator lamps as LED bars, on the panel and the debrief
 - Date: 2026-11-29
-- Status: Accepted (the direction, Dave); the bar size and the off grey are picked from `docs/mockups/m17b-lamps.html`
-  and added here when picked
+- Status: Accepted. Dave's pick (2026-11-29, `docs/mockups/m17b-lamps.html` version A): a 34 × 7 bar, off in
+  `#434C59`, the same bar on the debrief's check rows; built in 0.21.0
 - Decided by: Dave
 - Area: design
 - Decision: a lamp is the light of a Boeing switch, not the switch: a short horizontal bar with rounded ends, in the
