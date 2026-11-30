@@ -41,6 +41,11 @@ std::optional<AcceptedBreakdown> flightAcceptance(db::Database& db, std::int64_t
 bool moveAcceptanceToFlight(db::Database& db, std::int64_t plannedFlightId, std::int64_t flightId,
                             std::string* error);
 
+// Migration 16's reset only (D-288): replaces the lines of the settled flight's breakdown with `money`'s, keeping
+// accepted_at and at_block_out. Deletes the quantities itself, since the migration runs with foreign keys off (no
+// cascade). Runs inside the caller's transaction. False with *error if the flight has no breakdown.
+bool replaceAcceptedLines(db::Database& db, std::int64_t flightId, const Preview& money, std::string* error);
+
 // Deletes the planned flight's breakdown, if any (the link cascades, the breakdown doesn't). Runs inside the caller's
 // transaction.
 bool dropPlannedAcceptance(db::Database& db, std::int64_t plannedFlightId, std::string* error);

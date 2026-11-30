@@ -70,6 +70,7 @@ add_library(blocktime-core STATIC
   src/flight_summary.cpp
   src/flight_milestones.cpp
   src/settled_money.cpp
+  src/money_reset.cpp
   src/error_log.cpp
   src/event_log.cpp
   src/event_outbox.cpp
@@ -218,6 +219,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/window_placement_test.cpp
     tests/loads_test.cpp
     tests/pricing_test.cpp
+    tests/money_reset_test.cpp
     tests/rates_test.cpp
     tests/simbrief_test.cpp
     tests/atis_test.cpp

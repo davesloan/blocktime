@@ -949,6 +949,32 @@ TEST(AirlineDb, MigrationSixteenAirplaneHourlyLease) {
     EXPECT_FALSE(d.exec("UPDATE airplane SET hourly_lease_cents = 94001"));  // the CHECK
 }
 
+// D-294: a migration's C++ step runs inside its transaction, after its SQL; if it fails, nothing is kept.
+TEST(AirlineDb, MigrationStepRunsInTransaction) {
+    db::Database d = db::Database::openInMemory();
+    std::string error;
+    const detail::Migration good{1, "CREATE TABLE t (x INTEGER) STRICT;", false,
+                                 [](db::Database& db, std::string*) { return db.exec("INSERT INTO t VALUES (1)"); }};
+    ASSERT_TRUE(detail::applyMigration(d, good, &error)) << error;
+    EXPECT_EQ(d.userVersion(), 1);
+    db::Statement rows(d, "SELECT count(*) FROM t");
+    ASSERT_TRUE(rows.next());
+    EXPECT_EQ(rows.integer(0), 1);
+
+    const detail::Migration bad{2, "CREATE TABLE u (x INTEGER) STRICT;", true, [](db::Database& db, std::string* why) {
+                                    db.exec("INSERT INTO t VALUES (2)");
+                                    if (why) *why = "the step said no";
+                                    return false;
+                                }};
+    EXPECT_FALSE(detail::applyMigration(d, bad, &error));
+    EXPECT_NE(error.find("the step said no"), std::string::npos) << error;
+    EXPECT_EQ(d.userVersion(), 1);
+    EXPECT_FALSE(hasTable(d, "u"));
+    db::Statement again(d, "SELECT count(*) FROM t");
+    ASSERT_TRUE(again.next());
+    EXPECT_EQ(again.integer(0), 1);
+}
+
 // D-282: the handling line is "Ground crew" everywhere, like the board's GRD CREW. Only the lookup's label changes.
 TEST(AirlineDb, Migration15RenamesHandling) {
     db::Database d = filledAt9();

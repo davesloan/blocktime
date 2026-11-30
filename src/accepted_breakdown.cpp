@@ -145,6 +145,20 @@ std::optional<AcceptedBreakdown> flightAcceptance(db::Database& db, std::int64_t
     return readBreakdown(db, *id);
 }
 
+bool replaceAcceptedLines(db::Database& db, std::int64_t flightId, const Preview& money, std::string* error) {
+    const auto id = linkedBreakdown(db, "flight_acceptance", "flight_id", flightId);
+    if (!id) {
+        if (error) *error = "flight " + std::to_string(flightId) + " has no accepted breakdown";
+        return false;
+    }
+    for (const char* table : {"accepted_line_quantity", "accepted_line"}) {
+        db::Statement clear(db, std::string("DELETE FROM ") + table + " WHERE accepted_breakdown_id = ?");
+        clear.bind(1, *id);
+        if (!clear.run()) return failWith(clear, error);
+    }
+    return insertLines(db, *id, money, error);
+}
+
 bool moveAcceptanceToFlight(db::Database& db, std::int64_t plannedFlightId, std::int64_t flightId,
                             std::string* error) {
     const auto id = linkedBreakdown(db, "planned_flight_acceptance", "planned_flight_id", plannedFlightId);

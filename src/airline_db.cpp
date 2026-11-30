@@ -9,6 +9,7 @@
 #include <system_error>
 
 #include "app_settings.h"
+#include "money_reset.h"
 
 namespace blocktime {
 
@@ -671,6 +672,15 @@ DELETE FROM flight_money_line;
 DELETE FROM ledger_line;
 DROP INDEX ledger_line_one_opening_cash;
 
+-- A planned flight's acceptance was priced at the old rates: it's dropped, and the flight is priced again when Dave
+-- accepts or re-imports it (docs/money.md). Foreign keys are off here, so nothing cascades.
+DELETE FROM accepted_line_quantity WHERE accepted_breakdown_id IN
+  (SELECT accepted_breakdown_id FROM planned_flight_acceptance);
+DELETE FROM accepted_line WHERE accepted_breakdown_id IN (SELECT accepted_breakdown_id FROM planned_flight_acceptance);
+DELETE FROM accepted_breakdown WHERE accepted_breakdown_id IN
+  (SELECT accepted_breakdown_id FROM planned_flight_acceptance);
+DELETE FROM planned_flight_acceptance;
+
 DELETE FROM ledger_category WHERE code IN ('opening_cash', 'delivery_fee', 'lease_refund');
 INSERT INTO ledger_category (code, label) VALUES ('self_delivery_bonus', 'Self-Delivery Bonus');
 )sql";
@@ -684,7 +694,7 @@ constexpr std::array kMigrations{Migration{2, kMigration2}, Migration{3, kMigrat
                                  Migration{10, kMigration10, true}, Migration{11, kMigration11, true},
                                  Migration{12, kMigration12}, Migration{13, kMigration13},
                                  Migration{14, kMigration14}, Migration{15, kMigration15},
-                                 Migration{16, kMigration16, true}};
+                                 Migration{16, kMigration16, true, &resetFlightMoney}};
 
 // The first row PRAGMA foreign_key_check finds pointing at nothing, as "flight row 3 → airplane"; "" if none.
 std::string firstDanglingRow(db::Database& db) {
@@ -754,6 +764,7 @@ bool detail::applyMigration(db::Database& db, const Migration& m, std::string* e
         return fail();
     }
     if (!db.exec(m.sql, &message)) return fail();
+    if (m.step && !m.step(db, &message)) return fail();
     if (m.rebuild) {
         const std::string dangling = firstDanglingRow(db);
         if (!dangling.empty()) {

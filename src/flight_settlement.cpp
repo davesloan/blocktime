@@ -132,6 +132,33 @@ std::optional<FlownFlight> findFlownFlight(const std::filesystem::path& logDir, 
     return std::nullopt;
 }
 
+bool postFlightLines(db::Database& db, std::int64_t flightId, std::string_view postedAt, const Preview& money,
+                     std::string* error) {
+    db::Statement ledger(db, "INSERT INTO ledger_line (category, posted_at, amount_cents) VALUES (?, ?, ?)");
+    db::Statement link(db, "INSERT INTO flight_money_line (ledger_line_id, flight_id) VALUES (?, ?)");
+    for (const auto* lines : {&money.income, &money.costs}) {
+        for (const MoneyLine& m : *lines) {
+            if (m.cents == 0) continue;  // a $0 fuel line is shown, never posted
+            ledger.reset();
+            ledger.bind(1, m.category);
+            ledger.bind(2, postedAt);
+            ledger.bind(3, m.cents);
+            if (!ledger.run()) {
+                if (error) *error = m.category + ": " + ledger.error();
+                return false;
+            }
+            link.reset();
+            link.bind(1, db.lastInsertRowId());
+            link.bind(2, flightId);
+            if (!link.run()) {
+                if (error) *error = link.error();
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 std::optional<SettledFlight> settleFlight(db::Database& db, const PlannedFlightView& planned, const FlownFlight& flown,
                                           const Rates& rates, std::string* error) {
     const auto fail = [&](const std::string& message) -> std::optional<SettledFlight> {
@@ -252,22 +279,7 @@ std::optional<SettledFlight> settleFlight(db::Database& db, const PlannedFlightV
         if (!db.inTransaction()) return fail("the transaction was lost writing the debrief (" + settled.debriefError + ")");
     }
 
-    db::Statement ledger(db, "INSERT INTO ledger_line (category, posted_at, amount_cents) VALUES (?, ?, ?)");
-    db::Statement link(db, "INSERT INTO flight_money_line (ledger_line_id, flight_id) VALUES (?, ?)");
-    for (const auto* lines : {&settled.money.income, &settled.money.costs}) {
-        for (const MoneyLine& m : *lines) {
-            if (m.cents == 0) continue;  // a $0 fuel line is shown, never posted
-            ledger.reset();
-            ledger.bind(1, m.category);
-            ledger.bind(2, flown.blockInAt);
-            ledger.bind(3, m.cents);
-            if (!ledger.run()) return fail(m.category + ": " + ledger.error());
-            link.reset();
-            link.bind(1, db.lastInsertRowId());
-            link.bind(2, flightId);
-            if (!link.run()) return fail(link.error());
-        }
-    }
+    if (!postFlightLines(db, flightId, flown.blockInAt, settled.money, &message)) return fail(message);
 
     if (!moveAcceptanceToFlight(db, planned.id, flightId, &message)) return fail(message);
 

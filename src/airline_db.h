@@ -50,9 +50,12 @@ struct Migration {
     // the old one, rename. It needs foreign keys off, or dropping a parent fails (RESTRICT) or deletes its children
     // (CASCADE) (review 1.5).
     bool rebuild = false;
+    // A step in C++ run after `sql`, inside the same transaction and before the foreign key check (D-294): migration
+    // 16 prices every settled flight again. False fails the migration, with *error saying why.
+    bool (*step)(db::Database&, std::string*) = nullptr;
 };
 
-// Applies one migration in its own transaction and sets user_version to its version. A rebuild runs with foreign
+// Applies one migration in its own transaction (its SQL, then its step) and sets user_version to its version. A rebuild runs with foreign
 // keys off and must leave PRAGMA foreign_key_check empty before it commits. Foreign keys are on again afterwards,
 // whether it worked or not.
 bool applyMigration(db::Database& db, const Migration& m, std::string* error);

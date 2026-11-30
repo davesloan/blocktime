@@ -71,6 +71,11 @@ struct SettledFlight {
 std::optional<SettledFlight> settleFlight(db::Database& db, const PlannedFlightView& planned, const FlownFlight& flown,
                                           const Rates& rates, std::string* error);
 
+// Posts a settled flight's money: each line a ledger_line at `postedAt` (its block in) and a flight_money_line. A $0
+// line is shown, never posted. Runs inside the caller's transaction (settlement, and migration 16's reset).
+bool postFlightLines(db::Database& db, std::int64_t flightId, std::string_view postedAt, const Preview& money,
+                     std::string* error);
+
 // Adds each completed GSX deboarding in the log to the settled flight whose block_in came before it (D-137): deboarding
 // happens after block in, when the flight is already settled. Rows that exist are skipped (INSERT OR IGNORE on the
 // UNIQUE), so it can run at startup and whenever a deboarding ends. Reads the newest kDeboardingFiles flight files, each
