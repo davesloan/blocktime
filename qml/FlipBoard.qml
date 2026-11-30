@@ -5,7 +5,8 @@
 // The dispatch report's split-flap board (D-234): a row of 20 tiles per money line, fares at the top and profit at the
 // bottom, from DispatchModel.boardRows. Labels light; values settle in amber (costs) or green (fares, profit). Each
 // row is a button that selects its line. The flip runs once per import, row by row, and only for the rows marked
-// changed (every row at the first import); each row's timer stops when it has settled.
+// changed (every row at the first import); each row's timer stops when it has settled. A row waiting its turn is
+// blank, and each tile shows its character only when its own flap ends (17b, R10).
 
 pragma ComponentBehavior: Bound
 
@@ -27,6 +28,10 @@ Rectangle {
         return false
     }
 
+    // True from an import (or a flip-on-load reveal) until its flips start: a changed row made in that time is pending
+    // from its first frame, so no row ever paints its final text ahead of its turn.
+    property bool flipArmed: false
+
     signal picked(string id)
 
     // After an import the rows are rebuilt; the changed ones then flip in, one after another.
@@ -36,10 +41,20 @@ Rectangle {
             const item = rowRepeater.itemAt(i) as FlipBoardRow
             if (item && item.modelData.changed) item.startFlip(order++)
         }
+        board.flipArmed = false
     }
 
-    onImportCountChanged: Qt.callLater(board.startFlips)
-    Component.onCompleted: if (board.flipOnLoad) Qt.callLater(board.startFlips)
+    function armFlips(): void {
+        board.flipArmed = true
+        for (let i = 0; i < rowRepeater.count; ++i) {
+            const item = rowRepeater.itemAt(i) as FlipBoardRow
+            if (item && item.modelData.changed) item.flipState = "pending"
+        }
+        Qt.callLater(board.startFlips)
+    }
+
+    onImportCountChanged: board.armFlips()
+    Component.onCompleted: if (board.flipOnLoad) board.armFlips()
 
     implicitWidth: rowColumn.implicitWidth + 2 * Theme.gap12
     implicitHeight: rowColumn.implicitHeight + 2 * Theme.gap12
@@ -54,29 +69,34 @@ Rectangle {
         required property bool imported
         required property bool selected
 
-        // The flip: -1 settled; else the tick, counting up from minus this row's delay.
-        property int tick: -1
+        // "pending" (blank, waiting its turn), "flipping" or "settled". The tick counts up from minus this row's delay
+        // while flipping; tiles stay blank while it's negative.
+        property string flipState: board.flipArmed && row.modelData.changed ? "pending" : "settled"
+        property int tick: 0
         readonly property string flapChars: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$-,"
 
         signal picked()
 
         function startFlip(order: int): void {
             row.tick = -order * Theme.flapRowDelay
+            row.flipState = "flipping"
             flapTimer.start()
         }
 
         function settled(column: int): bool {
-            return row.tick < 0 || row.tick >= column * Theme.flapColumnDelay
+            return row.flipState === "settled"
+                || (row.flipState === "flipping" && row.tick >= column * Theme.flapColumnDelay)
         }
 
         function charAt(column: int): string {
             const ch = row.modelData.text.charAt(column)
             if (row.settled(column)) return ch
+            if (row.flipState === "pending" || row.tick < 0) return " "
             return row.flapChars.charAt((row.tick * 7 + column * 13 + row.index * 5) % row.flapChars.length)
         }
 
         function colourAt(column: int): color {
-            if (!row.imported) return Theme.tileWaiting
+            if (!row.imported || row.flipState === "pending") return Theme.tileWaiting
             if (!row.settled(column) || column < row.modelData.valueStart) return Theme.tileLabel
             const tone = row.modelData.tone
             return tone === "income" || tone === "profit" ? Theme.tileGood
@@ -99,7 +119,7 @@ Rectangle {
             onTriggered: {
                 row.tick += 1
                 if (row.tick > 20 * Theme.flapColumnDelay) {
-                    row.tick = -1
+                    row.flipState = "settled"
                     stop()
                 }
             }
@@ -109,7 +129,7 @@ Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: Theme.gap4
             anchors.verticalCenter: parent.verticalCenter
-            visible: board.hasTags && row.tick < 0
+            visible: board.hasTags && row.flipState === "settled"
             text: row.modelData.tag ?? ""
             color: Theme.warn
             font.family: Theme.fontFamily
