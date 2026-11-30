@@ -28,28 +28,16 @@ Item {
         scale: Theme.gaugeSize / 220
         transformOrigin: Item.TopLeft
 
+        // The flat face and its thin ring (D-271): no metal bezel.
         Rectangle {
             x: 4
             y: 4
             width: 212
             height: 212
             radius: width / 2
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.gaugeBezelLight }
-                GradientStop { position: 0.5; color: Theme.gaugeBezelDark }
-                GradientStop { position: 1; color: Theme.gaugeBezelLight }
-            }
-        }
-        Rectangle {
-            x: 12
-            y: 12
-            width: 196
-            height: 196
-            radius: width / 2
             color: Theme.gaugeFace
-            border.color: "black"
-            border.width: 2
+            border.color: Theme.gaugeRing
+            border.width: Theme.gaugeRingWidth
         }
 
         Item {
@@ -70,18 +58,6 @@ Item {
             border.width: 1.5
         }
 
-        // The glare on the glass.
-        Rectangle {
-            x: 22
-            y: 28
-            width: 140
-            height: 96
-            radius: 48
-            gradient: Gradient {
-                GradientStop { position: 0; color: Theme.gaugeGlare }
-                GradientStop { position: 1; color: "transparent" }
-            }
-        }
     }
 
     Text {

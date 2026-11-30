@@ -8,7 +8,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Shapes
 import BlockTime  // explicit, so hot reload from the source folder still sees the module (D-055)
 
 SteamGauge {
@@ -49,26 +48,19 @@ SteamGauge {
         text: gauge.text === "" ? "—" : gauge.text
     }
 
-    // The plan's fuel for this point: an amber bug, as the airspeed gauge's (D-179).
-    Shape {
-        width: 220
-        height: 220
+    // The plan's fuel for this point (D-192): a solid green line drawn like a major tick (D-271).
+    Item {
+        x: 110
+        y: 110
         visible: gauge.bugLb >= 0
         rotation: gauge.fuelAngle(gauge.bugLb)
-        preferredRendererType: Shape.CurveRenderer
 
-        ShapePath {
-            strokeWidth: 0
-            strokeColor: "transparent"
-            fillColor: Theme.gaugeBug
-            startX: 104
-            startY: 16
-
-            PathLine { x: 116; y: 16 }
-            PathLine { x: 116; y: 24 }
-            PathLine { x: 110; y: 30 }
-            PathLine { x: 104; y: 24 }
-            PathLine { x: 104; y: 16 }
+        Rectangle {
+            x: -width / 2
+            y: -92
+            width: 2.2
+            height: 13
+            color: Theme.gaugePlanLine
         }
     }
 

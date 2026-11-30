@@ -4529,8 +4529,8 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-271 — Flat steam gauges, and the plan's fuel as a solid green line
 - Date: 2026-11-29
-- Status: Accepted (the direction, Dave); the ring width and face size are picked from `docs/mockups/m17b-gauges.html`
-  and added here when picked
+- Status: Accepted. Dave's pick (2026-11-29, `docs/mockups/m17b-gauges.html` version B): a 2 px ring (2.2 on the
+  220 face) and the face enlarged into the old bezel (212 across); built in 0.21.0
 - Decided by: Dave
 - Area: design
 - Decision: the steam gauges lose the glare and the metal bezel, for a thin light-grey ring (about `#9AA3AF`) and the

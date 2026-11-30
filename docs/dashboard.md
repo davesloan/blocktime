@@ -514,8 +514,9 @@ marker too, so the lamp and the debrief agree? That changes check 2's stored mea
 
 #### Gauges (D-196)
 
-Steam gauges as in D-179 (black faces, metal bezels), 200 px (D-209), each needle gliding over the second to the next
-sample (D-205, 0.15.1).
+Steam gauges as in D-179 (black faces), 200 px (D-209), each needle gliding over the second to the next sample (D-205,
+0.15.1). **From 0.21.0 (D-271)** they're flat: no metal bezel and no glare, the black face out to the old bezel's edge
+with a 2 px grey ring (`Theme.gaugeRing`), the hub as before.
 
 - **Speed.** On the ground below 40 kt: **ground speed, 0 to 40 kt**, with a red arc from 30 to 40 kt (check 3's taxi
   limit). Otherwise **indicated airspeed, 0 to 400 kt**, with the Mach number in a small window. The face switches at
@@ -541,7 +542,7 @@ sample (D-205, 0.15.1).
 - **Vertical speed.** 0 at nine o'clock, ±6,000 fpm, as in D-179's sketch.
 - **Fuel.** Total fuel in lb, from 0 to the block-out fuel rounded up to 6,000 lb, with a red low-fuel arc up to
   SimBrief's final reserve. **(v2)** A window shows the pounds (`7,410`). **0.16.0:** an amber bug at the plan's fuel
-  for this point, from block out to touchdown. The difference in pounds isn't shown separately: FUEL AT LANDING against
+  for this point, from block out to touchdown; **0.21.0 (D-271):** a solid green line drawn like a major tick instead. The difference in pounds isn't shown separately: FUEL AT LANDING against
   its `PLAN` tag is the same number (D-213).
 
 #### The ATC card (D-197)
