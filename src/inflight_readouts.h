@@ -50,7 +50,8 @@ struct InFlightFacts {  // what the readouts need; the model fills it from the l
     std::optional<int> stars;                          // after touchdown and bounces
     int touchdownFpm = 0;                              // the sink rate, positive
     double touchdownG = 0;                             // the touchdown's G; 0 = not logged
-    std::string gate;                                  // arrival_gate's `gate` ("Gate 4"); ""
+    std::string gate;                                  // arrival_gate's `gate` ("Gate 4"), else its `si_gate`; ""
+    int originTransitionAltitudeFt = 0, destinationTransitionLevelFt = 0;  // the plan's (R15); 0 = none
     // The predictions (D-192): distances to go, and local times the Qt model formats ("11:01 AM"); none = a dash.
     std::optional<int> tocNm, todNm, fuelAtLandingLb, planLandingFuelLb;
     std::string tocTime, todTime, landingTime, planLandingTime;
@@ -58,7 +59,11 @@ struct InFlightFacts {  // what the readouts need; the model fills it from the l
 
 std::vector<ReadoutView> inFlightReadouts(PanelPhase phase, const InFlightFacts& f);
 
-// A parking spot for a GATE or ARR GATE readout: "Gate 4" → "4"; other spots ("Parking 70") as they are.
+// A parking spot for a GATE or ARR GATE readout: "Gate 4" → "4", "Terminal 2 Gate 18" → "18" (the text after the last
+// "Gate "); other spots ("Parking 70") as they are.
 std::string gateReadoutText(std::string_view spot);
+
+// The transition level as ATC says it: 19500 → "FL195"; 0 → "".
+std::string transitionLevelText(int levelFt);
 
 }  // namespace blocktime

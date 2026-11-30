@@ -4233,3 +4233,16 @@ TEST_F(LiveFlight, UnmeasuredFlightScoreCard) {
     const QVariantMap card = list.summary(0)["scoreCard"].toMap();
     EXPECT_FALSE(card["measured"].toBool());
 }
+
+// Milestone 17b (L4): flight C's arrival_gate at MMUN, where SI's gate matched no sim stand.
+TEST(InFlightModel, ArrGateFallsBackToSiGate) {
+    qtApp();
+    RecorderBridge b;
+    ReplayPlannedFlight f(preflightView(), b, kReplayFlight);
+    InFlightModel m(b, f, 3);
+    blockOutOf(b);
+    b.applyFlightEvent("phase_changed", phaseEvent("cruise", "23:20:00"));
+    b.applyFlightEvent("arrival_gate", {{"flight_id", kReplayFlight}, {"gate", ""}, {"icao", "MMUN"},
+                                        {"result", "kept"}, {"si_gate", "Terminal 2 Gate 18"}, {"si_parking", ""}});
+    EXPECT_EQ(readoutTitled(m, "ARR GATE")["value"].toString(), "18");
+}

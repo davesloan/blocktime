@@ -593,15 +593,17 @@ change:
 
 | Phase | Readouts |
 |---|---|
-| Departure (block out to liftoff) | RUNWAY (with its heading and source tag, as Pre-Flight), SQUAWK, WIND, ALTIMETER: Pre-Flight's departure values |
-| Climb | CRUISE level; TOP OF CLIMB (`42 NM`, its local time beside it), TOP OF DESCENT (the same), LANDING (`11:58 AM`, `PLAN 12:07 PM` beside it) **(M15)**; DEST ALTIMETER (`30.17 inHg`, `SET AT TL` beside it) once the destination ATIS is in, which on a flight under 200 nm is just after liftoff (D-256) |
+| Departure (block out to liftoff) | RUNWAY (with its heading and source tag, as Pre-Flight), SQUAWK, WIND, ALTIMETER: Pre-Flight's departure values; ALTIMETER has the aside `STD AT 18,000` with the plan's transition altitude (0.21.0, R15), none without it |
+| Climb | CRUISE level; TOP OF CLIMB (`42 NM`, its local time beside it), TOP OF DESCENT (the same), LANDING (`11:58 AM`, `PLAN 12:07 PM` beside it) **(M15)**; DEST ALTIMETER (`30.17 inHg`, `SET AT FL195` beside it: the plan's transition level, 0.21.0; `SET AT TL` without one) once the destination ATIS is in, which on a flight under 200 nm is just after liftoff (D-256) |
 | Cruise | CRUISE level, DEST ATIS (letter and runways: the destination ATIS is fetched from the `within_200nm` marker, D-200, not from top of descent), DEST ALTIMETER (a dash until the ATIS is in; D-256); TOP OF DESCENT, LANDING, FUEL AT LANDING (`7,183 LB`, `PLAN 7,040` beside it) **(M15)**; ARR GATE. Nine readouts: two rows of four and a third with one (D-213, D-256) |
 | Descent and Approach | **The arrival ATIS** (below) and the plan against ATC: the STAR and the landing runway with the amber `PLAN …` flag when ATC's differ (as D-189 on Pre-Flight) |
 | Short final (the `final_approach` marker, 1,000 ft AGL, to touchdown) | WIND (the tower's from the landing clearance, else the ATIS's), RUNWAY, VREF (with the landing flaps). **(v2)** No HEIGHT: the radio altitude dial shows it |
 | Arrival (touchdown to block in, and until Finish Flight) | LANDING: the stars, the touchdown rate and the G (`−562 FPM · 1.41 G`, D-209; D-158's rating, as soon as the touchdown and bounces are logged), ARR GATE |
 
 **ARR GATE (D-206, 0.15.1)** is last in Cruise, Descent and Approach, Short final and Arrival: `arrival_gate`'s spot
-(`7` for Gate 7, `Parking 70` as it reads), a dash until SayIntentions picks it, usually in cruise.
+(`7` for Gate 7, `18` for "Terminal 2 Gate 18", `Parking 70` as it reads), a dash until SayIntentions picks it, usually
+in cruise. When SayIntentions' gate matches no sim stand (`gate` empty, `si_gate` set, as at MMUN), it shows SI's gate
+(0.21.0, D-278).
 
 **The arrival ATIS (after v1).** The destination ATIS gives everything the PMDG EFB's landing calculation asks for and
 what Dave needs to load the approach before ATC says "expect". From the logged KSJC ATIS ("INFO JULIET … ARVG AND
@@ -614,7 +616,7 @@ DPTG RWYS 30L, 30R. WIND VRB AT 4 … TEMP 17 … ALTIM 30.19. ILS RWY 30L AND R
 | APPROACHES | `ILS 30L · RNAV-Z 30R`; a named visual keeps its name, `SWEETWATER VISUAL 27` (D-208) |
 | WIND | `VRB 04` |
 | OAT | `17 °C` |
-| ALTIMETER | `30.19 inHg`, aside `SET AT TL` |
+| ALTIMETER | `30.19 inHg`, aside `SET AT FL195` (the plan's transition level; `SET AT TL` without one, 0.21.0) |
 | CONDITION | `DRY`, or `WET` with precipitation in the METAR (as Pre-Flight) |
 
 Visibility, clouds, dew point and the remarks are left out: they change nothing Dave sets.

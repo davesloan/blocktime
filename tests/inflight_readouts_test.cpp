@@ -96,6 +96,14 @@ ReadoutView destAltimeter(const char* value = "30.19") {
     return *value ? r("DEST ALTIMETER", value, "inHg", "SET AT TL") : r("DEST ALTIMETER", "");
 }
 
+ReadoutView readoutTitled(const std::vector<ReadoutView>& readouts, const char* title) {
+    for (const ReadoutView& v : readouts) {
+        if (v.title == title) return v;
+    }
+    ADD_FAILURE() << "no readout " << title;
+    return {};
+}
+
 std::vector<ReadoutView> withEmergency(const char* fuelValue, std::vector<ReadoutView> rest) {
     std::vector<ReadoutView> out{souls(), fuel(fuelValue)};
     out.insert(out.end(), rest.begin(), rest.end());
@@ -276,4 +284,32 @@ TEST(InFlightReadouts, SoulsAndFuelFirstInEveryPhase) {
     f.passengers = 0;
     f.crew = 2;  // a freighter
     EXPECT_EQ(inFlightReadouts(PanelPhase::Climb, f)[0], r("SOULS", "2", "", "2 CREW"));
+}
+
+// Milestone 17b (R15): the transition level and altitude by name, from the plan.
+TEST(InFlightReadouts, ArrivalAltimeterNamesTheLevel) {
+    InFlightFacts f = ksanKsjc();
+    f.destinationAtis = &kKsjcAtis;
+    f.destinationTransitionLevelFt = 19500;
+    EXPECT_EQ(readoutTitled(inFlightReadouts(PanelPhase::Arrival, f), "ALTIMETER").tag, "SET AT FL195");
+    EXPECT_EQ(readoutTitled(inFlightReadouts(PanelPhase::Cruise, f), "DEST ALTIMETER").tag, "SET AT FL195");
+    f.destinationTransitionLevelFt = 0;
+    EXPECT_EQ(readoutTitled(inFlightReadouts(PanelPhase::Arrival, f), "ALTIMETER").tag, "SET AT TL");
+    EXPECT_EQ(transitionLevelText(19500), "FL195");
+    EXPECT_EQ(transitionLevelText(0), "");
+}
+
+TEST(InFlightReadouts, DepartureAltimeterNamesTheAltitude) {
+    InFlightFacts f = ksanKsjc();
+    f.originTransitionAltitudeFt = 18000;
+    EXPECT_EQ(readoutTitled(inFlightReadouts(PanelPhase::Departure, f), "ALTIMETER").tag, "STD AT 18,000");
+    f.originTransitionAltitudeFt = 0;
+    EXPECT_EQ(readoutTitled(inFlightReadouts(PanelPhase::Departure, f), "ALTIMETER").tag, "");
+}
+
+// Flight C at MMUN: SI's gate matched no sim stand (L4).
+TEST(InFlightReadouts, GateFromATerminalName) {
+    EXPECT_EQ(gateReadoutText("Terminal 2 Gate 18"), "18");
+    EXPECT_EQ(gateReadoutText("Gate 4"), "4");
+    EXPECT_EQ(gateReadoutText("Parking 70"), "Parking 70");
 }

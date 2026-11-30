@@ -103,14 +103,23 @@ void departure(const InFlightFacts& f, std::vector<ReadoutView>& out) {
     out.push_back(readout("SQUAWK", f.clearance.squawk));
     out.push_back(words(readout("WIND", d.wind, "", d.wind.empty() ? "" : "ATIS")));
     const auto [altimeter, unit] = valueAndUnit(d.altimeter);
-    out.push_back(readout("ALTIMETER", altimeter, unit));
+    const std::string std_ = !altimeter.empty() && f.originTransitionAltitudeFt > 0
+                                 ? "STD AT " + formatNumber(f.originTransitionAltitudeFt)
+                                 : "";
+    out.push_back(readout("ALTIMETER", altimeter, unit, std_));
+}
+
+// The arrival's altimeter aside: "SET AT FL195" with the plan's level, else "SET AT TL" (R15).
+std::string setAtText(const InFlightFacts& f) {
+    const std::string level = transitionLevelText(f.destinationTransitionLevelFt);
+    return "SET AT " + (level.empty() ? std::string("TL") : level);
 }
 
 // D-256: the destination's altimeter from its ATIS, fetched from 200 nm out (or just after liftoff on a shorter flight).
 ReadoutView destinationAltimeter(const InFlightFacts& f) {
     const auto [altimeter, unit] =
         valueAndUnit(f.destinationAtis ? altimeterText(field(*f.destinationAtis, "altimeter")) : "");
-    return readout("DEST ALTIMETER", altimeter, unit, altimeter.empty() ? "" : "SET AT TL");
+    return readout("DEST ALTIMETER", altimeter, unit, altimeter.empty() ? "" : setAtText(f));
 }
 
 void arrival(const InFlightFacts& f, std::vector<ReadoutView>& out) {
@@ -125,7 +134,7 @@ void arrival(const InFlightFacts& f, std::vector<ReadoutView>& out) {
     const auto temperature = metarTemperatureC(field(atis, "metar"));
     out.push_back(readout("OAT", temperature ? std::to_string(*temperature) : "", "°C"));
     const auto [altimeter, unit] = valueAndUnit(altimeterText(field(atis, "altimeter")));
-    out.push_back(readout("ALTIMETER", altimeter, unit, altimeter.empty() ? "" : "SET AT TL"));
+    out.push_back(readout("ALTIMETER", altimeter, unit, altimeter.empty() ? "" : setAtText(f)));
     std::string condition;
     if (f.destinationAtis) condition = metarPrecipitation(field(atis, "metar")) ? "WET" : "DRY";
     out.push_back(words(readout("CONDITION", condition)));
@@ -238,8 +247,10 @@ std::vector<ReadoutView> inFlightReadouts(PanelPhase phase, const InFlightFacts&
 }
 
 std::string gateReadoutText(std::string_view spot) {
-    if (spot.starts_with("Gate ")) spot.remove_prefix(5);
+    if (const std::size_t at = spot.rfind("Gate "); at != std::string_view::npos) spot.remove_prefix(at + 5);
     return std::string(spot);
 }
+
+std::string transitionLevelText(int levelFt) { return levelFt > 0 ? "FL" + std::to_string(levelFt / 100) : ""; }
 
 }  // namespace blocktime

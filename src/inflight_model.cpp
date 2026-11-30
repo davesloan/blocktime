@@ -192,6 +192,7 @@ void InFlightModel::onFlightEvent(const QString& qtype, const QVariantMap& data)
         stars_ = landingStars(landingFacts(*touchdown_, static_cast<int>(fields::integer(d, "bounces")), vref, nullptr), familyOf(flight_.family));
     } else if (type == "arrival_gate") {
         gate_ = fields::text(d, "gate");
+        if (gate_.empty()) gate_ = fields::text(d, "si_gate");  // SI's gate matched no sim stand (MMUN, D-278)
     } else {
         return;  // nothing the panel shows
     }
@@ -358,6 +359,8 @@ void InFlightModel::rebuild() {
         f.departure = departureView(flight_, log_);
         f.clearance = clearanceView(flight_, log_);
         f.cruiseLevelFt = flight_.plan ? flight_.plan->cruiseAltitudeFt : 0;
+        f.originTransitionAltitudeFt = flight_.plan ? flight_.plan->originTransitionAltitudeFt : 0;
+        f.destinationTransitionLevelFt = flight_.plan ? flight_.plan->destinationTransitionLevelFt : 0;
         f.plan = flight_.brief.value_or(PlanBrief{});
         for (const CabinLoad& c : flight_.cabins) f.passengers += c.passengers;
         const double blockHours = flight_.plan ? flight_.plan->estBlockS / 3600.0 : 0;
