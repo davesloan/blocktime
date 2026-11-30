@@ -81,6 +81,19 @@ TEST(Draft, DeliveryPreviewIsTheBonus) {  // D-287
     EXPECT_EQ(rolls.calls, 0u);
 }
 
+// D-284: New Flight's preview carries the airplane's hourly lease as the last cost.
+TEST(Draft, PreviewHasTheLeaseLine) {
+    db::Database db = test::testAirline();
+    Rolls rolls;
+    FlightDraft d = draftFor(db, "N738BT", rolls);
+    d.setDestination(checkDestination(db, d.airplane(), "KSAN"));
+    const auto p = d.preview();
+    ASSERT_TRUE(p.has_value());
+    ASSERT_FALSE(p->costs.empty());
+    EXPECT_EQ(p->costs.back().category, "lease");
+    EXPECT_EQ(p->costs.back().rateDollars, 940);
+}
+
 TEST(Draft, FlightNumberStartsAsTheAirplanesDefault) {
     db::Database db = test::testAirline();
     Rolls rolls;
