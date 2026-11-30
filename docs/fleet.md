@@ -9,6 +9,13 @@ Designed with Dave in the brainstorm of 2026-11-27, before milestone 16. The loo
 - `3-aircraft-screen.html`: option **B** (character sheet again), plus what New screenshot and Return open.
 - `4-add-aircraft.html`: the Add Aircraft screen after a screenshot has been read.
 
+> **Milestone 18 changed the money here** (`docs/money.md`, D-284, D-287, D-288). The lease is charged per block hour
+> as a line on each flight: Add Aircraft shows "$940 per block hour" and charges nothing, instant delivery is free
+> (no Delivery fee), Return refunds nothing, the aircraft screen's Record & lease card shows the hourly rate (no
+> lease month or refund), and the character sheet drops leases per month. The aircraft files give
+> `lease_per_block_hour` and no `delivery_fee_per_nm`; `airline.yaml` has no `starting_cash`. The sections below say
+> so where they describe the old money.
+
 ## Intent
 
 The MVP is done, and adding an airplane still means hand-editing `airline.yaml`: typing the registration, the
@@ -90,8 +97,8 @@ Fleet in the sidebar opens it; `FleetPage`'s table and `FleetTableModel` go. Lay
 shape of `1-slot-layouts.html` B:
 
 **Left: the airline.** Logo, name, ICAO code and callsign; slots open as "4 / 20"; a bar to the next slot with
-"23.4 / 30 h"; hours flown; cash; leases per month (the sum of the fleet's monthly rates). The airline's notices
-(a missing config file, no airport data, an unpaid lease) stay on this screen, one line each, above the cards.
+"23.4 / 30 h"; hours flown; cash (leases per month went in milestone 18). The airline's notices (a missing config
+file, no airport data) stay on this screen, one line each, above the cards.
 
 **Right: the slots.**
 
@@ -133,8 +140,7 @@ Opened by Manage. Layout as `3-aircraft-screen.html` B.
   (The 777-300ER Standard is 12 first, 42 business, 316 economy from 0.21.0, D-269.)
 - **Weights** (SimBrief, with the date read): empty weight, MZFW, MTOW, MLW, max fuel, passenger and bag weight.
 - **SimBrief**: Internal ID, base type, min runway, max payload (MZFW − empty weight).
-- **Record & lease**: fuel on board, flights and hours, the monthly rate, the next charge, and the refund if returned
-  today.
+- **Record & lease**: fuel on board, flights and hours, and the lease ("$940 per block hour", milestone 18).
 
 An airplane leased before 15b has no screenshot yet: its Weights and SimBrief cards show what the database has and
 say "No screenshot yet", and New screenshot fills them.
@@ -156,15 +162,12 @@ these differences:
 
 ### Return airplane
 
-A confirmation: "Return N814SX? The lease ends today and $125,000 comes back for the unused 25 days. Its slot becomes
-empty. Its flights stay in your history. This can't be undone." Buttons **Keep it** and **Return N814SX**.
+A confirmation: "The lease ends today. Its slot becomes empty. Its flights stay in your history. This can't be
+undone." Buttons **Keep it** and **Return N814SX**.
 
-- **The refund** is the current lease month's charge × unused days ÷ the month's days, rounded to $5 (D-080). Unused
-  days count from tomorrow to the day before the next month starts; returning on the month's first day refunds
-  all but that day. (Claude's call on the day count; design.md §5's "prorated refund for the unused part of the
-  month".)
-- In one transaction: `returned_on` today, reason `returned` (a new `return_reason` row), and the refund as a ledger
-  line (a new category, with a fact row pointing at the airplane, like `lease_charge`). No later months are charged.
+- Nothing comes back (milestone 18, D-284): the lease is charged per block hour flown, so nothing was paid ahead. Until
+  0.22.0 a prorated refund for the unused days of the month was posted here.
+- `returned_on` today, reason `returned` (a new `return_reason` row).
 - Greyed while the plane has a flight planned or in progress. Allowed while it awaits delivery.
 
 ## Add Aircraft
@@ -216,7 +219,8 @@ separate from each hold's maximum.
 
 - **Fly it from the factory**: as today. The airplane starts at its family's factory (737s at Boeing Field KBFI, 777s
   at Paine Field KPAE, design.md §6), awaiting delivery; its first flight is the empty delivery flight.
-- **Instant delivery to an airport**: the estimate New Flight gives today for a delivery flight from the factory to
+- **Instant delivery to an airport** is free since milestone 18 (D-287): no Delivery fee and no lines; the airplane
+  starts there with 0 lb on record, as below. What 15b built: the estimate New Flight gives today for a delivery flight from the factory to
   that airport (`pricePreview` with kind `delivery`: pilots only, no cabin crew; maintenance; ATC; landing), with
   its fuel replaced by a **Delivery fee** (Dave). New Flight can't estimate fuel before a SimBrief plan exists, so
   the fee stands in for it: the great-circle distance × the type's `delivery_fee_per_nm`, rounded to $5 (D-080),
@@ -271,12 +275,11 @@ family: "737"
 role: airliner            # airliner | executive | freighter
 turnaround_min: 35
 cruise_speed_kt: 450
-lease_per_month: 235000   # whole dollars, multiple of $5
+lease_per_block_hour: 940 # whole dollars, multiple of $5 (milestone 18; lease_per_month before)
 sim_folder: PMDG 737-800  # the matching check (D-112)
 wingspan_m: 35.8          # the arrival gate's size (D-147)
 simbrief_base_types: [B738]
 factory: KBFI             # where a factory delivery starts (design.md §6)
-delivery_fee_per_nm: 8    # instant delivery's stand-in for fuel: whole dollars per great-circle nm
 layouts:
   - name: 737-800 Two-class
     cabins: { business: 16, economy: 144 }
@@ -298,8 +301,9 @@ layouts:
 
 ## `airline.yaml` and the database
 
-- **`airline.yaml`** keeps `airline` (name, ICAO, callsign), `founded_on`, `starting_cash` and `preferred_gates`. Its
-  `fleets` and `airplanes` lists are no longer read (no warning, D-099). `config/airline.example.yaml` loses them.
+- **`airline.yaml`** keeps `airline` (name, ICAO, callsign), `founded_on` and `preferred_gates` (`starting_cash` went in
+  milestone 18: an airline starts at $0, D-288; an old key is ignored). Its `fleets` and `airplanes` lists are no
+  longer read (no warning, D-099). `config/airline.example.yaml` loses them.
 - **Fleets are dropped** (Dave: rotations will group planes). The `fleet` table and `airplane.fleet_id` go.
 - **Each airplane's SimBrief values**: the limits it already has (`airplane_limits`: min runway, MLW, passenger and
   bag weight, max payload) stay what the app reads, and the screenshot's other values (empty weight, MZFW, MTOW, max
@@ -307,7 +311,8 @@ layouts:
   airplane. No row means no screenshot yet (the two airplanes leased before 15b), so no column has to be NULL for
   "unknown". A re-read updates both (current state, like location and fuel).
 - **New ledger categories**: instant delivery and lease refund, each with a fact table pointing at its airplane
-  (`UNIQUE` on the airplane: one of each per lease), like `lease_charge`.
+  (`UNIQUE` on the airplane: one of each per lease), like `lease_charge`. Migration 16 dropped both with
+  `lease_charge` (milestone 18).
 - **A new `return_reason`** row: `returned`.
 - **Re-leasing is allowed** (Claude's call). Registration, SimBrief Internal ID and flight number are unique among
   airplanes in the fleet, not across every row ever leased: partial unique indexes `WHERE returned_on IS NULL` replace

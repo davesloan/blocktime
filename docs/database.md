@@ -4,7 +4,7 @@ The schema of `%LOCALAPPDATA%\BlockTime\blocktime.db`, the one SQLite file that 
 It follows the database rules in `CLAUDE.md` (D-078), applied for what they protect (D-090). Keep this file true: a
 schema change updates it in the same commit.
 
-**Status:** built through milestone 17b (schema version 15, `src/airline_db.cpp`).
+**Status:** built through milestone 18 (schema version 16, `src/airline_db.cpp`).
 
 ## Conventions
 
@@ -19,7 +19,7 @@ schema change updates it in the same commit.
 | Booleans | `INTEGER` with `CHECK (x IN (0, 1))`. |
 | Coordinates | `REAL` degrees, with range checks. |
 | History | Ledger lines and flights are written once and never updated or deleted. A correction is a new, reversing line. |
-| Changes | Anything that touches several tables (leasing an airplane, a month's lease charges) runs in one transaction. |
+| Changes | Anything that touches several tables (leasing an airplane, settling a flight) runs in one transaction. |
 | Migrations | Numbered, each in a transaction, tracked with `PRAGMA user_version`. Tests build an empty database through every migration. Before running any pending migration on an existing airline, `openAirlineDatabase` copies it to `blocktime.before-schema-N.db` with `VACUUM INTO`, and doesn't migrate if it can't (D-226). A migration that rebuilds a table (SQLite's 12-step recipe) runs with foreign keys off and must leave `PRAGMA foreign_key_check` empty before it commits (review 1.5, D-238). |
 
 Connection settings: `foreign_keys = ON`, `journal_mode = WAL` (the UI can read while the airline writes),
@@ -46,8 +46,6 @@ erDiagram
     airplane ||--o{ airplane_cabin : "seats by class"
     airplane ||--o{ airplane_hold : "cargo holds"
     ledger_category ||--o{ ledger_line : classifies
-    ledger_line ||--o| lease_charge : "money for"
-    airplane ||--o{ lease_charge : "charged for"
     airplane ||--o| airplane_limits : "limits (m5)"
     airplane ||--o| planned_flight : "planned (m5)"
     airport ||--o{ planned_flight : "from / to (m5)"
@@ -76,10 +74,6 @@ erDiagram
     airplane ||--o| airplane_simbrief : "its SimBrief values (m15b)"
     airplane ||--o| instant_delivery : "bought delivery (m15b)"
     airport ||--o{ instant_delivery : "from / to (m15b)"
-    instant_delivery ||--o{ instant_delivery_line : "its money"
-    ledger_line ||--o| instant_delivery_line : "money for"
-    airplane ||--o| lease_refund : "refunded at return (m15b)"
-    ledger_line ||--o| lease_refund : "money for"
     accepted_breakdown ||--o{ accepted_line : "its lines (m16)"
     accepted_line ||--o{ accepted_line_quantity : "its working"
     ledger_category ||--o{ accepted_line : classifies
@@ -95,7 +89,8 @@ erDiagram
 
 The airline's name, ICAO code and callsign live only in `airline.yaml` and are read from it on every start. They
 have no history behind them, so a database copy would only repeat the config (D-093). They get a table when the
-settings screen moves them into the app (D-092). Starting cash is posted once, as an `opening_cash` ledger line.
+settings screen moves them into the app (D-092). There's no starting cash since migration 16: an airline starts at $0
+(D-288).
 
 ### `fleet` (removed in migration 11)
 
@@ -129,14 +124,14 @@ One leased plane, its lease terms, and where it is now.
 | `aircraft_type_id` | INTEGER | FK → `aircraft_type`, `ON DELETE RESTRICT` |
 | `airframe_name` | TEXT | the catalog airframe it was made from (`737-800 Two-class`), for display |
 | `simbrief_airframe_id` | TEXT | unique among airplanes in the fleet (partial unique index, migration 11); SimBrief's Internal ID, read from the screenshot (D-242). Each airplane has its own custom SimBrief airframe carrying its registration (D-087). A new screenshot may change it |
-| `leased_on` | TEXT | calendar date; each lease month starts on this day of the month |
-| `monthly_lease_cents` | INTEGER | > 0, multiple of 500; the rate at lease time, kept for the life of the lease |
+| `leased_on` | TEXT | calendar date the lease started |
+| `hourly_lease_cents` | INTEGER | > 0, multiple of 500; the type's lease per block hour at lease time, kept for the life of the lease (D-082, D-284). `monthly_lease_cents` until migration 16 |
 | `location_airport_id` | INTEGER | FK → `airport`, `ON DELETE RESTRICT`; **current state**, moves after each flight |
 | `fuel_on_board_lb` | INTEGER | ≥ 0; **current state** (design.md §11, fuel stays in the tanks) |
 | `awaiting_delivery` | INTEGER | boolean; **current state**: 1 until the factory delivery flight is settled (milestone 6) |
 | `free_flight_number` | TEXT NULL | added in schema 3 (D-106): the default flight number of its free flights, 1–4 digits, unique (a unique index; several NULLs are allowed). NULL means none is set, and New Flight's field starts empty. Set at Add Aircraft (unique among airplanes in the fleet since migration 11) |
 | `returned_on` | TEXT NULL | calendar date the lease ended; NULL while the airplane is still leased |
-| `return_reason` | TEXT NULL | FK → `return_reason`, `ON DELETE RESTRICT` (schema 10; a `CHECK` before); set together with `returned_on` (`CHECK ((returned_on IS NULL) = (return_reason IS NULL))`). `'returned'` (Dave returns it from the aircraft screen, with a prorated refund) since migration 11 |
+| `return_reason` | TEXT NULL | FK → `return_reason`, `ON DELETE RESTRICT` (schema 10; a `CHECK` before); set together with `returned_on` (`CHECK ((returned_on IS NULL) = (return_reason IS NULL))`). `'returned'` (Dave returns it from the aircraft screen) since migration 11; `'unpaid'` only on airplanes returned before migration 16, when a lease month could go unpaid |
 
 Indexes: `aircraft_type_id`, `location_airport_id` (New Flight lists what's parked at an airport), `return_reason`,
 and the partial unique indexes on `registration`, `simbrief_airframe_id` and `free_flight_number` (migration 11).
@@ -183,7 +178,7 @@ income and each cost item in milestone 6), and SQLite can't change a `CHECK` wit
 
 | Column | Type | Rules |
 |---|---|---|
-| `code` | TEXT PK | stable natural key: `opening_cash`, `lease` (milestone 4) |
+| `code` | TEXT PK | stable natural key: `lease` (milestone 4; a flight's Lease line since migration 16), the flight lines (milestone 6), `self_delivery_bonus` (migration 16). `opening_cash`, `delivery_fee` and `lease_refund` were deleted by migration 16 |
 | `label` | TEXT | shown on the money screen |
 
 ### `ledger_line`
@@ -194,15 +189,15 @@ Every money movement. Cash is the sum of all lines; it isn't stored anywhere els
 |---|---|---|
 | `ledger_line_id` | INTEGER PK | |
 | `category` | TEXT | FK → `ledger_category`, `ON DELETE RESTRICT`; indexed |
-| `posted_at` | TEXT | UTC instant: when the money moved in airline time (a lease charge's due date, even if the app was closed then) |
+| `posted_at` | TEXT | UTC instant: when the money moved in airline time (a flight's block in) |
 | `amount_cents` | INTEGER | multiple of 500, not 0; income positive, costs negative |
 
-Indexes: `posted_at` (the money screen lists lines newest first). A partial unique index
-`ON ledger_line (category) WHERE category = 'opening_cash'`: starting cash can only be posted once.
+Indexes: `posted_at` (the money screen lists lines newest first). Until migration 16, a partial unique index
+`ON ledger_line (category) WHERE category = 'opening_cash'` let starting cash be posted only once.
 
-### `lease_charge`
+### `lease_charge` (dropped in migration 16)
 
-One lease month charged for one airplane. It's its own fact, and it has a money line.
+One lease month charged for one airplane, until the lease became a line on each flight (D-284). It's its own fact, and it has a money line.
 
 | Column | Type | Rules |
 |---|---|---|
@@ -248,16 +243,15 @@ ICAO code, at least one open paved runway of 4,000 ft or more, and a time zone i
 
 **Leasing (milestone 15b, D-242).** Airplanes are leased in the app from a SimBrief reading (Add Aircraft,
 `leaseAirplane` in `leasing.h`), in one transaction: the airplane, its layout's cabins, its holds (SimBrief's Max Cargo
-in the layout's shares), its limits and `airplane_simbrief` row, the first month's `lease_charge`, and instant
-delivery's lines. Every check runs again inside the transaction (slots, seats against the layout, the registration,
-Internal ID and flight number free in the fleet, the delivery airport and its runway, cash for the month and the
-delivery); if one fails nothing is written. Until milestone 15b, airplanes were leased from `airline.yaml` at start.
+in the layout's shares), its limits and `airplane_simbrief` row, its type's `hourly_lease_cents`, and an instant
+delivery's row. Nothing is posted (D-284). Every check runs again inside the transaction (slots, seats against the
+layout, the registration, Internal ID and flight number free in the fleet, the delivery airport and its runway, cash
+not below zero); if one fails nothing is written. Until milestone 15b, airplanes were leased from `airline.yaml` at
+start.
 
-**Monthly lease charges.** At start and every minute while open: for every airplane in the fleet, every lease month
-whose start has passed and has no `lease_charge` row is charged, all airplanes together in date order, each line
-posted at its own due date. If cash is less than a month's charge, the airplane is returned instead
-(`returned_on` set, reason `unpaid`) and its later months aren't charged. A lease month starts on the `leased_on`
-day each month, or the month's last day if it's shorter (leased 31 Jan → 28 Feb, then 31 Mar).
+**Monthly lease charges (until migration 16).** The app charged every lease month whose start had passed, in date
+order, and returned an airplane (reason `unpaid`) when cash couldn't cover one. Since milestone 18 the lease is a line
+on each flight and nothing is charged by the calendar (D-284).
 
 **The old test database.** A `blocktime.db` with `user_version` 1 is the Qt test's (D-061). It's renamed to
 `blocktime.test-schema.db` (kept, not deleted) and a new file is built through the migrations. The real schema's
@@ -581,7 +575,7 @@ and rebuilds `airplane`, `planned_flight` and `flight` so their columns point at
 
 Every other column, rule and index is as before, in the same column order; the three new foreign keys are indexed.
 `aircraft_type.family` and `role` stay `CHECK`s (D-039 fixes the families; every type has a role, D-090), and
-`airplane.monthly_lease_cents` waits for D-219's per-hour lease (review 2.2).
+`airplane.monthly_lease_cents` waits for D-219's per-hour lease (review 2.2); migration 16 replaced it.
 
 ## Milestone 15b's tables (migration 11, schema version 11)
 
@@ -603,9 +597,10 @@ for "unknown". A new screenshot replaces the row (current state, like location a
 | `empty_weight_lb`, `mtow_lb`, `max_fuel_lb`, `max_cargo_lb` | INTEGER | > 0 |
 | `mzfw_lb` | INTEGER | > `empty_weight_lb` (`airplane_limits.max_payload_lb` is their difference) |
 
-### `instant_delivery` and `instant_delivery_line`
+### `instant_delivery` and `instant_delivery_line` (the lines dropped in migration 16)
 
-An airplane delivered at once instead of flown from its factory (D-245): one row per lease at most (`UNIQUE` on the
+Since milestone 18 instant delivery is free (D-287): `instant_delivery` is only the record of where a plane was
+delivered, and `instant_delivery_line` is gone. What 15b built: an airplane delivered at once instead of flown from its factory (D-245): one row per lease at most (`UNIQUE` on the
 airplane), with the factory and the airport, and its money lines (the delivery estimate's pilots, maintenance, ATC
 and landing, plus the Delivery fee), each a `ledger_line` pointed at by an `instant_delivery_line` row. Delivering to
 the factory itself writes nothing: there's nothing to buy.
@@ -621,9 +616,9 @@ the factory itself writes nothing: there's nothing to buy.
 | `ledger_line_id` | INTEGER PK | FK → `ledger_line`, `ON DELETE RESTRICT` |
 | `instant_delivery_id` | INTEGER | FK → `instant_delivery`, `ON DELETE RESTRICT`; indexed |
 
-### `lease_refund`
+### `lease_refund` (dropped in migration 16)
 
-The refund when Dave returns an airplane (design.md §5, D-245): one `ledger_line` (category `lease_refund`) per lease
+Until milestone 18, the refund when Dave returns an airplane (design.md §5, D-245): one `ledger_line` (category `lease_refund`) per lease
 at most. Only a month already charged is refunded, and a $0 refund writes no line.
 
 | Column | Type | Rules |
@@ -633,9 +628,8 @@ at most. Only a month already charged is refunded, and a $0 refund writes no lin
 
 ## Milestone 15b's processes
 
-- **Returning** (`returnAirplane`): in one transaction, `returned_on` today with reason `returned`, and the refund
-  (the current month's charge × the unused days from tomorrow ÷ the month's days, rounded to $5) if that month was
-  charged. Refused while the airplane has a planned flight. No later month is charged.
+- **Returning** (`returnAirplane`): `returned_on` today with reason `returned`. Refused while the airplane has a
+  planned flight. Until milestone 18 it also posted a refund for the unused days of a month already charged.
 - **A new screenshot** (`applyReread`): in one transaction, the limits, `airplane_simbrief`, the holds, the tail and
   Internal ID, and the cabins and `airframe_name` when the layout changed. The type and registration can't change
   (a rename would relabel past flights, D-246). Refused while the airplane has a planned flight. Settled flights keep
@@ -707,3 +701,42 @@ Migration 13 adds one `check_part` row, `destination_baro_late_s` (D-254): the s
 until both altimeters are within 1 hPa of the destination ATIS. No table changes. Flights measured before it keep
 `destination_baro_off_tenths` (valued or skipped), which still scores by the old rule; newer flights store only the
 new part.
+
+## Milestone 18: the money's fresh start (migration 16, schema version 16)
+
+The lease is charged per block hour as a line on each flight (D-284), delivery flights are free with a $1,000
+Self-Delivery Bonus (D-287), and Dave's airline started again from $0 with every settled flight priced once more
+(D-288, `docs/money.md` "The reset"). Migration 16 is a rebuild (foreign keys off), in one transaction:
+
+1. **`airplane` rebuilt** with `hourly_lease_cents` (> 0, a multiple of 500) in `monthly_lease_cents`' place. Each
+   airplane's value is its type's new rate, written into the migration (737-600 $500, BBJ2 $600, 737-800 $940,
+   737-800 BCF $340, 777-200ER $3,270, 777-300ER $4,000, 777F $5,195), returned airplanes included. A test checks
+   those literals against the aircraft files at release. The six indexes are made again.
+2. **Dropped:** `lease_charge`, `lease_refund` and `instant_delivery_line`. `instant_delivery` stays as the record of
+   where a plane was delivered.
+3. **The ledger is emptied:** every `flight_money_line` and `ledger_line`, and the opening cash's unique index.
+   `ledger_category` loses `opening_cash`, `delivery_fee` and `lease_refund` and gains `self_delivery_bonus`
+   ("Self-Delivery Bonus"). A planned flight's acceptance (breakdown, lines, quantities, link) is dropped: it was
+   priced at the old rates, and the flight is priced again when Dave accepts or re-imports it.
+4. **The C++ step** (`resetFlightMoney` in `money_reset.cpp`, run by `applyMigration` after the SQL and before the
+   foreign key check, D-294) prices every settled flight again in `flight_id` order with rates frozen in the code
+   (`resetRates()`, never `rates.yaml`): from its kind, `flight_cabin`, cargo, the great-circle distance from its
+   origin to its planned destination, its airplane's seats, limits and new hourly lease, its plan's block time and ramp
+   fuel when it has a `flight_plan`, its real block time (block in − block out) and the fuel added
+   (`fuel_out_lb − fuel_on_record_lb`, never below 0) at its own fuel price. A flight with a `flight_acceptance` gets
+   its breakdown's lines replaced by the new preview (`replaceAcceptedLines`, `accepted_at` kept) and settles from it
+   with `settleAccepted`, so its summary rebuilds its workings (`settledMoney`); any other flight is priced as settled.
+   The lines are posted at the flight's block in with their `flight_money_line` rows (`postFlightLines`, which
+   settlement also uses).
+
+This rewrite of history is the one approved exception to "history is facts" (D-288). On Dave's airline it gives
+$198,605 (flights 1–12 within $5 of `docs/money.md`'s table).
+
+## Milestone 18's processes
+
+- **Leasing** posts nothing; **returning** posts nothing (`return_reason` `'returned'`). Instant delivery writes its
+  `instant_delivery` row only. A lease is refused only while cash is below zero.
+- **Settling** prices the Lease line with the rest: `quantities` the block hours, the rate the airplane's
+  `hourly_lease_cents`. An accepted flight's Lease line is worked out again from the real block time, like pilots and
+  maintenance. A delivery's only line is `self_delivery_bonus`.
+- Nothing runs on a timer: `AirlineSession`'s minute tick only refreshes the notices.

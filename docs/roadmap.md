@@ -271,9 +271,9 @@ its own plan in `docs/plans/` first.
    LED-bar lamps (mockups first), the runway from the spoken ATIS and the wind, the ATC card's missed altitudes, the
    transition level by name, the MCP windows and modes in the log, the wind in telemetry, a debrief that praises
    autoland, and the 777-300ER's three classes. The seat-belt announcement waits on a probe (D-277).
-6. **Milestone 18 — the money item** (`docs/money.md`, D-283 to D-294). Brainstormed and planned 2026-11-30
-   (`docs/plans/2026-11-30-milestone-18-money.md`), with the numbers checked against Dave's 12 settled flights. It
-   covers:
+6. **Milestone 18 — the money item** (`docs/money.md`, D-283 to D-294). Built (0.22.0, 2026-11-30) from
+   `docs/plans/2026-11-30-milestone-18-money.md`; the reset on a copy of Dave's airline gives $198,605, every flight
+   within $5 of the brainstorm's table. It covers:
    - the lease per block hour as a line on each flight, with no monthly charge and no refund (the review's `lease`
      table isn't needed);
    - fares towards real ones;

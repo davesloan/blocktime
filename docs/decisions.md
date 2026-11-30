@@ -4899,3 +4899,23 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: each has a plausible alternative a later session might otherwise undo by accident.
 - Alternatives considered: a new "airplane" ring family with its own colour; "Delivery bonus" on the board (likely
   too wide); keeping the fuel fallback with a delivery flag.
+
+## D-295 — Claude's calls while building milestone 18
+- Date: 2026-11-30
+- Status: Proposed
+- Decided by: Claude
+- Area: app, data
+- Decision:
+  - Migration 16 also drops a planned flight's acceptance (its breakdown, lines, quantities and link), as
+    `docs/money.md` says it "loses its acceptance"; left at the old rates it would settle without a Lease line. Dave's
+    airline has no planned flight, so it changes nothing there.
+  - Migration 16 runs with foreign keys off (a rebuild), so the reset deletes an accepted breakdown's quantities itself
+    rather than relying on `ON DELETE CASCADE`; the foreign key check runs after the C++ step.
+  - The self-delivery bonus's ledger category arrived with migration 16 one commit early (with the pricing), so every
+    commit builds and passes; nothing ships in between.
+  - `leaseAirplane` and `leaseRefusal` keep their `Rates` parameter, unused since instant delivery is free, like
+    `settleAccepted`'s fuel price, so their callers don't change.
+  - `founded_on` stays in `airline.yaml` although it now dates nothing (only `starting_cash` went, as planned).
+- Why: each is a small call a later session could otherwise undo or wonder about.
+- Alternatives considered: leaving a planned acceptance in place (it would settle without the lease); removing the
+  unused parameters (touches every caller and test for no behaviour change).

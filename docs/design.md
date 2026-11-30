@@ -109,55 +109,61 @@ exists (D-119). SimBrief always decides the actual fuel loaded.
 
 ## 5. Leasing
 
-- **Wet lease, paid monthly in advance.** No buying, no loans. Crew comes with the lease (explains crew costs; no
-  pilots to manage). Maintenance is a flat per-hour cost (see Costs).
-- **Return anytime, no penalty.** Prorated refund for the unused part of the month: the month's charge × the unused
-  days (from tomorrow) ÷ the month's days, rounded to $5, and only for a month already charged (D-245, D-246). From
-  the aircraft screen's Return airplane; refused while the plane has a flight planned.
-- You can't lease a plane you can't afford that month.
+- **Wet lease, charged per block hour flown (D-284).** No buying, no loans. Crew comes with the lease (explains crew
+  costs; no pilots to manage). Maintenance is a flat per-hour cost (see Costs). The lease is a **Lease** line on each
+  flight ("1.9 h × $940"), worked out from the plan's block time on the preview and again from the real block time at
+  settlement, like pilots and maintenance. Delivery flights are free (section 6). Nothing is charged by the calendar:
+  an airplane on the ground costs nothing, and leasing charges nothing.
+- The rate is the type's, from its aircraft file (D-243), copied onto the airplane when it's leased (D-082): editing a
+  file changes future leases only.
+- **Return anytime, no penalty, no refund.** Nothing was charged ahead, so nothing comes back. From the aircraft
+  screen's Return airplane; refused while the plane has a flight planned.
 
-### Monthly lease rates
+### Lease rates per block hour
 
-| Type | Lease / month |
+| Type | Lease / block hour |
 |---|---|
-| 737-600 | $125k |
-| BBJ2 | $150k |
-| 737-800 | $235k |
-| 777-200ER | $315k |
-| 777-300ER | $385k |
-| 737-800 BCF | $85k |
-| 777F | $500k |
+| 737-600 | $500 |
+| BBJ2 | $600 |
+| 737-800 | $940 |
+| 737-800 BCF | $340 |
+| 777-200ER | $3,270 |
+| 777-300ER | $4,000 |
+| 777F | $5,195 |
 
-Rationale (D-132): a plane Dave flies himself about 15 legs a month roughly covers its lease. Until background flying
-exists (after the MVP), his own flights are the airline's only income. When it comes, a plane's background legs are
-profit. The first rates (about six times these) assumed busy planes earning in the background from the start.
+Rationale (D-284, docs/money.md): each type's old monthly rate ÷ 250 (a real airplane's block hours a month), except
+the 777s, raised with their ground crew and maintenance so a 777 earns about 2× a 737-800, not 3–4×. A monthly lease
+turned most of Dave's flights into a loss and punished him for flying less (D-283).
 
 ### Negative cash
 
-No bankruptcy. While cash is below zero you can't lease new planes. A lease that can't be paid returns the plane.
+No bankruptcy and no floor on a flight's result (D-289): a flight may lose a little, rarely. While cash is below zero
+Add Aircraft refuses a lease ("Cash is below zero (−$X). Fly a leg to bring it back first."). Nothing else about cash
+stops a lease, and since nothing falls due on the ground, no plane is ever returned for being unpaid.
 
 ## 6. Setup and growth
 
-The airline's name, ICAO code, callsign, founding date, starting cash and preferred gates come from the hand-edited
+The airline's name, ICAO code, callsign, founding date and preferred gates come from the hand-edited
 `airline.yaml` (D-076). Airplanes are leased in the app (milestone 15b, `docs/fleet.md`, D-242); fleets are gone
 (D-244): rotations will group the planes.
 
-1. **$5M starting cash** (config value).
+1. **$0 to start** (D-288): there's no starting cash. The airline earns its money flying; Add Aircraft still leases
+   at $0, since leasing charges nothing.
 2. Airline identity: name, logo, ICAO code, callsign.
 3. **Lease an airplane:** Fleet → an empty slot → Add Aircraft. Drop in a screenshot of the airplane's SimBrief
-   airframe page; Claude reads it, Dave checks the values, the layout is picked by seat count, and Lease charges the
-   first month.
-4. **Delivery** (D-245): fly it yourself from the factory (737s from Boeing Field KBFI, 777s from Paine Field KPAE;
-   each aircraft file names its factory), or **instant delivery** to any airport with a long enough runway. Instant
-   delivery costs the delivery flight's estimate (pilots only, maintenance, ATC, landing) with the fuel replaced by
-   a **Delivery fee**: great-circle nm × the type's rate ($8 for 737s, $18 for 777s), roughly the fuel's cost. The
-   plane arrives with 0 lb fuel on record and earns no hours. The delivery flight is the only empty flight in the
+   airframe page; Claude reads it, Dave checks the values, the layout is picked by seat count, and Lease adds it. The
+   form shows the lease as "$940 per block hour": nothing is charged until it flies.
+4. **Delivery** (D-245, D-287): fly it yourself from the factory (737s from Boeing Field KBFI, 777s from Paine Field
+   KPAE; each aircraft file names its factory), or **instant delivery** to any airport with a long enough runway.
+   Both are free. A delivery flown yourself has no costs at all (no fuel, landing, ATC, crew, maintenance or lease);
+   its only line is the **Self-Delivery Bonus**, $1,000, whatever its distance, and it earns hours (D-114). Instant
+   delivery arrives with 0 lb fuel on record and earns no hours. The delivery flight is the only empty flight in the
    game.
 
 ### The Fleet screen (D-241)
 
 Fleet is the slots screen: the airline as a character sheet on the left (slots open, the bar to the next slot,
-hours, cash, leases per month) and its slots on the right: a card per airplane in lease order, then the empty slots
+hours, cash) and its slots on the right: a card per airplane in lease order, then the empty slots
 ("+ Add aircraft") and the locked ones with the hours that open them. A card leads with its layout, then the
 registration, where it is and its fuel, and its current leg. Its main button is Continue Flight, Fly Delivery,
 Continue Journey, Fly This Leg or Fly, first that applies; Manage opens the aircraft screen (New screenshot, Return
@@ -241,7 +247,7 @@ One 737 on KSAN–KSLC (2h10) – KPDX (1h50) – KOAK (2h00) – KLAS (1h20) �
 
 - Each plane stores a **last known point**: where it is, when it got there, and which leg is next.
 - **Catch-up** replays every plane's schedule from its last known point up to now, **in time order across all planes**
-  (so money events like lease payments land on their real dates), saving each completed leg with its rolled loads and
+  (so money events land on their real dates), saving each completed leg with its rolled loads and
   costs, then moving the last known point forward.
 - Any user action (claim, cancel, own flight, pause, rotation edit) sets a new last known point; the schedule is
   recalculated from there.
@@ -256,6 +262,7 @@ One 737 on KSAN–KSLC (2h10) – KPDX (1h50) – KOAK (2h00) – KLAS (1h20) �
 |---|---|
 | Passenger, departing 7 am – 7 pm | random 90–100% |
 | Passenger, departing after 7 pm or before 7 am | random 40–80% |
+| Passenger on a 777 airliner, departing after 7 pm or before 7 am (D-286) | random 60–90% |
 | Dedicated freighter | random 50–100% (any time) |
 | Spare belly cargo on passenger flights, when chosen (D-089) | random 10–100% of hold space left after bags |
 | Charter (BBJ2) | random 10–100% of seats; doesn't change earnings |
@@ -301,13 +308,14 @@ Fixed rates, the same at every airport. No leases, discounts or airport-size pri
 | Fuel | $41 per 100 lb (config) | same |
 | Landing fee | $4.50 per 1,000 lb MLW | same |
 | Departure / gate | $300 | $900 |
-| Ground crew (handling) | $900 per turn | $2,800 per turn |
+| Ground crew (handling) | $900 per turn | $7,500 per turn |
 | ATC / navigation | $1.00 per nm | $2.00 per nm |
 | Catering, per passenger | <3h $5 · 3–8h $15 · 8h+ $35 | same |
 | Cargo handling | $40 per 1,000 lb | same |
 | Pilots | $200 each per block hour | $300 each per block hour |
 | Flight attendants | $55 each per block hour | same |
-| Maintenance | $300 per block hour | $700 per block hour |
+| Maintenance | $300 per block hour | $2,500 per block hour |
+| Lease | the airplane's rate per block hour (section 5) | same |
 
 - **The rates** of this section and section 12, and the fuel price, live in `rates.yaml` (D-107). It's read whenever
   New Flight opens and when a flight is settled. The fuel price is locked when a flight is planned. ($41/100 lb ≈ $2.75/gal at
@@ -318,43 +326,43 @@ Fixed rates, the same at every airport. No leases, discounts or airport-size pri
   departure with more than 300 lb less than on record isn't accepted (section 13.4). Preview warns if landing weight
   approaches MLW. Once a plan is imported, the preview's fuel line is the fuel to add the same way: the plan's ramp
   fuel − fuel on record, never below zero (D-223); before a plan it shows "+ fuel".
-- **Settled money (D-109).** At block in, pilots, flight attendants and maintenance are charged for the real block
-  time. Every other line (fares, cargo, charter, landing, gate, handling, ATC, catering) is as previewed, from the
-  planned distance and the plan's block time.
+- **Settled money (D-109).** At block in, pilots, flight attendants, maintenance and the lease are charged for the real
+  block time. Every other line (fares, cargo, charter, landing, gate, handling, ATC, catering) is as previewed, from the
+  planned distance and the plan's block time. The Lease line is the last cost.
+- **Delivery flights are free (D-287):** no cost lines at all; the flight's only line is the Self-Delivery Bonus
+  (section 12).
 
 ## 12. Revenue
 
 ### Passenger fares
 
-- **Economy = $90 + $0.075 per nm** (great-circle distance). Business = 3× economy. First = 5× economy.
+- **Economy = $90 + $0.10 per nm** (great-circle distance, D-285). Business = 3× economy. First = 5× economy.
 - Same price day or night (night loads already earn less).
-- At 500 nm: $127.50 / $382.50 / $637.50. At 750 nm: $146.25 / $438.75 / $731.25.
+- At 500 nm: $140 / $420 / $700. At 750 nm: $165 / $495 / $825.
 
-Margins at 500 nm (737s) / 750 nm (777s), before lease:
-
-| Configuration | 40% load | 70% load | 100% load |
-|---|---|---|---|
-| 737-600 two-class | −6% | 38% | 56% |
-| 737-600 economy | −3% | 40% | 57% |
-| 737-800 two-class | 21% | 54% | 67% |
-| 737-800 economy | 18% | 52% | 65% |
-| 777-200ER | 4% | 45% | 61% |
-| 777-300ER | 11% | 48% | 64% |
-
-(Modelled with estimated fuel burns and seat splits; re-check once real data exists.)
+The balance (docs/money.md "The targets", D-283): a 1:45 737-800 leg at 95% nets about $10–17k after its lease; a
+777-300ER about 2× that; the BBJ2 a little above the 737-800. Per hour of Dave's time (block time plus an hour at the
+gates), short legs pay best on every type (D-216). Tests pin these with the shipped rates (`money_balance_test.cpp`).
 
 ### Cargo
 
-- **$15 + $0.028 per nm, per 100 lb** ($29 at 500 nm). Same rate for freighters and spare belly cargo.
-- A half-empty 737 BCF loses ~4%; the 777F almost never loses money.
+- **Belly cargo** on passenger flights: **$15 + $0.028 per nm, per 100 lb** ($29 at 500 nm).
+- **Freighters** pay a rate per family (D-285): the 737 BCF **$42 + $0.042 per nm** ($63 at 500 nm), the 777F
+  **$29 + $0.029 per nm** ($43.50 at 500 nm), per 100 lb. Small freighters fly express parcels at a premium; big ones
+  carry bulk freight for less a pound.
+
+### Self-Delivery Bonus
+
+A delivery flight flown yourself earns **$1,000** (D-287), whatever its distance or block time, and nothing else: it
+has no costs. Its board label is BONUS and its working "$1,000 / delivery".
 
 ### Executive jets (BBJ2, 48 seats)
 
 Two ways to operate; both can run rotations:
 
-- **VIP airliner:** per-seat tickets, normal gates, curfew and load rules. Never loses money.
-  Fare = **$180 + $0.48 per nm per seat** ($420 at 500 nm). Margins ~5% at 40%, ~44% at 70%, ~61% full.
-- **Charter:** flat rate for the whole plane, **$7,500 per block hour, 2-hour minimum**. Passengers random 10–100% of
+- **VIP airliner:** per-seat tickets, normal gates, curfew and load rules.
+  Fare = **$300 + $0.45 per nm per seat** ($525 at 500 nm, D-285).
+- **Charter:** flat rate for the whole plane, **$12,500 per block hour, 2-hour minimum** (D-285). Passengers random 10–100% of
   seats; earnings don't depend on them. Curfew applies only when flown in the background.
 - **VIP costs:** catering doubled ($10 / $30 / $70 per passenger); 3× flight attendants; pilots $250 and FAs $75 per
   block hour.

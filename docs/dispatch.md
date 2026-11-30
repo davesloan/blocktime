@@ -99,7 +99,8 @@ From top to bottom:
   about.
 - **The money card**, three columns:
   - **The ring.** The fares are the whole circle; each cost is a slice sized by its amount, in colour families (fuel
-    red; landing and gate orange; pilots, cabin crew, ground crew (handling, D-274) and maintenance purple; catering
+    red; landing and gate orange; pilots, cabin crew, ground crew (handling, D-274), maintenance and the lease
+    (milestone 18, D-294) purple; catering
     and ATC blue); what's
     left is a green arc. The centre shows the profit and "of $X fares". **Hover** lifts a slice outward with a small
     tag (name and amount) just outside the ring. **Click** selects it: the slice stays lifted, the centre shows that
@@ -254,7 +255,8 @@ What the build settled (D-251, D-252):
   the flight's loads; saving drops the imported plan.
 - **The board's labels** are short, so each fits the 20 tiles whole beside the widest value (D-274, 0.21.0): "Eco
   fares", "Bus fares", "1st fares", "Cabin crew", "ATC fees", "Maint fees", "Cargo hdlg", "Landing", "Gate", "Grd
-  crew" (ground handling), "Delivery". GRD CREW sits right under CABIN CREW, on the board and the ring; the working
+  crew" (ground handling), "Lease" and "Bonus" (milestone 18, D-294; the Delivery fee's "Delivery" went with the fee).
+  LEASE is the last cost. GRD CREW sits right under CABIN CREW, on the board and the ring; the working
   panel, the Money page and the ledger keep "Ground handling" and their own order. Before import it has a blank Fuel row, so rows don't move when the plan comes in. The first import flips
   every row; a re-import flips only the rows that changed. A fuel line with nothing to add is shown at $0 ("0 lb
   added") and never posted.

@@ -8,7 +8,7 @@ Every flight you fly is recorded automatically, from parking brake release to pa
 
 > **Status:** early development, version 0.10.0. The app records flights (block out / block in), shows live flight
 > data and past flights with the route flown on a dark map, and runs the airline's foundation: your airline and
-> leased airplanes from config files, the monthly lease charges, and the money ledger. New Flight sets up a leg with
+> leased airplanes, the lease charged per block hour on each flight, and the money ledger. New Flight sets up a leg with
 > its loads and money preview, opens a pre-filled SimBrief dispatch page with SayIntentions' runways, and imports
 > the plan. Only that planned flight is recorded, and at block in it's settled: money, the airplane's new airport,
 > fuel and hours, with a summary. During the flight, Your Flight shows its phases in six stages (pushback to parked, with
@@ -121,17 +121,19 @@ Airplanes are leased in the app (milestone 15b, `docs/fleet.md`): **Fleet → an
 drop in (or paste, after Win+Shift+S) a screenshot of the airplane's SimBrief airframe page. Claude reads it with
 your `claude_api_key` ([Keys and IDs](#keys-and-ids)); check the values, pick the delivery, and press Lease. Without a
 key you can type the values in. **Manage** on a card shows the airplane, takes a new screenshot when you change its
-SimBrief airframe, and returns it with a refund for the unused days.
+SimBrief airframe, and returns it. Leasing charges nothing: the lease is a line on each flight, by the block hour
+(design.md §5), and a new airline starts with $0.
 
-- **`airline.yaml`:** your airline's name, ICAO code and callsign, the day it was founded and its starting cash.
+- **`airline.yaml`:** your airline's name, ICAO code and callsign and the day it was founded. **Upgrading to 0.22
+  (milestone 18):** delete `starting_cash` (left in, it's ignored).
   **Upgrading to 0.17 (milestone 15b):** its `fleets` and `airplanes` lists are no longer read and can be deleted;
   your airplanes stay in the database as they are (D-242, D-244).
   Optional for the airline: `preferred_gates`, your own spots by airport in short form (`{ KPDX: [D14] }`), asked
   for in place of SayIntentions' gate: gates on passenger and VIP flights, ramps on charters, deliveries and
   freighters (D-155).
 - **The supported aircraft** ship with the app in `data\aircraft\` next to `BlockTime.exe`, one YAML file per type
-  (D-243): lease rate, family, role, the sim folder the app matches the loaded aircraft against (D-112), the wingspan
-  for parking spots (D-147), the SimBrief base types it accepts, its factory, the instant-delivery fee rate and its
+  (D-243): lease rate per block hour, family, role, the sim folder the app matches the loaded aircraft against (D-112), the wingspan
+  for parking spots (D-147), the SimBrief base types it accepts, its factory and its
   layouts (seats per class and each hold's share of SimBrief's Max Cargo). Numbers marked `estimate` are
   placeholders. **Upgrading to 0.17:** `%LOCALAPPDATA%\BlockTime\catalog.yaml` is no longer read and can be
   deleted.
@@ -146,8 +148,21 @@ SimBrief airframe, and returns it with a refund for the unused days.
 - Then import the airport data ([Airport data](#airport-data)). Until both are in place, the Fleet page says what's
   missing.
 
-The first month of each lease is charged when it starts, and each later month on the same day of the month, also
-while the app is open. A month you can't pay returns the airplane (design.md §5).
+Nothing is charged by the calendar: an airplane on the ground costs nothing (D-284). While cash is below zero, Add
+Aircraft refuses a new lease until a flight brings it back.
+
+**Upgrading to 0.22.0 (milestone 18, the money):**
+
+1. Settle or cancel any planned flight first (its accepted money was priced at the old rates).
+2. Copy the new rates over yours:
+
+   ```powershell
+   Copy-Item config\rates.yaml "$env:LOCALAPPDATA\BlockTime\rates.yaml"
+   ```
+3. Delete `starting_cash` from `%LOCALAPPDATA%\BlockTime\airline.yaml` (left in, it's ignored).
+4. Start BlockTime. On first open it copies your airline to `blocktime.before-schema-16.db`, then starts its money
+   again from $0: the lease moves to a per-block-hour line, and every settled flight is priced again under the new
+   rules (D-288). The Money page then starts with flight 1's $1,000 Self-Delivery Bonus.
 
 ## Run
 
@@ -195,8 +210,8 @@ while the app is open. A month you can't pay returns the airplane (design.md §5
   polls SimBrief, D-101). An import whose passengers, cargo or flight number differ is refused and says what to
   regenerate. **Accept flight** locks the money (D-222) and shows the dashboard, with **View Dispatch Report** in the
   header; **Cancel flight** is free until block out.
-- **Money:** the cash and every ledger line, newest first: the opening cash, each lease month and each flight's
-  money lines ("N814SX KBFI–KSAN · Fuel").
+- **Money:** the cash and every ledger line, newest first: each flight's money lines ("N814SX KBFI–KSAN · Fuel",
+  "N814SX KBFI–KSAN · Lease").
 - **Closing the window** stops recording cleanly. An open flight is logged as interrupted (`recorder_exit`), then
   `recorder_stopped`.
 - Only one copy records at a time (D-037). A second copy shows "Recorder already running" and records nothing.
