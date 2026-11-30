@@ -271,10 +271,23 @@ its own plan in `docs/plans/` first.
    LED-bar lamps (mockups first), the runway from the spoken ATIS and the wind, the ATC card's missed altitudes, the
    transition level by name, the MCP windows and modes in the log, the wind in telemetry, a debrief that praises
    autoland, and the 777-300ER's three classes. The seat-belt announcement waits on a probe (D-277).
-6. **Milestone 18 — the money item** (D-216 to D-221). Fares towards real ones, the lease charged by use, the
-   flights-per-month setting (default 20). A short brainstorm first to set the numbers, checked against Dave's real
-   flights; after milestone 16, since the dispatch report shows every line's working. A per-use lease needs the
-   review's `lease` table (2.2).
+6. **Milestone 18 — the money item** (`docs/money.md`, D-283 to D-294). Brainstormed and planned 2026-11-30
+   (`docs/plans/2026-11-30-milestone-18-money.md`), with the numbers checked against Dave's 12 settled flights. It
+   covers:
+   - the lease per block hour as a line on each flight, with no monthly charge and no refund (the review's `lease`
+     table isn't needed);
+   - fares towards real ones;
+   - the 777's ground crew, maintenance and lease raised, so it earns about 2× a 737-800;
+   - the BBJ2 just above the 737-800, and freighter rates per family;
+   - 777 night loads of 60–90%;
+   - free delivery flights with a $1,000 Self-Delivery Bonus;
+   - Dave's airline started again from $0 by migration 16, every settled flight priced again once.
+
+   The flights-per-month setting is dropped (D-291). Version 0.22.0.
+
+   **Milestone 18b — the pilot logbook** (D-293). Flights, hours by family (737, 777) and Avg Block Time, computed
+   from the flight table and shown on Fleet's character sheet. It starts with a brief brainstorm with mockups.
+   Nothing is unlocked by it yet (slots by flights as well as hours is an option to weigh).
 7. **Fix step 4 — groundwork for Journeys.** Tracks in the database with a backfill (2.3), the `LiveFlight` object
    (3.3), the `Recorder::run` split with a re-record test (3.5).
 8. **Milestone 19 — Journeys** (design.md §16), without the Flight Board.

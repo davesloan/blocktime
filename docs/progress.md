@@ -22,6 +22,56 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-30 — Milestone 18 brainstormed and planned: the money
+
+**Done:**
+- A brainstorm with Dave set the money (spec `docs/money.md`, decisions D-283 to D-294). It covers:
+  - the targets (a 1:45 737-800 leg about $10–17k, the 777 about 2×, a year of 12 legs a month about $1.5–2.5M);
+  - the lease per block hour as a flight line, with no monthly charge and no refund;
+  - the new rates, with 777 costs raised and freighter rates per family;
+  - 777 night loads of 60–90%;
+  - free deliveries with a $1,000 bonus;
+  - no floor, no reputation or programs, no deposit, no flights-per-month setting;
+  - rotations' ADMIN FEES rules for later.
+- Dave chose a one-time reset: migration 16 empties the ledger and prices every settled flight again with frozen
+  rates. Flights 9–12's accepted breakdowns are re-priced too, so their summaries keep their workings.
+- The plan: `docs/plans/2026-11-30-milestone-18-money.md` (9 tasks, version 0.22.0). Milestone 18b, the pilot
+  logbook, is added to the roadmap (D-293).
+- Superseded: D-217 by D-283; D-096 and D-132 by D-284 (and D-083's monthly charges); D-220 by D-291; D-245's
+  refund and instant delivery price by D-284 and D-287.
+
+**The reset on Dave's airline (the brainstorm's model; a second model got $5 less):**
+
+| # | Flight | Net |
+|---|---|---|
+| 1 | Delivery KBFI–KPDX, BBJ2 N814SX | $1,000 |
+| 2 | VIP KPDX–KSFO, BBJ2 | $14,175 |
+| 3 | KSAN–KSLC, 777-300ER N916SX | $15,960 |
+| 4 | KSLC–KLAS, 777-300ER N916SX | $23,345 |
+| 5 | VIP KSFO–KLAS, BBJ2 | $13,130 |
+| 6 | Charter KLAS–KSAN, BBJ2 | $19,040 |
+| 7 | VIP KSAN–KSJC, BBJ2 | $12,585 |
+| 8 | VIP KSJC–KSAN, BBJ2 | $13,580 |
+| 9 | Delivery KBFI–KPDX, 737-800 N818SX | $1,000 |
+| 10 | KSAN–MMSD, 737-800 N781CR | $10,840 |
+| 11 | KMEM–KTPA, 777-300ER N771CR | $36,350 |
+| 12 | KTPA–MMUN, 777-300ER N771CR | $37,605 |
+| | **Balance** | **about $198,600** |
+
+**Found while planning:** Dave's airline is still at schema 14: 0.21.0's migration 15 hasn't run there yet.
+0.22.0 runs 15 and 16 together behind one backup (`blocktime.before-schema-16.db`). There's no planned flight, and
+Dave won't plan one before 0.22.0.
+
+**Waiting on Dave:** D-294's calls (Proposed):
+- the Lease line last, with board label "Lease", in the ring's crew family;
+- the bonus's label "Bonus";
+- `settleAccepted` without the fuel fallback;
+- the lease refusal's text below $0.
+
+Also D-292's proposed ramp of the admin fees to about 500 h.
+
+**Next step:** a new session builds milestone 18 from the plan (D-121), then milestone 18b starts with its brainstorm.
+
 ## 2026-11-30 — Dave's answers after 17b: Ground crew, N771CR's cabins
 
 **Done:**

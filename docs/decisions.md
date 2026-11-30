@@ -1128,7 +1128,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-083 — Lease affordability now, fleet slots in milestone 6
 - Date: 2026-11-22
-- Status: Accepted (the month and catch-up details are approved by Dave on 2026-11-28)
+- Status: Accepted; the monthly lease charges superseded by D-284 (the month and catch-up details were approved by Dave on 2026-11-28)
 - Decided by: Dave (scope), Claude (details)
 - Area: app
 - Decision: Milestone 4 enforces design.md §5: an airframe whose first month costs more than the cash on hand isn't
@@ -1318,7 +1318,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-096 — Lease settlement details
 - Date: 2026-11-22
-- Status: Accepted (confirmed by Dave, 2026-11-23)
+- Status: Superseded by D-284 (no monthly lease charges)
 - Decided by: Claude
 - Area: app, data
 - Decision: `founded_on` in `airline.yaml` dates the opening cash, and no lease may start before it. A new
@@ -1942,7 +1942,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-132 — Lease rates cut to about a sixth
 - Date: 2026-11-23
-- Status: Accepted (the values are Claude's, confirmed by Dave 2026-11-24)
+- Status: Superseded by D-284 (the lease per block hour)
 - Decided by: Dave (lower the leases), Claude (the values)
 - Area: design
 - Decision: Every type's monthly lease is cut to about a sixth (design.md §5): 737-600 $125k, BBJ2 $150k, 737-800
@@ -3510,7 +3510,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-217 — Earnings target: 20 of Dave's own flights a month ≈ 1.5× one airplane's lease
 - Date: 2026-11-27
-- Status: Accepted
+- Status: Superseded by D-283
 - Decided by: Dave + Claude
 - Area: design
 - Decision: With no rotations, about 20 of Dave's own flights a month (his average of 5 a week) should earn about
@@ -3549,7 +3549,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-220 — A difficulty setting: flights per month
 - Date: 2026-11-27
-- Status: Accepted (idea and shape); the numbers are designed in the money item
+- Status: Superseded by D-291 (dropped)
 - Decided by: Dave + Claude
 - Area: design
 - Decision: One number, `flights_per_month` (in `rates.yaml` until a settings screen exists), sets how much Dave
@@ -4003,7 +4003,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-245 — Instant delivery and return with a refund are built now
 - Date: 2026-11-27
-- Status: Accepted
+- Status: Accepted; the refund on return superseded by D-284, the instant delivery price by D-287
 - Decided by: Dave
 - Area: app, data
 - Decision: Add Aircraft offers the factory delivery (as today) or **instant delivery** to any airport with a long
@@ -4720,3 +4720,182 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   `handling`. This answers D-281's open question, which had kept "Ground handling" off the board.
 - Why: one name for one line, wherever it's shown.
 - Alternatives considered: keep "Ground handling" off the board (the 17b default).
+
+## D-283 — Money targets: earned, never tight, never a windfall
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave + Claude
+- Area: design
+- Decision: The money is balanced to Dave's own flying. A 1:45 leg with a 737-800 at 95% nets about $10–17k, the
+  777-300ER about 2× that and the BBJ2 a little above the 737-800. A year of 12 legs a month comes to about
+  $1.5–2.5M with a 737-800 (the first million around mid-year) and $2.5–4M with a 777. Under about $500k a year
+  ($3.5k a leg) would feel like a waste. D-216 holds: profit per hour of Dave's time is highest on short legs. These
+  per-leg figures are balancing targets only; every flight runs the usual calculation from distance, weights and
+  block time. Spec: `docs/money.md`.
+- Why: BlockTime is a hobby, not a job. Each flight should visibly move the airline forward, and a year of flying
+  shouldn't make it rich, so rotations later stay meaningful.
+- Alternatives considered: D-217's target (20 flights a month ≈ 1.5× one airplane's lease), which assumed a monthly
+  lease and a heavy schedule.
+
+## D-284 — The lease is charged per block hour, as a line on each flight
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave (by use, no idle cost), Claude (the rates)
+- Area: design, data
+- Decision: Each type's lease is a rate per block hour: 737-600 $500, 737-800 BBJ2 $600, 737-800 $940, 737-800 BCF
+  $340, 777-200ER $3,270, 777-300ER $4,000, 777F $5,195. That's the old monthly rate ÷ 250 block hours, with the
+  777s raised. The rate is `lease_per_block_hour` in the aircraft files and is copied onto `airplane.hourly_lease_cents`
+  at lease (D-082). It's charged as a "Lease" line ("1.9 h × $940") on every flight except deliveries, re-worked at
+  settlement from the real block time with its rate locked at acceptance (D-222). Nothing is charged at lease and
+  nothing is refunded on return. A lease is refused only while cash is below $0. The review's `lease` table (2.2)
+  isn't needed: no monthly lease is left anywhere.
+- Why: an airplane on the ground must cost nothing (Dave: "I don't want to be penalized" for two or three flights a
+  week). Charging by use was already D-219's direction.
+- Alternatives considered: a refundable deposit (Dave dropped it: a temporary money sponge that can quietly push an
+  idle airplane back); a lease rebate as a floor (D-289); a `lease` table with monthly or hourly terms.
+- Supersedes: D-096 and D-132, the monthly-charge parts of D-083, and D-245's refund on return.
+
+## D-285 — Milestone 18's rates
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave + Claude
+- Area: design
+- Decision: In `rates.yaml`:
+  - economy $90 + $0.10/nm (business 3×, first 5×);
+  - widebody ground crew $7,500 a turn and maintenance $2,500 per block hour;
+  - VIP $300 + $0.45/nm per seat sold; charter $12,500 per block hour, 2 h minimum;
+  - belly cargo unchanged ($15 + $0.028/nm per 100 lb);
+  - freighter cargo per family: narrowbody (737 BCF) $42 + $0.042/nm and widebody (777F) $29 + $0.029/nm per 100 lb.
+
+  Every other rate is unchanged.
+- Why: fares a step towards real ones (BTS's $307 is a whole itinerary; short legs were already close, long ones
+  low). The 777 needs more ground crew (wing walkers, a larger tug, containers), costs more to maintain and earns
+  about 2× a 737-800, not 3–4×. The BBJ2 sits just above the 737-800. Small freighters fly express at a premium; big
+  ones carry bulk at less per pound, and neither loses at 50% loads.
+- Alternatives considered: a single cargo rate (the 777F came out 4.5× a 737-800); raising only fares (the 777 at
+  3–4×).
+
+## D-286 — 777 airliners roll 60–90% at night
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: A widebody passenger flight departing at night (before 7 am or after 7 pm local) rolls loads of 60–90%,
+  not 40–80%. Every other load rule is unchanged (design.md §9).
+- Why: with the 777's higher costs, a 40% night load made a long night leg lose a lot. 60–90% earns noticeably less
+  but rarely loses.
+- Alternatives considered: lower 777 costs; a floor on a flight's result (D-289).
+
+## D-287 — Delivery flights are free; flying one earns a $1,000 Self-Delivery Bonus
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: A flown delivery has no cost lines at all (no fuel, landing, ATC, crew, maintenance or lease). Its only
+  line is the Self-Delivery Bonus, $1,000 whatever its distance or block time (`self_delivery_bonus` in
+  `rates.yaml`). It still earns hours. Instant delivery is free too: the Delivery fee line and the aircraft files'
+  `delivery_fee_per_nm` go, and the airplane still arrives with 0 lb and earns no hours.
+- Why: flying the empty airplane out of KBFI is fun and earns hours; it shouldn't cost money, and a small bonus lets
+  the flight earn a little.
+- Alternatives considered: deliveries priced like other flights (today's), or free with no bonus.
+- Supersedes: D-245's instant delivery price.
+
+## D-288 — Dave's airline starts again from $0: a one-time rebuilt ledger
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave
+- Area: data
+- Decision: Migration 16 empties the ledger: opening cash, lease months, refunds, delivery fees and flight lines.
+  It then prices every settled flight again under the new rules, posted at block-in with its `flight_money_line`
+  rows. The rates used are written into the migration itself, so it gives the same answer whenever it runs. Flights
+  accepted on the dispatch report (9–12) also get their accepted breakdowns re-priced from their own plans, so the
+  Flight Summary keeps rebuilding their workings. Flights 1–8 keep "no working kept". `starting_cash` leaves
+  `airline.yaml`, and a new airline starts at $0. This is a one-time exception to "history is facts" (CLAUDE.md);
+  nothing else rewrites a settled flight or a ledger line. On Dave's airline the balance comes to about $198,600
+  (per flight in `docs/money.md`).
+- Why: the Money page should read as if the new rules had always applied, without the old history and a reversal on
+  top.
+- Alternatives considered: correcting lines with reversing entries (keeps the rule, but a confusing Money page); a
+  one-off tool run by hand (untested, repeatable by mistake); leaving accepted breakdowns at the old rates (their
+  summaries would lose every working).
+
+## D-289 — No floor on a flight's result: rare losses are allowed
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: A flight may lose a little, rarely: a low night load on a long leg, say. If one shows up in testing, the
+  numbers are looked at again.
+- Why: some variation keeps it interesting, and a floor would reward rotations of very short legs.
+- Alternatives considered: a "lease rebate" up to $0 on a flight that would lose money.
+
+## D-290 — Not a FlyHub clone: no reputation, no programs; the deposit dropped; the money sponge deferred
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: No reputation score that raises fares and no programs to buy. Hours flown stay the one thing that grows
+  (slots now; the admin fees' ramp with rotations, D-292). The lease deposit idea is dropped. Something to spend
+  money on (a money sponge) is deferred to the rotations and Journeys brainstorm.
+- Why: Dave doesn't want BlockTime to copy FlyHub. Programs bought and then flown rarely punish a light schedule.
+- Alternatives considered: FlyHub's reputation and programs; a refundable deposit returned after earning half of it
+  in lease lines.
+
+## D-291 — The flights-per-month setting is dropped
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: No difficulty setting. It may come back if the money feels wrong after flying on the new rates.
+- Why: with the lease charged by use, the money no longer depends on how often Dave flies.
+- Alternatives considered: D-220's setting (default 20).
+- Supersedes: D-220.
+
+## D-292 — Rotations' money rules (recorded now, built with rotations)
+- Date: 2026-11-30
+- Status: Accepted (the ramp past slot 20 is Proposed)
+- Decided by: Dave + Claude
+- Area: design
+- Decision:
+  - Background flights run exactly the same calculation as Dave's flights, plus one cost line only they pay: ADMIN
+    FEES, worked out from block hours and distance.
+  - The fee shrinks as Dave's hours grow. An average background leg nets about $250–500 at first, rising to about
+    $1,200.
+  - A full rotation network adds about 2–3× what Dave's own flying earns, with a ceiling of about $10–15M a year for
+    a 20-airplane fleet.
+  - Proposed: the ramp keeps going after slots fill, to about 500 h.
+- Why: without it, rotations at the new rates would earn billions. Room for variation keeps a leaderboard
+  interesting without a broken economy.
+- Alternatives considered: a separate per-leg rate for background flights (Dave: "there is no 'per leg' earning").
+
+## D-293 — Milestone 18b: the pilot logbook
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: A milestone after 18 adds a pilot logbook, computed from the flight table: Flights (not "cycles"),
+  hours by family (737 and 777), and Avg Block Time (not "AFR"), on Fleet's character sheet. It starts with a brief
+  brainstorm with mockups. Nothing is unlocked by it for now; slots by flights as well as hours is noted as an option.
+- Why: real pilots track these. They make the record of flying visible without becoming a job.
+- Alternatives considered: cycles and AFR as airline terms; unlocking things with them now.
+
+## D-294 — Claude's calls in the milestone 18 plan
+- Date: 2026-11-30
+- Status: Proposed (for Dave)
+- Decided by: Claude
+- Area: app, data
+- Decision:
+  - The Lease line is the last cost. Its board label is "Lease" and its ring family is "crew", next to maintenance.
+    It counts as a per-hour line, so the summary explains a change with "N minutes longer than planned".
+  - The bonus's board label is "Bonus" and its working reads "$1,000 / delivery".
+  - `settleAccepted` no longer adds a missing fuel line: since 0.18 every accepted breakdown has one, except a free
+    delivery.
+  - `rollLoads` takes the family.
+  - The migration runner gets an optional C++ step, run inside the migration's transaction.
+  - The categories `opening_cash`, `delivery_fee` and `lease_refund` are deleted with their tables.
+  - A lease below $0 is refused with "Cash is below zero (−$X). Fly a leg to bring it back first."
+  - Dave's airline is checked before the release with a disabled test pointed at a copy.
+  - An old `starting_cash` left in `airline.yaml` is ignored.
+- Why: each has a plausible alternative a later session might otherwise undo by accident.
+- Alternatives considered: a new "airplane" ring family with its own colour; "Delivery bonus" on the board (likely
+  too wide); keeping the fuel fallback with a delivery flag.
