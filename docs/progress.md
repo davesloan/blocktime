@@ -95,8 +95,7 @@ shows the schema-16 backup notice.
 unit-tested); the first real flight on 0.22.0.
 
 **On Dave's first start and flight on 0.22.0:**
-1. First copy the new `config\rates.yaml` over `%LOCALAPPDATA%\BlockTime\rates.yaml` and delete `starting_cash` from
-   `airline.yaml`. Have no planned flight.
+1. (Done 2026-11-30.) The new `rates.yaml` is in place and `starting_cash` is gone from `airline.yaml`.
 2. Opening BlockTime makes `blocktime.before-schema-16.db`; Money shows $198,605, starting with flight 1's $1,000 bonus.
 3. Flights 9–12's summaries show each line's working; flights 1–8 say "no working kept".
 4. New Flight on a 737-800, then Dispatch: the board shows LEASE and the preview a Lease line.
