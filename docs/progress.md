@@ -81,7 +81,9 @@ defaults (every field is set today); migration 16's step uses live helpers (the 
 dead code (`costLine`, `leasePeriodStart`, `formatLeasePeriod`); no test that an unknown type code fails migration 16
 cleanly.
 
-**Waiting on Dave:** D-295 (Proposed), Claude's calls while building: migration 16 also drops a planned flight's
+**Dave's answers:** D-295 confirmed (2026-11-30). Upgrade step 1 done on his airline: no planned flight; the new
+`rates.yaml` copied in (old one kept as `rates.before-0.22.yaml`); `starting_cash` removed from `airline.yaml` (old
+one kept as `airline.before-0.22.yaml`). D-295, Claude's calls while building: migration 16 also drops a planned flight's
 old-rate acceptance; the bonus's category arrived a commit early; the unused `Rates` parameters stay; `founded_on`
 stays in `airline.yaml`.
 
