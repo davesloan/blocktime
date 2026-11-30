@@ -9,6 +9,7 @@
 #include "debrief_store.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <fstream>
 #include <map>
@@ -121,7 +122,12 @@ std::optional<FlownFlight> findFlownFlight(const std::filesystem::path& logDir, 
                 f.inLat = blockIn->latDeg;
                 f.inLon = blockIn->lonDeg;
                 f.arrivalParking = blockIn->parking;
-                f.blockS = blockIn->blockTimeS;
+                // The stored whole-second times, not block_time_s: the recorder truncates in − out, so the two can
+                // differ by a second, and the summary rebuilds the money from the stored times (review, milestone 18).
+                const auto storedOut = parseUtc(f.blockOutAt), storedIn = parseUtc(f.blockInAt);
+                f.blockS = storedOut && storedIn
+                               ? std::chrono::duration_cast<std::chrono::seconds>(*storedIn - *storedOut).count()
+                               : blockIn->blockTimeS;
                 // The recorder logs block_in, then phase_changed arrived (FlightTracker::onBlockIn), and settling runs
                 // on block_in, often before that line is written. Arrived is the block in, so it's added here.
                 if (f.phases.empty() || f.phases.back().phase != "arrived") f.phases.push_back({"arrived", f.blockInAt});

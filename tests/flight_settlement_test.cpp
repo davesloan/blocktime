@@ -59,7 +59,8 @@ std::string blockOut(const std::string& id, std::int64_t planned, double fuel) {
     return line("block_out", toJson(BlockEvent{e}).dump());
 }
 
-std::string blockIn(const std::string& id, const std::string& time, double lat, double lon, double shutdownFuel) {
+std::string blockIn(const std::string& id, const std::string& time, double lat, double lon, double shutdownFuel,
+                    int blockTimeS = 10236) {
     BlockIn e;
     e.flightId = id;
     e.time = *parseUtc(time);
@@ -68,7 +69,7 @@ std::string blockIn(const std::string& id, const std::string& time, double lat, 
     e.lonDeg = lon;
     e.fuelLb = 9500;
     e.shutdownFuelLb = shutdownFuel;
-    e.blockTimeS = 10236;
+    e.blockTimeS = blockTimeS;
     return line("block_in", toJson(BlockEvent{e}).dump());
 }
 
@@ -1237,6 +1238,27 @@ TEST_F(Settlement, SettledMoneyReworkedEqualsLedger) {
     ASSERT_TRUE(m.lines.contains("pilots"));
     ASSERT_FALSE(m.lines.at("pilots").empty());
     EXPECT_NE(m.lines.at("pilots")[0].find(" h "), std::string::npos) << m.lines.at("pilots")[0];
+}
+
+// Review (milestone 18) Important 1: the recorder's block_time_s truncates in − out, while the summary rebuilds from
+// the stored whole-second times, so they can differ by a second. Settlement must price from the stored times, or a
+// line that crosses a $5 step loses the summary's workings. 10,244 s from the recorder, 10,245 s stored: the BBJ2's
+// $600/h lease is $1,705 at the first and $1,710 at the second.
+TEST_F(Settlement, SettlesOnTheStoredBlockTime) {
+    const auto id = planVipWithPlan(21000);
+    acceptNow(Rates{});
+    const std::string out = "2026-11-23T10:30:05.900Z", in = "2026-11-23T13:20:50.100Z";
+    writeLog({blockOut(out, id, 20000), blockIn(out, in, kSanLat, kSanLon, 9400, 10244)});
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    const FlightView f = viewOf(db_, out);
+    EXPECT_EQ(f.blockS, 10245);
+    EXPECT_TRUE(settledMoney(db_, f).workings);
+    Cents lease = 0;
+    for (const MoneyLine& m : f.costs) {
+        if (m.category == "lease") lease = m.cents;
+    }
+    EXPECT_EQ(lease, -171000);
 }
 
 TEST_F(Settlement, SettledMoneyShorterBlockMovesCrew) {

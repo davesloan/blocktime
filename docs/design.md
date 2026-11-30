@@ -52,7 +52,7 @@ values are copied into the database with it (D-082). "SimBrief airframe" is SimB
 profile; each airplane has one, carrying its registration.
 
 The catalog is shipped with the app as one YAML file per type in `data/aircraft/` (D-243): the type's values, the
-SimBrief base types it accepts, its factory, its instant-delivery fee rate and its layouts (seats per class, each
+SimBrief base types it accepts, its factory, its lease per block hour and its layouts (seats per class, each
 hold's share of SimBrief's Max Cargo, the loading ratio). Supporting a new aircraft means adding a file.
 
 ### Starting configurations

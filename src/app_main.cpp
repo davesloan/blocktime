@@ -522,9 +522,8 @@ int main(int argc, char* argv[]) {
     // recorder writes the line before it tells the bridge, so the reload sees it. (A block event whose write was held,
     // D-049, appears at the next reload after it's written.)
 
-    // The airline: the database, the config files and the leases (docs/database.md). --demo opens its scratch copy
-    // (D-226). The leases are settled once a flown flight has been
-    // (below), and again once a minute, so a month that falls due while the app is open is charged (D-096).
+    // The airline: the database and the config files (docs/database.md). --demo opens its scratch copy (D-226).
+    // Nothing is charged by the calendar since milestone 18: the lease is a line on each flight (D-284).
     blocktime::AirlineSession airline = blocktime::AirlineSession::open(blocktime::defaultAirlinePaths());
     LedgerModel ledger(airline.ledger(), airline.cash());
 
@@ -615,12 +614,12 @@ int main(int argc, char* argv[]) {
             fleet.reset(next);
         }
     });
-    // A plane leased: a new card, and its first month (and delivery) on Money.
+    // A plane leased: a new card (leasing charges nothing, D-284).
     QObject::connect(&addAircraft, &AddAircraftModel::leased, [&] {
         fleet.reset(fleetState());
         ledger.reset(airline.ledger(), airline.cash());
     });
-    // A plane returned (its refund on Money) or re-read (its card's layout may have changed).
+    // A plane returned or re-read (its card's layout may have changed).
     const auto fleetAndMoney = [&] {
         fleet.reset(fleetState());
         ledger.reset(airline.ledger(), airline.cash());
@@ -628,8 +627,8 @@ int main(int argc, char* argv[]) {
     QObject::connect(&aircraft, &AircraftModel::returned, fleetAndMoney);
     QObject::connect(&aircraft, &AircraftModel::saved, fleetAndMoney);
     plannedFlight.checkFlown();  // a flight that ended while BlockTime was closed or crashed
-    // Flights settle before leases (review 1.4): a flight that blocked in before a lease month is in the cash that
-    // month is checked against. Each minute a flight still waiting to settle is tried again (review 1.2).
+    // A flown flight settles first, then the session refreshes its notices. Each minute a flight still waiting to
+    // settle is tried again (review 1.2).
     const auto settleAirline = [&] {
         // A model reset rebuilds the views and scrolls them to the top, so only reset when something changed.
         if (!airline.tick(blocktime::utcToday())) return;

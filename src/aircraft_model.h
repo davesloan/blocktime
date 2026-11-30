@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The aircraft screen (D-241, docs/fleet.md): one airplane's values in four cards (layout, weights, SimBrief, record
-// and lease), its lease month, and its two actions: New screenshot (re-read its SimBrief airframe, showing only what
+// and lease), and its two actions: New screenshot (re-read its SimBrief airframe, showing only what
 // changes before saving) and Return airplane (nothing to refund: the lease is charged per block hour, D-284). QML only
 // displays.
 

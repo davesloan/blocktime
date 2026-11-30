@@ -158,7 +158,12 @@ PriceInput base(FlightKind kind, std::string family, std::string role, int seats
 
 }  // namespace
 
-TEST(MoneyReset, FrozenRatesEqualTodaysDefaults) { EXPECT_EQ(resetRates(), Rates{}); }
+// Release-time checks (review, milestone 18): the migration's frozen copies equal what shipped with it.
+constexpr const char* kReleaseCheck =
+    "This is a release-time check for 0.22.0. If it fails after a later change to the rates or the aircraft files, "
+    "delete this test: never edit resetRates() or kMigration16, which must keep giving the same answer.";
+
+TEST(MoneyReset, FrozenRatesEqualTodaysDefaults) { EXPECT_EQ(resetRates(), Rates{}) << kReleaseCheck; }
 
 TEST(MoneyReset, DeliveryIsBonusOnly) {
     db::Database d = resetAirline();
@@ -274,7 +279,7 @@ TEST(MoneyReset, FrozenLeaseRatesMatchAircraftFiles) {
                        " 10000)"));
     std::vector<std::string> notices;
     const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", &notices);
-    ASSERT_EQ(catalog.types.size(), 7u);
+    ASSERT_EQ(catalog.types.size(), 7u) << kReleaseCheck;
     ASSERT_TRUE(syncCatalogTypes(d, catalog, &error)) << error;
     int n = 0;
     for (const CatalogType& t : catalog.types) {
@@ -292,7 +297,7 @@ TEST(MoneyReset, FrozenLeaseRatesMatchAircraftFiles) {
                            " WHERE t.code = ?");
         q.bind(1, t.code);
         ASSERT_TRUE(q.next()) << t.code;
-        EXPECT_EQ(q.integer(0), t.hourlyLeaseCents) << t.code;
+        EXPECT_EQ(q.integer(0), t.hourlyLeaseCents) << t.code << ": " << kReleaseCheck;
     }
 }
 

@@ -28,7 +28,7 @@ struct AirplaneView {
     Cents hourlyLeaseCents = 0;  // per block hour (D-284)
     bool awaitingDelivery = false;
     std::optional<Date> returnedOn;  // set once the lease has ended
-    std::string returnReason;        // "" while leased, "unpaid"
+    std::string returnReason;        // "" while leased, "returned" ("unpaid" only before milestone 18)
     int flights = 0;                 // settled flights (D-097 undone: counted from the database now)
     double blockHours = 0;           // their block time
 };

@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The fleet's rules as plain logic (docs/fleet.md, milestone 15b): what a SimBrief airframe screenshot gave, which
-// catalog layouts it can be, the hold maximums from SimBrief's Max Cargo, the refund when an airplane is returned and
-// the price of instant delivery. No database here; leasing.h writes the results.
+// catalog layouts it can be and the hold maximums from SimBrief's Max Cargo. No database here; leasing.h writes the
+// results.
 
 #pragma once
 
