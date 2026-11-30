@@ -4,6 +4,7 @@
 
 #include "runway_match.h"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -130,7 +131,7 @@ std::optional<TouchdownSpot> touchdownSpot(const Runway& r, bool primaryEnd, dou
 std::optional<double> displacedThresholdM(const Runway& r, bool primaryEnd) {
     const std::optional<Pavement>& t = primaryEnd ? r.primaryThreshold : r.secondaryThreshold;
     if (!t) return std::nullopt;
-    return t->enable != 0 ? t->lengthM : 0.0;
+    return std::max(0.0, t->lengthM);  // ENABLE reads 0 in MSFS 2020 even where LENGTH is set (D-266)
 }
 
 nlohmann::json thresholdsJson(const AirportRunways& airport) {

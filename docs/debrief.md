@@ -144,7 +144,8 @@ Shown in its own section: sink rate, G, bounces, pitch, bank, speed against VREF
 
 **Where the wheels touched (D-262, from 0.20.0):** the touchdown's distance past the landing threshold (negative when
 short of it) and its offset from the centreline (right of the landing direction positive), measured from the sim's
-displaced threshold for that runway end (`airport_thresholds`). Information only, never scored. Flights settled
+displaced threshold for that runway end (`airport_thresholds`'s `length_m`; its `enable` reads 0 in MSFS 2020 and is
+ignored, D-266). Information only, never scored. Flights settled
 before 0.20.0, or landing on a runway whose threshold wasn't read, have neither; the debrief then shows the roll's
 average centreline offset only.
 

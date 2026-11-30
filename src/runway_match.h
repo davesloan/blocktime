@@ -32,8 +32,9 @@ struct Runway {
     std::optional<Pavement> primaryThreshold, secondaryThreshold;
 };
 
-// How far that end's landing threshold is displaced from the runway's end, in metres: the length when the sim says
-// the threshold is enabled, else 0. nullopt when it wasn't read. The runway's LENGTH includes it (SDK).
+// How far that end's landing threshold is displaced from the runway's end, in metres: the PAVEMENT record's LENGTH,
+// whatever ENABLE says (MSFS 2020 reads ENABLE 0 everywhere, D-266). nullopt when it wasn't read. The runway's LENGTH
+// includes it (SDK).
 std::optional<double> displacedThresholdM(const Runway& r, bool primaryEnd);
 
 struct AirportRunways {

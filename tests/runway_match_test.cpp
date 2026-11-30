@@ -163,13 +163,14 @@ TEST(RunwayMatch, OldRunwayJsonHasNoThresholds) {
     }
 }
 
-TEST(RunwayMatch, DisplacedThresholdUsesEnable) {
-    Runway r = twoEnds(9, 0, 27, 0);
+TEST(RunwayMatch, DisplacedThresholdIgnoresEnable) {
+    // D-266: MSFS 2020 reads ENABLE 0 on every PAVEMENT record, KSAN 27's 551 m included; LENGTH is right.
+    Runway r;
     EXPECT_FALSE(displacedThresholdM(r, true));
-    r.primaryThreshold = Pavement{300, 1};
-    r.secondaryThreshold = Pavement{300, 0};
-    EXPECT_DOUBLE_EQ(*displacedThresholdM(r, true), 300);
-    EXPECT_DOUBLE_EQ(*displacedThresholdM(r, false), 0);
+    r.primaryThreshold = Pavement{0.0, 0};
+    r.secondaryThreshold = Pavement{551.0, 0};
+    EXPECT_DOUBLE_EQ(*displacedThresholdM(r, true), 0.0);
+    EXPECT_DOUBLE_EQ(*displacedThresholdM(r, false), 551.0);
 }
 
 TEST(RunwayMatch, MergeThresholdsMatchesOnNumbers) {

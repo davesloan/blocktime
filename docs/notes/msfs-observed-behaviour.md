@@ -3,14 +3,17 @@
 These facts come from BlockTime Recorder logs. Each entry says when and with what it was seen. Add new
 observations at the top.
 
-## Unverified until the first flight on 0.20.0: runway thresholds (D-262)
+## 2026-11-29: runway thresholds read, ENABLE is always 0 (0.20.0, D-262, D-266)
 
-BlockTime 0.20.0 reads each runway's `PRIMARY_THRESHOLD` and `SECONDARY_THRESHOLD` (PAVEMENT: `LENGTH` in metres,
-`ENABLE`) for the first time, with `DEF_THRESHOLDS` in `sim_connection.cpp`. Assumed, from the SDK's
-`SimConnect_AddToFacilityDefinition` page: the child syntax is `OPEN PRIMARY_THRESHOLD` … `CLOSE PRIMARY_THRESHOLD`;
-each PAVEMENT record comes as its own `SIMCONNECT_FACILITY_DATA_PAVEMENT` message right after its runway's, primary
-first; a non-zero `ENABLE` means the threshold is displaced by `LENGTH`; the runway's `LENGTH` includes it. Check on
-the first `airport_thresholds` line against the airport diagram, then replace this entry with what was seen.
+Seen on the first flights on 0.20.0 (KSAN → MMSD, KMEM → KTPA, KTPA → MMUN). The `DEF_THRESHOLDS` request in
+`sim_connection.cpp` works as assumed: the child syntax `OPEN PRIMARY_THRESHOLD` … `CLOSE PRIMARY_THRESHOLD` is
+accepted, and each PAVEMENT record arrives as its own `SIMCONNECT_FACILITY_DATA_PAVEMENT` message after its runway's.
+
+- **`ENABLE` reads 0 on every PAVEMENT record** of all 8 airports logged, including runway ends that are displaced:
+  KSAN 27 has `length_m` 551 (the diagram's 1,808 ft) and KSAN 9 has 311, both with `enable` 0.
+- **`LENGTH` is right** where checked against the airport diagram, and 0 where there's no displaced threshold.
+- So BlockTime uses `LENGTH` alone and ignores `ENABLE` (D-266). The runway's own `LENGTH` includes the displaced part
+  (SDK).
 
 ## 2026-11-25: PMDG 737-800 BBJ2 N814SX, KSAN → KSJC, milestone 10 sim test (recorder 0.11.0)
 
