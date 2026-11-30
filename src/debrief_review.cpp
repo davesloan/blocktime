@@ -152,10 +152,49 @@ std::string group(long long n) {
 
 }  // namespace
 
+namespace {
+
+// D-276: an autopilot_panel line as "MCP: HDG 240 · ALT 3,000 · HDG SEL / V/S", naming only what changed since the
+// panel before (everything for the first). "" when nothing it names changed.
+std::string mcpText(const nlohmann::json* before, const nlohmann::json& now) {
+    const auto changed = [&](const char* key) {
+        return !before || !before->contains(key) || !now.contains(key) || (*before)[key] != now[key];
+    };
+    std::vector<std::string> parts;
+    if (changed("ias_kt") || changed("mach")) {
+        if (now.contains("ias_kt") && now["ias_kt"].is_number()) {
+            parts.push_back("SPD " + std::to_string(whole(now, "ias_kt")));
+        } else if (now.contains("mach") && now["mach"].is_number()) {
+            std::string mach = std::format("{:.2f}", now["mach"].get<double>());
+            if (mach.starts_with("0")) mach.erase(0, 1);
+            parts.push_back("SPD M" + mach);
+        }
+    }
+    if (changed("hdg")) parts.push_back(std::format("HDG {:03}", whole(now, "hdg")));
+    if (changed("alt_ft")) parts.push_back("ALT " + group(whole(now, "alt_ft")));
+    if (changed("vs_fpm") && now.contains("vs_fpm") && now["vs_fpm"].is_number()) {
+        const long long vs = whole(now, "vs_fpm");
+        parts.push_back("V/S " + (vs < 0 ? "\u2212" + group(-vs) : group(vs)));
+    }
+    if (changed("lateral") || changed("vertical")) {
+        const std::string lateral = str(now, "lateral"), vertical = str(now, "vertical");
+        parts.push_back((lateral.empty() ? "—" : lateral) + " / " + (vertical.empty() ? "—" : vertical));
+    }
+    if (changed("ap")) parts.push_back(now.value("ap", false) ? "AP on" : "AP off");
+    if (changed("at")) parts.push_back(now.value("at", false) ? "A/T on" : "A/T off");
+    if (parts.empty()) return "";
+    std::string out = "MCP: ";
+    for (std::size_t i = 0; i < parts.size(); ++i) out += (i ? " · " : "") + parts[i];
+    return out;
+}
+
+}  // namespace
+
 std::string buildTimeline(const std::vector<LogLine>& events) {
     std::vector<Line> lines;
     const nlohmann::json* lastCockpit = nullptr;
     const nlohmann::json* lastTel = nullptr;
+    const nlohmann::json* lastPanel = nullptr;
     std::optional<Time> finalApproach, touchdown;
     for (const LogLine& l : events) {
         if (l.type == "flight_marker" && l.data.value("marker", "") == "final_approach") finalApproach = when(l);
@@ -168,6 +207,7 @@ std::string buildTimeline(const std::vector<LogLine>& events) {
         for (; first < events.size() && events[first].ts < *start; ++first) {
             if (events[first].type == "telemetry") lastTel = &events[first].data;
             if (events[first].type == "cockpit") lastCockpit = &events[first].data;
+            if (events[first].type == "autopilot_panel") lastPanel = &events[first].data;
         }
         std::vector<std::string> state;
         if (lastTel) {
@@ -197,6 +237,13 @@ std::string buildTimeline(const std::vector<LogLine>& events) {
             }
             for (auto& c : cockpitChanges(lastCockpit, l.data)) lines.push_back({l.ts, c + height});
             lastCockpit = &l.data;
+        }
+        if (l.type == "autopilot_panel") {
+            // In the air only: on the ground the MCP is being set up, which says nothing about the flying.
+            if (lastTel && !lastTel->value("on_ground", true)) {
+                if (const std::string text = mcpText(lastPanel, l.data); !text.empty()) lines.push_back({when(l), text});
+            }
+            lastPanel = &l.data;
         }
         if (l.type == "telemetry") {
             const auto& d = l.data;

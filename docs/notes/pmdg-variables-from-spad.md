@@ -68,6 +68,17 @@ The 777 profile has no Bravo light bindings, so it reads far less.
 Not usable: the profile's ALT, APR, REV (VNAV), IAS (FLCH) and VS button lights, its CRS display and the ALT/HDG
 displays still read **737** values (`PMDGNG3:...`, `ngx_...`). They're leftovers and say nothing about the 777.
 
+## The MCP, read from 0.21.0 (D-276, unverified until the next flight)
+
+`decodeCockpit737` and `decodeCockpit777` read the MCP for the `autopilot_panel` event, by the SDK headers' field
+names (not from SPAD): `MCP_IASMach` (a mach when under 10), `MCP_IASBlank`, `MCP_Heading`, `MCP_Altitude`,
+`MCP_VertSpeed`, `MCP_VertSpeedBlank`; on the 777 also `MCP_VSDial_Mode` (1: the window shows FPA, logged as no V/S).
+Lights: 737 `MCP_annunLNAV`, `MCP_annunHDG_SEL`, `MCP_annunVOR_LOC`, `MCP_annunAPP`, `MCP_annunVNAV`,
+`MCP_annunLVL_CHG`, `MCP_annunVS`, `MCP_annunALT_HOLD`, `MCP_annunCMD_A`/`B` (AP), `MCP_annunATArm` (A/T); 777
+`MCP_annunLNAV`, `MCP_annunHDG_HOLD`, `MCP_annunLOC`, `MCP_annunAPP`, `MCP_annunVNAV`, `MCP_annunFLCH`,
+`MCP_annunVS_FPA`, `MCP_annunALT_HOLD`, `MCP_annunAP[0]`/`[1]`, `MCP_annunAT`. The 777 has no HDG SEL or TRK SEL
+light. On the first flight check the heading isn't off by a factor and a mach doesn't read as knots.
+
 ## Switches Dave uses (from the events sent)
 
 These are the switches whose **state** the probe should try to read, per family.

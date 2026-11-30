@@ -280,3 +280,19 @@ TEST(DebriefReview, RequestNamesTheAutoland) {
               std::string::npos)
         << user;
 }
+
+// D-276: the MCP in the air, each line naming only what changed since the panel before.
+TEST(DebriefReview, TimelineShowsMcpChanges) {
+    const std::vector<LogLine> lines{
+        line("2026-11-30T00:10:00.000Z", "telemetry", R"({"on_ground":false,"alt_agl_ft":12000})"),
+        line("2026-11-30T00:10:05.000Z", "autopilot_panel",
+             R"({"ias_kt":250,"mach":null,"hdg":130,"alt_ft":10000,"vs_fpm":null,"lateral":"LNAV","vertical":"VNAV",)"
+             R"("ap":true,"at":true})"),
+        line("2026-11-30T00:20:00.000Z", "autopilot_panel",
+             R"({"ias_kt":250,"mach":null,"hdg":240,"alt_ft":3000,"vs_fpm":null,"lateral":"HDG SEL","vertical":"V/S",)"
+             R"("ap":true,"at":true})")};
+    const std::string t = buildTimeline(lines);
+    EXPECT_NE(t.find("00:10:05 MCP: SPD 250 · HDG 130 · ALT 10,000 · LNAV / VNAV · AP on · A/T on"), std::string::npos)
+        << t;
+    EXPECT_NE(t.find("00:20:00 MCP: HDG 240 · ALT 3,000 · HDG SEL / V/S\n"), std::string::npos) << t;
+}

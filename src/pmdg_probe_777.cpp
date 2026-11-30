@@ -77,6 +77,27 @@ std::optional<PmdgCockpit> decodeCockpit777(const void* data, std::size_t size) 
     for (const auto v : d.MCP_annunAP) c.autopilot |= v != 0;
     c.apuSwitch = d.ELEC_APU_Selector != 0;  // 0 off, 1 on, 2 start
     c.apuRunning = d.APURunning;
+    // D-276: the MCP, read for the first time in 0.21.0. The 777 has no HDG SEL light. With the V/S window showing
+    // FPA (MCP_VSDial_Mode 1) there's no fpm to log, so V/S is left blank.
+    McpWindows w;
+    w.iasMach = d.MCP_IASMach;
+    w.iasBlank = d.MCP_IASBlank;
+    w.headingDeg = d.MCP_Heading;
+    w.altitudeFt = d.MCP_Altitude;
+    w.vsFpm = d.MCP_VertSpeed;
+    w.vsBlank = d.MCP_VertSpeedBlank || d.MCP_VSDial_Mode != 0;
+    McpLights l;
+    l.lnav = d.MCP_annunLNAV;
+    l.hdgHold = d.MCP_annunHDG_HOLD;
+    l.loc = d.MCP_annunLOC;
+    l.app = d.MCP_annunAPP;
+    l.vnav = d.MCP_annunVNAV;
+    l.flch = d.MCP_annunFLCH;
+    l.vsFpa = d.MCP_annunVS_FPA;
+    l.altHold = d.MCP_annunALT_HOLD;
+    l.ap = c.autopilot;
+    l.at = d.MCP_annunAT;
+    c.mcp = mcpPanel(w, l);
     return c;
 }
 

@@ -241,6 +241,18 @@ int Recorder::run(const std::atomic<bool>& stop) {
         }
         observer.onFlightEvent("cockpit", *data);  // the in-flight panel's lamps (D-195)
     };
+    // The MCP's windows and modes (D-276), written once settled for 3 s; with the flight's id while one is open.
+    AutopilotPanelMonitor autopilotPanel;
+    const auto writePanel = [&] {
+        auto data = autopilotPanel.due(std::chrono::system_clock::now());
+        if (!data) return;
+        if (tracker.flightOpen()) {
+            (*data)["flight_id"] = tracker.flightId();
+            logHistory("autopilot_panel", *data);
+        } else {
+            log.write("autopilot_panel", *data);
+        }
+    };
     // Every block event goes through here, so the tracker opens and closes with the flight.
     const auto blockEvent = [&](BlockEvent e, const TelemetrySample* s) {
         // The spot it happened at, from the loaded airports' parking (D-148).
@@ -336,7 +348,11 @@ int Recorder::run(const std::atomic<bool>& stop) {
             tracker.setAirport(std::move(a));
         },
         [&](const GsxValues& v) { writeFlightEvents(gsx.onValues(v, std::chrono::system_clock::now())); });
-    sim.setCockpitCallback([&](const PmdgCockpit& p) { cockpit.onPmdg(p, std::chrono::system_clock::now()); });
+    sim.setCockpitCallback([&](const PmdgCockpit& p) {
+        const auto now = std::chrono::system_clock::now();
+        cockpit.onPmdg(p, now);
+        if (p.mcp) autopilotPanel.onPanel(*p.mcp, now);
+    });
     sim.setThresholdsCallback([&](AirportRunways a) {
         // D-262: logged on their own line, then merged into the runways the tracker holds (or will).
         const nlohmann::json data = thresholdsJson(a);
@@ -374,6 +390,7 @@ int Recorder::run(const std::atomic<bool>& stop) {
                 announcedConnected = false;
                 telemetry.reset();
                 cockpit.reset();
+                autopilotPanel.reset();
             } else {
                 if (!announcedWaiting) {
                     observer.onLine("Waiting for sim...", false);
@@ -387,6 +404,7 @@ int Recorder::run(const std::atomic<bool>& stop) {
 
         const bool alive = sim.pump();
         writeCockpit();
+        writePanel();
         if (sim.handshakeComplete() && !announcedConnected) {
             matches.reset();  // report afresh in this session
             airportsAsked.clear();

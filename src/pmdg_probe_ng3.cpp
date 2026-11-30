@@ -87,6 +87,26 @@ std::optional<PmdgCockpit> decodeCockpit737(const void* data, std::size_t size) 
     c.autopilot = d.MCP_annunCMD_A || d.MCP_annunCMD_B;
     c.apuSwitch = d.APU_Selector != 0;  // 0 off, 1 on, 2 start
     c.apuRunning = c.apuSwitch && d.APU_EGTNeedle >= kApuRunningEgtC;
+    // D-276: the MCP, read for the first time in 0.21.0 (docs/notes/pmdg-variables-from-spad.md).
+    McpWindows w;
+    w.iasMach = d.MCP_IASMach;
+    w.iasBlank = d.MCP_IASBlank;
+    w.headingDeg = d.MCP_Heading;
+    w.altitudeFt = d.MCP_Altitude;
+    w.vsFpm = d.MCP_VertSpeed;
+    w.vsBlank = d.MCP_VertSpeedBlank;
+    McpLights l;
+    l.lnav = d.MCP_annunLNAV;
+    l.hdgSel = d.MCP_annunHDG_SEL;
+    l.vorLoc = d.MCP_annunVOR_LOC;
+    l.app = d.MCP_annunAPP;
+    l.vnav = d.MCP_annunVNAV;
+    l.lvlChg = d.MCP_annunLVL_CHG;
+    l.vs = d.MCP_annunVS;
+    l.altHold = d.MCP_annunALT_HOLD;
+    l.ap = c.autopilot;
+    l.at = d.MCP_annunATArm;
+    c.mcp = mcpPanel(w, l);
     return c;
 }
 

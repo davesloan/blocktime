@@ -233,6 +233,13 @@ At minimum (exact SimVar names to be confirmed against the MSFS 2020 SDK docs an
   `CABIN SEATBELTS ALERT SWITCH`. It carries the `flight_id` while a flight is open, and one is written at block out
   whatever changed, so each flight's log holds the cockpit state at the push. Since 0.15.0 each `cockpit` line also
   goes to the app as it's written (and replays play them), for the in-flight panel's lamps (D-195).
+- The autopilot panel (0.21.0, D-276): the `autopilot_panel` event, written once the PMDG MCP has stayed unchanged for
+  3 s (`kPanelSettle`), so a knob spun through a range gives one line: `ias_kt` or `mach` (to 0.01; a value under 10 is
+  a mach), `hdg`, `alt_ft`, `vs_fpm` (each `null` while its window is blank; the 777's V/S window showing FPA logs
+  `null`), `lateral` (the first lit of APP, LOC, LNAV, HDG HOLD, HDG SEL; "" with none: the 777 has no HDG SEL
+  light), `vertical` (the first lit of VNAV, LVL CHG, FLCH, V/S, ALT HOLD), `ap` and `at`. It carries the `flight_id`
+  while a flight is open. The debrief's timeline shows each one in the air as "MCP: HDG 240 · ALT 3,000 · HDG SEL /
+  V/S", naming only what changed. Read from the PMDG data for the first time: unverified until a flight.
 - `touchdown` also carries `sim_pitch_deg` (raw `PLANE PITCH DEGREES`: the SDK documents nose up as negative, unverified),
   `bank_deg`, `heading_true_deg`, `wind_dir_deg` and `wind_kt` (true, from `AMBIENT WIND DIRECTION` and `VELOCITY`) of
   the first frame on the ground. Fast sampling stays on for 15 s after the first contact, then a `bounces` event counts

@@ -20,6 +20,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "autopilot_panel.h"
+
 namespace blocktime {
 
 using TimePoint = std::chrono::system_clock::time_point;
@@ -32,6 +34,7 @@ struct PmdgCockpit {             // one PMDG broadcast, decoded
     bool autopilot = false;      // 737: CMD A or B; 777: either AP engaged
     bool apuSwitch = false;      // the APU selector away from OFF (737 APU_Selector, 777 ELEC_APU_Selector)
     bool apuRunning = false;     // 777: APURunning; 737: selector on and EGT at least kApuRunningEgtC (D-172)
+    std::optional<McpPanel> mcp; // the MCP's windows and modes, for the autopilot_panel event (D-276)
 };
 
 // The 737 has no APU-running flag in PMDG's data. On the probe flights a start peaked near 750 C about 30 s after the
