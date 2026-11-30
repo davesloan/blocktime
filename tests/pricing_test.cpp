@@ -45,7 +45,7 @@ using Lines = std::vector<std::string>;
 TEST(Pricing, VipFlight) {
     const Preview p = pricePreview(vip(), Rates{});
     EXPECT_EQ(lines(p.income), (Lines{"VIP fares 28060"}));  // 180 + 0.48 × 900 = $612 → $610 a seat (D-257)
-    EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground handling -900",
+    EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground crew -900",
                                      "ATC / navigation -900", "Catering -460", "Pilots -1250",
                                      "Flight attendants -565", "Maintenance -750"}));
     EXPECT_EQ(p.totalCents, 2'227'500);
@@ -79,7 +79,7 @@ TEST(Pricing, AirlinerWithBellyCargo) {
     const Preview p = pricePreview(in, Rates{});
     // Economy $157.50 → $160 a seat; business from the exact fare: 3 × $157.50 = $472.50 → $475 (D-257).
     EXPECT_EQ(lines(p.income), (Lines{"Economy fares 22400", "Business fares 7125", "Cargo 1205"}));
-    EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground handling -900",
+    EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground crew -900",
                                      "ATC / navigation -900", "Catering -775", "Cargo handling -120", "Pilots -1000",
                                      "Flight attendants -550", "Maintenance -750"}));
     EXPECT_EQ(p.totalCents, 2'477'500);
@@ -157,7 +157,7 @@ TEST(Pricing, WidebodyRates) {
     in.seatsInstalled = 48;
     in.mlwLb = 554000;
     const Preview p = pricePreview(in, Rates{});
-    EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -2495", "Departure / gate -900", "Ground handling -2800",
+    EXPECT_EQ(lines(p.costs), (Lines{"Landing fee -2495", "Departure / gate -900", "Ground crew -2800",
                                      "ATC / navigation -1800", "Catering -230", "Pilots -1500",
                                      "Flight attendants -140", "Maintenance -1750"}));
 }
@@ -173,7 +173,7 @@ TEST(Pricing, ActualBlockHoursOnlyChangeCrewAndMaintenance) {
     in.actualBlockHours = 3.5;
     const Preview actual = pricePreview(in, Rates{});
     EXPECT_EQ(lines(actual.income), lines(planned.income));
-    EXPECT_EQ(lines(actual.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground handling -900",
+    EXPECT_EQ(lines(actual.costs), (Lines{"Landing fee -660", "Departure / gate -300", "Ground crew -900",
                                           "ATC / navigation -900", "Catering -700", "Pilots -1400",
                                           "Flight attendants -770", "Maintenance -1050"}));
 }

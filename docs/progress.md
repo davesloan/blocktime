@@ -22,7 +22,25 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
-## 2026-11-30 — Milestone 17b built: fixes from the first flights on 0.20.0 (0.21.0)
+## 2026-11-30 — Dave's answers after 17b: Ground crew, N771CR's cabins
+
+**Done:**
+- N771CR's cabins set to 12 first / 42 business / 316 economy on Dave's airline (backup
+  `blocktime.before-777-cabins.db`; integrity and foreign-key checks clean).
+- "Handling" is "Ground crew" everywhere (D-282): migration 15 relabels the ledger category; the preview's label
+  matches. Schema version 15.
+- Dave's answers recorded: "scroll automatically" is a scrollbar when needed (as built); at MMUN he parked at
+  SayIntentions' gate, whose numbers come from SI's TaxiTuner maps (`docs/notes/sayintentions-api.md`).
+
+**Working / verified:** 1,269 tests pass in debug and release, no warnings. `Migration15RenamesHandling` checks
+only the label changes.
+
+**Unverified:** the first start of the release build on Dave's airline runs migration 15 (it copies the airline
+aside first, `blocktime.before-schema-15.db`); the Money page should then say "Ground crew".
+
+**Next step:** Dave flies on 0.21.0; then milestone 18 in a new session.
+
+: fixes from the first flights on 0.20.0 (0.21.0)
 
 **Done** (plan `docs/plans/2026-11-29-milestone-17b-fixes.md`, twenty tasks; D-266 to D-281):
 - **Log bugs:** displaced thresholds from `LENGTH` (MSFS 2020 reads `ENABLE` 0 everywhere, D-266); a GSX service

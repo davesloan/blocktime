@@ -163,7 +163,7 @@ Preview pricePreview(const PriceInput& in, const Rates& r) {
     cost(p.costs, "landing_fee", "Landing fee", per({pounds(in.mlwLb, "lb MLW")}, r.landingPer1000LbMlw, 1000, "lb"));
     if (!delivery && in.kind != FlightKind::Charter) {
         cost(p.costs, "gate", "Departure / gate", per({}, f.gate, 1, "departure"));
-        cost(p.costs, "handling", "Ground handling", per({}, f.handling, 1, "departure"));
+        cost(p.costs, "handling", "Ground crew", per({}, f.handling, 1, "departure"));
     }
     if (in.kind == FlightKind::Charter) {
         cost(p.costs, "ga_services", "GA services", per({}, r.gaServices, 1, "departure"));

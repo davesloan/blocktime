@@ -135,7 +135,7 @@ TEST(Board, RowsAndText) {
     EXPECT_EQ(boardLabel("atc", "ATC / navigation"), "ATC fees");
     EXPECT_EQ(boardLabel("landing_fee", "Landing fee"), "Landing");
     EXPECT_EQ(boardLabel("gate", "Departure / gate"), "Gate");
-    EXPECT_EQ(boardLabel("handling", "Ground handling"), "Grd crew");
+    EXPECT_EQ(boardLabel("handling", "Ground crew"), "Grd crew");
     EXPECT_EQ(boardLabel("pilots", "Pilots"), "Pilots");
     EXPECT_EQ(boardValue(-124000, BoardRow::Tone::Loss), "-$1,240");
     EXPECT_EQ(boardValue(876000, BoardRow::Tone::Profit), "$8,760");
@@ -292,7 +292,7 @@ TEST(DispatchReport, ShortBoardLabels) {
     EXPECT_EQ(text("first_fares", "First fares"), "1ST FARES         $1");
     EXPECT_EQ(text("atc", "ATC / navigation"), "ATC FEES          $1");
     EXPECT_EQ(text("maintenance", "Maintenance"), "MAINT FEES        $1");
-    EXPECT_EQ(text("handling", "Ground handling"), "GRD CREW          $1");
+    EXPECT_EQ(text("handling", "Ground crew"), "GRD CREW          $1");
 }
 
 TEST(DispatchReport, GroundCrewUnderCabinCrew) {
@@ -322,7 +322,7 @@ TEST(DispatchReport, EveryLabelFitsTwentyTiles) {
         {"vip_fares", "VIP fares"},         {"charter", "Charter"},                {"cargo", "Cargo"}};
     const std::vector<std::pair<std::string, std::string>> costs{
         {"fuel", "Fuel"},          {"landing_fee", "Landing fee"},     {"gate", "Departure / gate"},
-        {"handling", "Ground handling"}, {"ga_services", "GA services"}, {"atc", "ATC / navigation"},
+        {"handling", "Ground crew"}, {"ga_services", "GA services"}, {"atc", "ATC / navigation"},
         {"catering", "Catering"},  {"cargo_handling", "Cargo handling"}, {"pilots", "Pilots"},
         {"flight_attendants", "Flight attendants"}, {"maintenance", "Maintenance"}, {"delivery_fee", "Delivery fee"}};
     const auto check = [](const std::string& category, const std::string& ledgerLabel, BoardRow::Tone tone,

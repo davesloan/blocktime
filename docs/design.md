@@ -301,7 +301,7 @@ Fixed rates, the same at every airport. No leases, discounts or airport-size pri
 | Fuel | $41 per 100 lb (config) | same |
 | Landing fee | $4.50 per 1,000 lb MLW | same |
 | Departure / gate | $300 | $900 |
-| Ground handling | $900 per turn | $2,800 per turn |
+| Ground crew (handling) | $900 per turn | $2,800 per turn |
 | ATC / navigation | $1.00 per nm | $2.00 per nm |
 | Catering, per passenger | <3h $5 · 3–8h $15 · 8h+ $35 | same |
 | Cargo handling | $40 per 1,000 lb | same |

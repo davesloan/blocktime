@@ -614,12 +614,18 @@ ALTER TABLE flight_landing ADD COLUMN past_threshold_m INTEGER
 ALTER TABLE flight_landing ADD COLUMN touchdown_off_centreline_dm INTEGER;
 )sql";
 
+// D-282: the handling line is "Ground crew" everywhere, like the board's GRD CREW. Only the lookup's label; ledger
+// lines keep their code.
+constexpr const char* kMigration15 = R"sql(
+UPDATE ledger_category SET label = 'Ground crew' WHERE code = 'handling';
+)sql";
+
 constexpr std::array kMigrations{Migration{2, kMigration2}, Migration{3, kMigration3}, Migration{4, kMigration4},
                                  Migration{5, kMigration5}, Migration{6, kMigration6}, Migration{7, kMigration7},
                                  Migration{8, kMigration8}, Migration{9, kMigration9},
                                  Migration{10, kMigration10, true}, Migration{11, kMigration11, true},
                                  Migration{12, kMigration12}, Migration{13, kMigration13},
-                                 Migration{14, kMigration14}};
+                                 Migration{14, kMigration14}, Migration{15, kMigration15}};
 
 // The first row PRAGMA foreign_key_check finds pointing at nothing, as "flight row 3 → airplane"; "" if none.
 std::string firstDanglingRow(db::Database& db) {

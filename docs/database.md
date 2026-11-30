@@ -4,7 +4,7 @@ The schema of `%LOCALAPPDATA%\BlockTime\blocktime.db`, the one SQLite file that 
 It follows the database rules in `CLAUDE.md` (D-078), applied for what they protect (D-090). Keep this file true: a
 schema change updates it in the same commit.
 
-**Status:** built through milestone 17 (schema version 14, `src/airline_db.cpp`).
+**Status:** built through milestone 17b (schema version 15, `src/airline_db.cpp`).
 
 ## Conventions
 

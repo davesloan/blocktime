@@ -4709,3 +4709,14 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: each has a plausible alternative a later session might otherwise undo by accident.
 - Alternatives considered: the plan's own wording where it gave one (the request cleared only at bypassed, not
   available and block out; the level taken at the cruise phase change; a blur glow).
+
+## D-282 — The handling line is "Ground crew" everywhere
+- Date: 2026-11-30
+- Status: Accepted
+- Decided by: Dave
+- Area: app, data
+- Decision: The `handling` cost line is labelled "Ground crew" on the Money page, the working panel and the New Flight
+  preview, matching the board's GRD CREW (D-274). Migration 15 changes the `ledger_category` label; the code stays
+  `handling`. This answers D-281's open question, which had kept "Ground handling" off the board.
+- Why: one name for one line, wherever it's shown.
+- Alternatives considered: keep "Ground handling" off the board (the 17b default).

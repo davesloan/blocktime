@@ -75,12 +75,12 @@ protected:
 
 }  // namespace
 
-TEST(AirlineDb, EmptyDatabaseMigratesTo14) {
+TEST(AirlineDb, EmptyDatabaseMigratesTo15) {
     db::Database d = db::Database::openInMemory();
     std::string error;
     EXPECT_TRUE(migrateAirlineDatabase(d, &error)) << error;
-    EXPECT_EQ(d.userVersion(), 14);
-    EXPECT_EQ(kAirlineSchemaVersion, 14);
+    EXPECT_EQ(d.userVersion(), 15);
+    EXPECT_EQ(kAirlineSchemaVersion, 15);
     for (const char* table : {"accepted_breakdown", "accepted_line", "accepted_line_quantity",
                               "planned_flight_acceptance", "flight_acceptance"}) {
         EXPECT_TRUE(hasTable(d, table)) << table;
@@ -904,7 +904,7 @@ TEST(AirlineDb, Migration14AddsLandingColumns) {
     std::string error;
     ASSERT_TRUE(migrateAirlineDatabaseTo(d, 13, &error)) << error;
     auto before = snapshot(d);
-    ASSERT_TRUE(migrateAirlineDatabase(d, &error)) << error;
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 14, &error)) << error;
     EXPECT_EQ(d.userVersion(), 14);
     db::Statement q(d, "SELECT runway, past_threshold_m IS NULL, touchdown_off_centreline_dm IS NULL FROM flight_landing");
     ASSERT_TRUE(q.next()) << "filledAt9 has a landing";
@@ -917,4 +917,22 @@ TEST(AirlineDb, Migration14AddsLandingColumns) {
     before.erase("flight_landing");
     EXPECT_EQ(after, before);
     EXPECT_FALSE(d.exec("UPDATE flight_landing SET past_threshold_m = 20000"));  // the CHECK
+}
+
+// D-282: the handling line is "Ground crew" everywhere, like the board's GRD CREW. Only the lookup's label changes.
+TEST(AirlineDb, Migration15RenamesHandling) {
+    db::Database d = filledAt9();
+    std::string error;
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 14, &error)) << error;
+    auto before = snapshot(d);
+    ASSERT_TRUE(migrateAirlineDatabase(d, &error)) << error;
+    EXPECT_EQ(d.userVersion(), 15);
+    db::Statement q(d, "SELECT label FROM ledger_category WHERE code = 'handling'");
+    ASSERT_TRUE(q.next());
+    EXPECT_EQ(q.text(0), "Ground crew");
+    auto after = snapshot(d);
+    ASSERT_EQ(after["ledger_category"].size(), before["ledger_category"].size());
+    after.erase("ledger_category");
+    before.erase("ledger_category");
+    EXPECT_EQ(after, before);
 }
