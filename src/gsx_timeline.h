@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -44,6 +45,7 @@ private:
     void onService(const std::string& service, const std::string& state, const std::string& iso);
 
     std::vector<ServiceSpan> nextLeg_, departed_, arrival_;
+    std::map<std::string, std::string> requestedAt_;  // service → time of a request not yet performing (D-278)
     std::string pushbackState_;
     bool pushbackByGsx_ = false;
     std::string lastBlockIn_;

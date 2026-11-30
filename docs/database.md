@@ -469,7 +469,7 @@ the phases time it.
 | `flight_service_id` | INTEGER PK | |
 | `flight_id` | INTEGER | FK → `flight`, `ON DELETE CASCADE`; indexed by the `UNIQUE` |
 | `service` | TEXT | `CHECK (service IN ('catering', 'refuelling', 'boarding', 'deboarding'))` |
-| `started_at`, `ended_at` | TEXT | UTC instants; `CHECK (ended_at >= started_at)`. Started when GSX showed it performing, ended when it showed completed (or went back to available) |
+| `started_at`, `ended_at` | TEXT | UTC instants; `CHECK (ended_at >= started_at)`. Started when GSX showed it performing (or, when it went from requested straight to completed, at the request, D-278), ended when it showed completed (or went back to available) |
 
 `UNIQUE (flight_id, service, started_at)`: a service can run twice in one turnaround (two refuels), but the same one
 is never stored twice.

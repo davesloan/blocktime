@@ -256,3 +256,43 @@ TEST(GsxTimeline, KslcTurnaround) {
     EXPECT_EQ(t.arrival()[0].endIso, at("07:52:47"));
     EXPECT_TRUE(t.nextLeg().empty());
 }
+
+// Flight A (KSAN, 2026-11-29): catering went requested → completed → available → bypassed with no performing (D-278).
+TEST(GsxTimeline, CompletedWithoutPerformingStartsAtTheRequest) {
+    GsxTimeline t;
+    const auto line = [&](const char* state, const char* iso) {
+        t.onEvent("gsx_service", {{"service", "catering"}, {"state", state}, {"time", iso}});
+    };
+    line("requested", "2026-11-29T16:19:03.066Z");
+    line("completed", "2026-11-29T16:27:58.426Z");
+    line("available", "2026-11-29T16:28:08.464Z");
+    line("bypassed", "2026-11-29T16:28:58.476Z");
+    ASSERT_EQ(t.nextLeg().size(), 1u);
+    EXPECT_EQ(t.nextLeg()[0].service, "catering");
+    EXPECT_EQ(t.nextLeg()[0].startIso, "2026-11-29T16:19:03.066Z");
+    EXPECT_EQ(t.nextLeg()[0].endIso, "2026-11-29T16:27:58.426Z");
+    EXPECT_FALSE(t.nextLeg()[0].running);
+}
+
+TEST(GsxTimeline, RequestedThenBypassedLeavesNoSpan) {
+    GsxTimeline t;
+    gsx(t, "catering", "requested", "10:00:00");
+    gsx(t, "catering", "bypassed", "10:01:00");
+    gsx(t, "catering", "completed", "10:02:00");
+    EXPECT_TRUE(t.nextLeg().empty());
+}
+
+TEST(GsxTimeline, AvailableAfterARequestIsNotACompletion) {
+    GsxTimeline t;
+    gsx(t, "catering", "requested", "10:00:00");
+    gsx(t, "catering", "available", "10:01:00");
+    EXPECT_TRUE(t.nextLeg().empty());
+}
+
+TEST(GsxTimeline, BlockOutForgetsARequest) {
+    GsxTimeline t;
+    gsx(t, "catering", "requested", "10:00:00");
+    block(t, "block_out", "10:05:00");
+    gsx(t, "catering", "completed", "10:06:00");
+    EXPECT_TRUE(t.nextLeg().empty());
+}
