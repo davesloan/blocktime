@@ -434,6 +434,44 @@ TEST(FleetModel, CardsAndSlots) {
     EXPECT_EQ(m.notices(), QStringList{"No airport data yet."});
 }
 
+TEST(FleetModel, LogbookRows) {
+    FleetState s = sampleFleetState();
+    s.logbook.families = {{"737", 9, 42195}, {"777", 4, 24183}};
+    s.logbook.total = {"", 13, 66378};
+    s.logbook.longest = blocktime::LongestFlight{"KSAN", "KSLC", "777-300ER", "N916SX", 7143};
+    FleetModel m(s);
+    const QVariantList rows = m.logbookRows();
+    ASSERT_EQ(rows.size(), 3);
+    const auto expectRow = [&](int i, const char* label, const char* flights, const char* hours, const char* avg) {
+        const QVariantMap r = rows[i].toMap();
+        EXPECT_EQ(r["label"].toString(), label);
+        EXPECT_EQ(r["flights"].toString(), flights);
+        EXPECT_EQ(r["hours"].toString(), hours);
+        EXPECT_EQ(r["average"].toString(), QString::fromUtf8(avg));
+    };
+    expectRow(0, "737", "9", "11.7", "1:18");
+    expectRow(1, "777", "4", "6.7", "1:41");
+    expectRow(2, "Total", "13", "18.4", "1:25");
+    EXPECT_EQ(m.longestRoute(), QString::fromUtf8("KSAN\u2013KSLC  1:59"));
+    EXPECT_EQ(m.longestAirplane(), QString::fromUtf8("777-300ER \u00b7 N916SX"));
+}
+
+TEST(FleetModel, LogbookEmpty) {
+    FleetModel m(FleetState{});
+    const QVariantList rows = m.logbookRows();
+    ASSERT_EQ(rows.size(), 3);
+    const char* labels[] = {"737", "777", "Total"};
+    for (int i = 0; i < 3; ++i) {
+        const QVariantMap r = rows[i].toMap();
+        EXPECT_EQ(r["label"].toString(), labels[i]);
+        EXPECT_EQ(r["flights"].toString(), "0");
+        EXPECT_EQ(r["hours"].toString(), "0.0");
+        EXPECT_EQ(r["average"].toString(), QString::fromUtf8("\u2014"));
+    }
+    EXPECT_EQ(m.longestRoute(), "");
+    EXPECT_EQ(m.longestAirplane(), "");
+}
+
 TEST(FleetModel, TitleLeadsWithLayoutInLeaseOrder) {
     FleetModel m(sampleFleetState());
     EXPECT_EQ(role(m, 0, "registration").toString(), "N814SX");  // leased first

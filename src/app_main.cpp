@@ -549,6 +549,7 @@ int main(int argc, char* argv[]) {
         s.airplanes = airline.airplanes();
         s.notices = toQStringList(airline.notices());
         s.hoursFlown = airline.hoursFlown();
+        s.logbook = airline.logbook();
         s.cashCents = airline.cash();
         s.airlineName = QString::fromStdString(airline.airlineName());
         s.airlineCode = airlineIcao;

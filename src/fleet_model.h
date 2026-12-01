@@ -17,6 +17,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include "airline_queries.h"
+#include "logbook.h"
 #include "money.h"
 
 // Everything the Fleet screen shows, from the airline session and the planned flight.
@@ -24,6 +25,7 @@ struct FleetState {
     std::vector<blocktime::AirplaneView> airplanes;  // returned ones are left out of the cards
     QStringList notices;
     double hoursFlown = 0;
+    blocktime::Logbook logbook = blocktime::emptyLogbook();  // D-293
     blocktime::Cents cashCents = 0;
     QString airlineName, airlineCode, callsign;
     QString plannedRegistration;  // the airplane with the planned or in-progress flight; "" for none
@@ -46,6 +48,10 @@ class FleetModel : public QAbstractListModel {
     Q_PROPERTY(QVariantList lockedSlotHours READ lockedSlotHours NOTIFY changed)
     Q_PROPERTY(QString hoursText READ hoursText NOTIFY changed)
     Q_PROPERTY(QString cashText READ cashText NOTIFY changed)
+    // The pilot logbook (D-293, D-299): rows 737, 777, Total, each {label, flights, hours, average} as text.
+    Q_PROPERTY(QVariantList logbookRows READ logbookRows NOTIFY changed)
+    Q_PROPERTY(QString longestRoute READ longestRoute NOTIFY changed)        // "KSAN–KSLC  1:59"; "" with no flights
+    Q_PROPERTY(QString longestAirplane READ longestAirplane NOTIFY changed)  // "777-300ER · N916SX"; "" with none
     Q_PROPERTY(QStringList notices READ notices NOTIFY changed)
 
 public:
@@ -73,6 +79,9 @@ public:
     QVariantList lockedSlotHours() const;
     QString hoursText() const;
     QString cashText() const;
+    QVariantList logbookRows() const;
+    QString longestRoute() const;
+    QString longestAirplane() const;
     QStringList notices() const { return state_.notices; }
     QString plannedRegistration() const { return state_.plannedRegistration; }
     QString plannedLeg() const { return state_.plannedLeg; }

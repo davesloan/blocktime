@@ -95,6 +95,23 @@ TEST_F(AirlineSessionTest, FreshStartHasTheAirlineAndNoAirplanes) {
     EXPECT_EQ(session.catalog().types.size(), 7u);
 }
 
+TEST_F(AirlineSessionTest, LogbookFromTheDatabase) {
+    copyConfig();
+    importKbfi();
+    AirlineSession session = AirlineSession::start(paths_, d(2026, 11, 22));
+    EXPECT_EQ(session.logbook().total.flights, 0);
+    leaseOne(session);
+    ASSERT_TRUE(session.database()->exec(
+        "INSERT INTO flight (log_flight_id, airplane_id, flight_number, kind, origin_airport_id,"
+        " planned_destination_airport_id, arrival_airport_id, cargo_lb, fuel_price_cents_per_100lb, planned_at,"
+        " block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb)"
+        " SELECT 'a', airplane_id, '1', 'vip', 1, 1, 1, 0, 4100, '2026-11-23T00:00:00Z',"
+        " '2026-11-23T01:00:00Z', '2026-11-23T03:00:00Z', 0, 20000, 5000 FROM airplane"));
+    const Logbook book = session.logbook();
+    EXPECT_EQ(book.total.flights, 1);
+    EXPECT_EQ(book.families[0].blockSeconds, 7200);
+}
+
 TEST_F(AirlineSessionTest, MissingConfigIsANotice) {
     importKbfi();
     AirlineSession session = AirlineSession::start(paths_, d(2026, 11, 22));

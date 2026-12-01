@@ -93,6 +93,10 @@ Cents AirlineSession::cash() { return db_ ? cashCents(*db_) : 0; }
 
 double AirlineSession::hoursFlown() { return db_ ? blocktime::hoursFlown(*db_).value_or(0.0) : 0.0; }
 
+Logbook AirlineSession::logbook() {
+    return db_ ? readLogbook(*db_).value_or(emptyLogbook()) : emptyLogbook();
+}
+
 std::string AirlineSession::airlineName() const { return config_ ? config_->identity.name : std::string(); }
 
 std::string AirlineSession::airlineIcao() const { return config_ ? config_->identity.icaoCode : std::string(); }

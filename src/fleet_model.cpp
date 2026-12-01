@@ -102,3 +102,29 @@ QString FleetModel::hoursText() const { return QString::fromStdString(std::forma
 
 QString FleetModel::cashText() const { return QString::fromStdString(blocktime::formatMoneyFull(state_.cashCents)); }
 
+QVariantList FleetModel::logbookRows() const {
+    const auto row = [](const QString& label, const blocktime::LogbookRow& r) {
+        return QVariantMap{{"label", label},
+                           {"flights", QString::number(r.flights)},
+                           {"hours", QString::fromStdString(blocktime::logbookHours(r.blockSeconds))},
+                           {"average", QString::fromStdString(blocktime::logbookAverage(r))}};
+    };
+    QVariantList out;
+    for (const blocktime::LogbookRow& r : state_.logbook.families) out.append(row(QString::fromStdString(r.family), r));
+    out.append(row(QStringLiteral("Total"), state_.logbook.total));
+    return out;
+}
+
+QString FleetModel::longestRoute() const {
+    const auto& l = state_.logbook.longest;
+    if (!l) return {};
+    return QString::fromStdString(std::format("{}–{}  {}", l->originIcao, l->arrivalIcao,
+                                              blocktime::logbookBlockTime(l->blockSeconds)));
+}
+
+QString FleetModel::longestAirplane() const {
+    const auto& l = state_.logbook.longest;
+    if (!l) return {};
+    return QString::fromStdString(std::format("{} · {}", l->typeCode, l->registration));
+}
+
