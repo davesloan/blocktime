@@ -743,7 +743,7 @@ std::string liveIn() {
                                     R"("block_time_s":10236})");
 }
 
-class LiveFlight : public TempLog {
+class YourFlightRig : public TempLog {
 protected:
     void SetUp() override {
         TempLog::SetUp();
@@ -807,7 +807,7 @@ protected:
 
 }  // namespace
 
-TEST_F(LiveFlight, ReloadSetsTheTarget) {
+TEST_F(YourFlightRig, ReloadSetsTheTarget) {
     auto m = model();
     const auto t = target_.get();
     ASSERT_TRUE(t.has_value());
@@ -823,7 +823,7 @@ TEST_F(LiveFlight, ReloadSetsTheTarget) {
     EXPECT_FALSE(target_.get().has_value());
 }
 
-TEST_F(LiveFlight, NotRecordingTexts) {
+TEST_F(YourFlightRig, NotRecordingTexts) {
     auto m = model();
     EXPECT_EQ(m->notRecording(), "");  // no answer from the recorder yet
     bridge_.applyConnection(ConnectionState::Connected);
@@ -868,7 +868,7 @@ TEST_F(LiveFlight, NotRecordingTexts) {
     EXPECT_EQ(m->notRecording(), "");
 }
 
-TEST_F(LiveFlight, NoPlannedFlightText) {
+TEST_F(YourFlightRig, NoPlannedFlightText) {
     std::string error;
     ASSERT_TRUE(cancelPlannedFlight(db_, &error)) << error;
     auto m = model();
@@ -879,7 +879,7 @@ TEST_F(LiveFlight, NoPlannedFlightText) {
     EXPECT_EQ(m->notRecording(), "Not recording: no flight is planned. Plan one from Fleet.");
 }
 
-TEST_F(LiveFlight, SettlesOnBlockIn) {
+TEST_F(YourFlightRig, SettlesOnBlockIn) {
     auto m = model();
     int settled = 0;
     QObject::connect(m.get(), &YourFlightModel::settled, [&] { ++settled; });
@@ -900,7 +900,7 @@ TEST_F(LiveFlight, SettlesOnBlockIn) {
     EXPECT_EQ(m->notice(), "");
 }
 
-TEST_F(LiveFlight, SettlesAtStartup) {
+TEST_F(YourFlightRig, SettlesAtStartup) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     int settled = 0;
@@ -920,7 +920,7 @@ TEST_F(LiveFlight, SettlesAtStartup) {
 
 // Review 1.2: a block in whose log line was held (D-049) leaves the flight flown but not settled. It can't be
 // cancelled, Live says why, and the minute tick settles it once the line is in the log.
-TEST_F(LiveFlight, HeldBlockInWaitsToSettleAndCantBeCancelled) {
+TEST_F(YourFlightRig, HeldBlockInWaitsToSettleAndCantBeCancelled) {
     auto m = model();
     int settled = 0;
     QObject::connect(m.get(), &YourFlightModel::settled, [&] { ++settled; });
@@ -945,7 +945,7 @@ TEST_F(LiveFlight, HeldBlockInWaitsToSettleAndCantBeCancelled) {
 }
 
 // Review 1.2: whatever kept it from settling, a flight the log shows flown is never cancelled.
-TEST_F(LiveFlight, FlownFlightInTheLogCantBeCancelled) {
+TEST_F(YourFlightRig, FlownFlightInTheLogCantBeCancelled) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->cancelFlight();
@@ -953,7 +953,7 @@ TEST_F(LiveFlight, FlownFlightInTheLogCantBeCancelled) {
     EXPECT_TRUE(m->message().contains("flown")) << m->message().toStdString();
 }
 
-TEST_F(LiveFlight, NothingFlownIsNotPending) {
+TEST_F(YourFlightRig, NothingFlownIsNotPending) {
     auto m = model();
     m->checkFlown();
     EXPECT_EQ(m->notice(), "");
@@ -961,7 +961,7 @@ TEST_F(LiveFlight, NothingFlownIsNotPending) {
     EXPECT_FALSE(m->hasFlight());
 }
 
-TEST_F(LiveFlight, InterruptedKeepsThePlanWithANotice) {
+TEST_F(YourFlightRig, InterruptedKeepsThePlanWithANotice) {
     auto m = model();
     write({liveOut(plannedId_), liveLine("flight_interrupted", std::string(R"({"flight_id":")") + kLiveOut +
                                                                    R"(","reason":"sim_stopped"})")});
@@ -975,7 +975,7 @@ TEST_F(LiveFlight, InterruptedKeepsThePlanWithANotice) {
     EXPECT_TRUE(target_.get().has_value());
 }
 
-TEST_F(LiveFlight, TurnaroundAsksForNewFlight) {
+TEST_F(YourFlightRig, TurnaroundAsksForNewFlight) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -987,7 +987,7 @@ TEST_F(LiveFlight, TurnaroundAsksForNewFlight) {
     EXPECT_EQ(m->summaryFlightId(), "");
 }
 
-TEST_F(LiveFlight, DoneForNowShowsNextLeg) {
+TEST_F(YourFlightRig, DoneForNowShowsNextLeg) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     BlockOut out;
@@ -1000,7 +1000,7 @@ TEST_F(LiveFlight, DoneForNowShowsNextLeg) {
     EXPECT_FALSE(bridge_.showingFlight());
 }
 
-TEST_F(LiveFlight, TurnaroundShowsNextLeg) {
+TEST_F(YourFlightRig, TurnaroundShowsNextLeg) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     BlockOut out;
@@ -1011,7 +1011,7 @@ TEST_F(LiveFlight, TurnaroundShowsNextLeg) {
     EXPECT_FALSE(bridge_.showingFlight());
 }
 
-TEST_F(LiveFlight, DeboardingRecordedWhenItEnds) {
+TEST_F(YourFlightRig, DeboardingRecordedWhenItEnds) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1026,7 +1026,7 @@ TEST_F(LiveFlight, DeboardingRecordedWhenItEnds) {
 }
 
 // D-253: leaving the summary ends the flight's log file.
-TEST_F(LiveFlight, DoneForNowWritesFinished) {
+TEST_F(YourFlightRig, DoneForNowWritesFinished) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1039,7 +1039,7 @@ TEST_F(LiveFlight, DoneForNowWritesFinished) {
     EXPECT_EQ(f[0].data["planned_flight_id"], plannedId_);
 }
 
-TEST_F(LiveFlight, TurnaroundWritesFinished) {
+TEST_F(YourFlightRig, TurnaroundWritesFinished) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1050,7 +1050,7 @@ TEST_F(LiveFlight, TurnaroundWritesFinished) {
 }
 
 // D-253: with deboarding unfinished, the first press only warns; the same button again goes ahead.
-TEST_F(LiveFlight, DeboardingWarnsFirst) {
+TEST_F(YourFlightRig, DeboardingWarnsFirst) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1066,7 +1066,7 @@ TEST_F(LiveFlight, DeboardingWarnsFirst) {
     EXPECT_EQ(m->summaryFlightId(), "");
 }
 
-TEST_F(LiveFlight, WarningIsPerButton) {
+TEST_F(YourFlightRig, WarningIsPerButton) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1079,7 +1079,7 @@ TEST_F(LiveFlight, WarningIsPerButton) {
     EXPECT_EQ(finished().size(), 1u);
 }
 
-TEST_F(LiveFlight, NoWarningWhenDeboardingDone) {
+TEST_F(YourFlightRig, NoWarningWhenDeboardingDone) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1091,7 +1091,7 @@ TEST_F(LiveFlight, NoWarningWhenDeboardingDone) {
 }
 
 // D-260: closing BlockTime on the summary ends the flight's file, so the next start is clean.
-TEST_F(LiveFlight, ClosingOnTheSummaryWritesFinished) {
+TEST_F(YourFlightRig, ClosingOnTheSummaryWritesFinished) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1107,7 +1107,7 @@ TEST_F(LiveFlight, ClosingOnTheSummaryWritesFinished) {
 
 // Before block in the flight carries on in its file at the next start (a planned flight, Start Recording pressed or
 // not); after Done for now its file is already closed.
-TEST_F(LiveFlight, ClosingWithoutTheSummaryWritesNothing) {
+TEST_F(YourFlightRig, ClosingWithoutTheSummaryWritesNothing) {
     auto m = model();
     m->appClosing();
     EXPECT_TRUE(finished().empty());
@@ -1119,7 +1119,7 @@ TEST_F(LiveFlight, ClosingWithoutTheSummaryWritesNothing) {
     EXPECT_TRUE(finished().empty());
 }
 
-TEST_F(LiveFlight, DoneForNowClearsTheSummary) {
+TEST_F(YourFlightRig, DoneForNowClearsTheSummary) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1129,7 +1129,7 @@ TEST_F(LiveFlight, DoneForNowClearsTheSummary) {
 
 // --- Flights from the database (D-111) ----------------------------------------------------------------------------
 
-TEST_F(LiveFlight, FlightListTrackFromTheDatabase) {
+TEST_F(YourFlightRig, FlightListTrackFromTheDatabase) {
     write({liveOut(plannedId_), tel("2026-11-22T11:00:00.000Z", 45.0), tel("2026-11-22T12:00:00.000Z", 38.0),
            liveIn()});
     auto m = model();
@@ -1171,7 +1171,7 @@ TEST_F(LiveFlight, FlightListTrackFromTheDatabase) {
 }
 
 // The Replay button (D-175) is greyed, with the reason, once the flight's log is gone.
-TEST_F(LiveFlight, FlightListReplayNote) {
+TEST_F(YourFlightRig, FlightListReplayNote) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1183,7 +1183,7 @@ TEST_F(LiveFlight, FlightListReplayNote) {
     EXPECT_EQ(list.summary(0)["replayNote"].toString(), "The log for 22 Nov is no longer on this PC");
 }
 
-TEST_F(LiveFlight, FlightListShowsADiversion) {
+TEST_F(YourFlightRig, FlightListShowsADiversion) {
     write({liveOut(plannedId_),
            liveLine("block_in", std::string(R"({"flight_id":")") + kLiveOut + R"(","time":")" + kLiveIn +
                                     R"(","lat":47.0,"lon":-120.0,"shutdown_fuel_lb":9400,"block_time_s":10236})")});
@@ -1197,7 +1197,7 @@ TEST_F(LiveFlight, FlightListShowsADiversion) {
     EXPECT_EQ(list.summary(0)["title"].toString(), QString::fromUtf8("XLY8 · KBFI → KSHT (planned KSAN)"));
 }
 
-TEST_F(LiveFlight, FlightListWithoutATrackShowsTheTwoAirports) {
+TEST_F(YourFlightRig, FlightListWithoutATrackShowsTheTwoAirports) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1212,14 +1212,14 @@ TEST_F(LiveFlight, FlightListWithoutATrackShowsTheTwoAirports) {
     EXPECT_LT(list.data(list.index(0), FlightListModel::DistanceNmRole).toDouble(), 0.0);  // unknown
 }
 
-TEST_F(LiveFlight, FlightListLeavesOutInterruptedFlights) {
+TEST_F(YourFlightRig, FlightListLeavesOutInterruptedFlights) {
     write({liveOut(plannedId_), interrupted(kLiveOut, "2026-11-22T10:40:00.000Z", "sim_stopped")});
     FlightListModel list(db_, dir_, "XLY");
     list.reload();
     EXPECT_EQ(list.count(), 0);
 }
 
-TEST_F(LiveFlight, FlightListReloadTellsTheMaps) {
+TEST_F(YourFlightRig, FlightListReloadTellsTheMaps) {
     write({liveOut(plannedId_), tel("2026-11-22T11:00:00.000Z", 45.0), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1247,7 +1247,7 @@ TelemetrySample brake(bool set) {
 
 }  // namespace
 
-TEST_F(LiveFlight, RefusedReleaseNeedsANewRelease) {  // review finding 1
+TEST_F(YourFlightRig, RefusedReleaseNeedsANewRelease) {  // review finding 1
     auto m = model();
     bridge_.applyConnection(ConnectionState::Connected);
     bridge_.applySample(brake(false));
@@ -1268,7 +1268,7 @@ TEST_F(LiveFlight, RefusedReleaseNeedsANewRelease) {  // review finding 1
     EXPECT_EQ(m->notRecording(), "");
 }
 
-TEST_F(LiveFlight, UnreadableRatesDontSettle) {  // review finding 2
+TEST_F(YourFlightRig, UnreadableRatesDontSettle) {  // review finding 2
     write({liveOut(plannedId_), liveIn()});
     YourFlightModel m(db_, bridge_, target_, events_, dir_, dir_ / "no-rates.yaml");
     int settled = 0;
@@ -1281,7 +1281,7 @@ TEST_F(LiveFlight, UnreadableRatesDontSettle) {  // review finding 2
     EXPECT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << "still there to settle later: " << error;
 }
 
-TEST_F(LiveFlight, CancelWhileFlyingKeepsThePlan) {  // review finding 4
+TEST_F(YourFlightRig, CancelWhileFlyingKeepsThePlan) {  // review finding 4
     auto m = model();
     BlockOut out;
     out.flightId = kLiveOut;
@@ -1291,7 +1291,7 @@ TEST_F(LiveFlight, CancelWhileFlyingKeepsThePlan) {  // review finding 4
     EXPECT_EQ(m->stageText(), "flying");
 }
 
-TEST_F(LiveFlight, NoBannerOverTheSummary) {  // review finding 6
+TEST_F(YourFlightRig, NoBannerOverTheSummary) {  // review finding 6
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1952,7 +1952,7 @@ TEST(FlightWatcher, GateStopsAtBlockIn) {
 }
 
 
-TEST_F(LiveFlight, SummaryNamesTheParkedSpot) {
+TEST_F(YourFlightRig, SummaryNamesTheParkedSpot) {
     write({liveOut(plannedId_),
            liveLine("block_in", std::string(R"({"flight_id":")") + kLiveOut + R"(","time":")" + kLiveIn +
                                     R"(","lat":32.7336,"lon":-117.19,"shutdown_fuel_lb":9400,"block_time_s":10236,)"
@@ -2013,10 +2013,10 @@ const char* kGoodAnswer = R"({"model":"claude-opus-5-5","stop_reason":"end_turn"
     "text":"{\"summary\":\"A tidy flight.\",\"work_on\":[\"Beacon first\"],\"landing\":\"Firm.\",\"atc\":\"\"}"}]})";
 
 // The KLAS-KSAN fixture settled as the planned flight: a measured flight with no review.
-class Debrief : public LiveFlight {
+class Debrief : public YourFlightRig {
 protected:
     void SetUp() override {
-        LiveFlight::SetUp();
+        YourFlightRig::SetUp();
         test::copyFixtureAs(test::kKlasKsanDir, dir_, plannedId_);
         std::string error;
         ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
@@ -4297,7 +4297,7 @@ TEST_F(Dispatch, BrokenRatesBlockOutStoresNothing) {
 }
 
 // Review (milestone 16) Important 2: Fleet's Fly while the last flight's summary shows opens the form.
-TEST_F(LiveFlight, FlyClearsTheSummary) {
+TEST_F(YourFlightRig, FlyClearsTheSummary) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -4322,7 +4322,7 @@ QVariantMap rowWithId(const QVariantList& rows, const QString& id) {
 
 }  // namespace
 
-TEST_F(LiveFlight, SummaryHasReadoutsProgressAndMilestones) {
+TEST_F(YourFlightRig, SummaryHasReadoutsProgressAndMilestones) {
     write({liveOut(plannedId_), tel("2026-11-22T11:00:00.000Z", 45.0), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -4346,7 +4346,7 @@ TEST_F(LiveFlight, SummaryHasReadoutsProgressAndMilestones) {
     EXPECT_EQ(s["milestones"].toStringList(), QStringList{"First arrival at KSAN"});
 }
 
-TEST_F(LiveFlight, SummaryMoneyRowsCarryTags) {
+TEST_F(YourFlightRig, SummaryMoneyRowsCarryTags) {
     // Accepted at the plan's 2:50 block; flown 10,236 s, so maintenance ($300 / h) costs $5 more.
     // A VIP flight with fares, the profit in the ring's centre.
     const PlannedFlightView v = *currentPlannedFlight(db_);
@@ -4374,7 +4374,7 @@ TEST_F(LiveFlight, SummaryMoneyRowsCarryTags) {
     EXPECT_TRUE(money["hint"].toString().contains("amber"));
 }
 
-TEST_F(LiveFlight, SummaryOldFlightNoTags) {
+TEST_F(YourFlightRig, SummaryOldFlightNoTags) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -4387,7 +4387,7 @@ TEST_F(LiveFlight, SummaryOldFlightNoTags) {
     EXPECT_FALSE(money["hint"].toString().contains("amber"));
 }
 
-TEST_F(LiveFlight, DebriefStagesHoldTheirChecks) {
+TEST_F(YourFlightRig, DebriefStagesHoldTheirChecks) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -4411,7 +4411,7 @@ TEST_F(LiveFlight, DebriefStagesHoldTheirChecks) {
     EXPECT_FALSE(d["breakdownText"].toString().isEmpty());
 }
 
-TEST_F(LiveFlight, DebriefLandingDrawing) {
+TEST_F(YourFlightRig, DebriefLandingDrawing) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -4465,7 +4465,7 @@ TEST_F(LiveFlight, DebriefLandingDrawing) {
     EXPECT_EQ(landing["runwayText"].toString(), "RUNWAY 27");
 }
 
-TEST_F(LiveFlight, TrackRunsByBand) {
+TEST_F(YourFlightRig, TrackRunsByBand) {
     write({liveOut(plannedId_), tel("2026-11-22T11:00:00.000Z", 45.0), tel("2026-11-22T12:00:00.000Z", 38.0),
            liveIn()});
     auto m = model();
@@ -4484,7 +4484,7 @@ TEST_F(LiveFlight, TrackRunsByBand) {
     EXPECT_TRUE(list.trackRuns(5).isEmpty());
 }
 
-TEST_F(LiveFlight, UnmeasuredFlightScoreCard) {
+TEST_F(YourFlightRig, UnmeasuredFlightScoreCard) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
