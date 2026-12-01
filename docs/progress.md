@@ -22,6 +22,20 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-01 — Fix step 4 decided: all three, with shape-aware thinning (D-300)
+
+**Done:**
+- The logbook's split bar now rounds its ends like the Next slot bar (a5180e0).
+- Dave chose to build fix step 4 in full before milestone 19 (D-300): the `flight_track_point` table with a backfill
+  from the logs (review 2.3), `LiveFlight` (3.3) and the `Recorder::run` split with a re-record test (3.5). Tracks
+  are thinned by shape (Douglas–Peucker, about 10 m) with 2,000 points as a cap, replacing D-060's every-Nth thinning.
+- Measured for the decision: a 1:26 flight's log is about 4.5 MB with about 5,000 position samples; today's thinning
+  kept 1,411 points and the map looked the same as the full log. A 10-hour flight would keep a taxi point only every
+  ~150 m.
+
+**Next step:** a new session (D-121) writes fix step 4's plan in writing-plans' format (D-279) from review sections
+2.3, 3.3 and 3.5 (`docs/reviews/2026-11-27-technical-review.md`) and D-300, then builds it. Milestone 19 follows.
+
 ## 2026-11-30 — Milestone 18b built: the pilot logbook (0.23.0)
 
 **Done** (plan `docs/plans/2026-11-30-milestone-18b-logbook.md`, D-293, D-299):

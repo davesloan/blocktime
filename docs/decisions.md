@@ -5023,3 +5023,24 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   pilot's logbook would note; the Total from summed seconds keeps it equal to the hours that open slots.
 - Alternatives considered: deliveries left out; night hours; airports visited; the longest by distance; the Total
   as the sum of the rounded rows.
+
+## D-300 — Fix step 4 in full before Journeys: tracks in the database, thinned by shape
+- Date: 2026-12-01
+- Status: Accepted
+- Decided by: Dave + Claude
+- Area: data, app, recorder
+- Decision: Fix step 4 is built in full before milestone 19 (Journeys): the tracks table with a backfill from the
+  logs (review 2.3), the `LiveFlight` object (3.3) and the `Recorder::run` split with a re-record test (3.5).
+  - Dave: the tracks table is built even though 16b's reading of every flight file took away the grey maps.
+  - The track is thinned by shape (Douglas–Peucker) instead of keeping every Nth point: a point stays when dropping it
+    would move the line more than a tolerance (about 10 m, settled in the plan), with 2,000 points kept only as a
+    safety cap. The same thinning serves the Flights map and the stored rows.
+  - The logs stay the full record (D-008, D-224). Settling, crash recovery, the debrief, Replay, audits and the
+    backfill keep reading them; the Flights and Journeys maps read the table.
+- Why: Dave: "I think its better to do it now while it's early still than have to cram it into the code later after
+  more is built." Flights re-reads every log at each start (about 4.5 MB a flight), which grows with every flight.
+  Every-Nth thinning spends points evenly, so a 10-hour flight would keep a taxi point only every ~150 m and cut the
+  taxiway corners; shape-aware thinning keeps the turns and drops points on straight legs.
+- Alternatives considered: dropping the tracks table (Claude's first recommendation); building it only when startup
+  got slow; keeping every-Nth thinning; 2,000 points as the target rather than a cap (D-060 picked it as a round
+  number, never measured).
