@@ -22,6 +22,49 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-01 — Fix step 4 built: tracks in the database, LiveFlight, the recorder split (0.24.0)
+
+**Done** (plan `docs/plans/2026-12-01-fix-step-4-journeys-groundwork.md`, D-300, D-301):
+- **Tracks in the database** (review 2.3): migration 17 (`flight_track`, `flight_track_point`, `docs/database.md`).
+  Settling stores the track behind its own savepoint; a startup backfill (in `app_main.cpp`, before Flights loads)
+  fills flights settled earlier from their logs. Tracks are thinned by shape (`flight_track.cpp`: Douglas–Peucker at
+  10 m; the ends, the highest point and both sides of each altitude-band change kept; 2,000 points at most). Flights
+  reads tracks from the database; `flight_history.*` and the worker thread that re-read every log at startup are gone.
+- **One LiveFlight** (review 3.3, 3.1's duplication): `live_flight.h` holds the flight on show, its times, phase, route
+  progress, plan timeline, pre-flight log and predictions. `RecorderBridge` feeds it before every signal and follows
+  one flight source; the header, Pre-Flight and in-flight models read it, and no model reads another
+  (`docs/dashboard.md`, last section).
+- **The recorder split** (review 3.5): `EventSink` (the durability rules), `FlightSession` (the detectors, tracker and
+  monitors) and `RecorderObserver` in `blocktime-core`; `Recorder::run` is the log, the connection and the loop
+  (`docs/recorder.md`, "Inside the recorder").
+- Code review (fresh reviewer): no Critical. Fixed from it: D-301 amended with the build-time choices; a test for a
+  track that can't be written while settling (the money still settles, the reason goes to errors.log); the real-data
+  test refuses Dave's own folder.
+
+**Working / verified:**
+- Both presets build with no warnings; 1,385 tests pass on each; qmllint only ReplayBar's old info line.
+- On a copy of Dave's data (0.23.0): the backfill gave all 13 flights a track in 1.5 s, 98–377 points each
+  (KSFO–KLAS: 249, against 1,411 under the old thinning); drawn over the full log it matches at 1.5 km scale.
+- Release grab of Flights: v0.24.0, the stored track in its colours, "FL350 · 703 nm". Debug `--demo` grab of Live
+  reads as before (progress, distance, arrival, On time).
+- Two of Dave's logged flights (KSAN–KSJC, KBFI–KPDX) re-recorded through `FlightSession` give the same block out,
+  block in and every phase in order as logged.
+
+**Unverified or broken:**
+- Not run in the sim (no new SimVar or SDK field, D-174). On Dave's next flight he should see:
+  1. At startup of 0.24.0: Flights' maps as before (the backfill runs once, about 1.5 s, before the window).
+  2. In flight: the header's route progress, arrival estimate and On time/Early/Delayed, and the in-flight panel's TOC,
+     TOD and landing estimates ticking as before.
+  3. After Settle Up: the new flight on Flights with its map and "FL… · N nm" on the summary at once.
+  4. `errors.log`: no "without its track" or "Backfilling tracks" lines.
+
+**Deferred minors** (from the review): the backfill counts a flight whose track had under two points and re-reads its
+log each start; a flight whose log isn't found makes each start scan older flight files; nothing warns if a Live model
+is built on a different flight source; Flights re-reads a track on each map call (no cache); `TrackPoint` lives in a
+header that pulls in the database headers.
+
+**Next step:** a new session plans milestone 19, Journeys (design.md §16, D-298), starting with its brainstorm.
+
 ## 2026-12-01 — Fix step 4 decided: all three, with shape-aware thinning (D-300)
 
 **Done:**

@@ -1404,3 +1404,24 @@ TEST_F(Settlement, SettlesWithoutATrack) {
     EXPECT_EQ(count("flight_track"), 0);
     EXPECT_FALSE(readFlightTrack(db_, kOut).has_value());
 }
+
+// Review Focus 5: a track that can't be written rolls back to its savepoint; the flight and its money still settle,
+// and the reason goes to errors.log (the startup backfill tries the track again).
+TEST_F(Settlement, SettlesWhenTheTrackCantBeWritten) {
+    const auto id = planDelivery();
+    writeLog({blockOut(kOut, id, 20000), telemetryAt(46.0, -122.302, 20000), telemetryAt(40.0, -120.0, 30000),
+              blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
+    ASSERT_TRUE(db_.exec("CREATE TRIGGER no_points BEFORE INSERT ON flight_track_point"
+                         " BEGIN SELECT RAISE(ABORT, 'no points today'); END"));
+    std::string error;
+    ::testing::internal::CaptureStderr();
+    const auto settled = settleIfFlown(db_, dir_, Rates{}, &error);
+    const std::string logged = ::testing::internal::GetCapturedStderr();
+    ASSERT_TRUE(settled.has_value()) << error;
+    EXPECT_EQ(count("flight"), 1);
+    EXPECT_GT(count("ledger_line"), 0);
+    EXPECT_EQ(count("flight_phase"), 1);  // the rest of the flight committed with it
+    EXPECT_EQ(count("flight_track"), 0);  // the savepoint took the track row back too
+    EXPECT_EQ(count("planned_flight"), 0);
+    EXPECT_NE(logged.find("no points today"), std::string::npos) << logged;
+}

@@ -5070,6 +5070,20 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   - Claude, while building (Task 5): the backfill runs once at startup in `app_main.cpp`, just before Flights first
     reads its rows, not in `SettlementCoordinator::check`: the list reads each flight's distance with its row, so the
     tracks must be there first.
+  - Claude, while building (Tasks 1-12), changing or adding to the calls above:
+    - **The highest point is also kept** when thinning: the map's bands are shares of the highest point, so dropping it
+      would recolour the whole line. A track under two points is stored as no track (one point can't be drawn).
+    - **The bridge follows one source** set with `RecorderBridge::setFlightSource`, which each Live model calls from its
+      constructor (setting the same one again does nothing), instead of `FlightSource`'s base constructor connecting
+      itself: in `--demo` the demo flight and the planned flight share one bridge, and both forwarding views would
+      overwrite the demo flight. The models refresh on the bridge's `plannedFlightChanged`, sent after LiveFlight has
+      the view.
+    - **LiveFlight's predictions use its own phase** (from `phase_changed`) and fuel (from samples) rather than the
+      bridge's `FlightStages` phase and fuel: `predict` only tests for cruise, and both are cleared at block out.
+    - **The in-flight panel re-checks the predictions on its own 1 s timer** while a flight is open, in place of the
+      header's tick it used to follow, and **keeps its own display key** (planning time and origin) for restarting its
+      lamps, gauge face and ATC card, so a re-imported plan doesn't blank the lamps' cockpit state.
+    - A track that can't be written while settling goes to errors.log, and the startup backfill tries it again.
 - Why: the smallest designs that answer review 2.3, 3.3 and 3.5 without changing behaviour Dave sees, apart from
   the thinner tracks; a separate track row keeps "no track" distinct from "no points" without NULLs.
 - Alternatives considered: points only, with distance computed from the thinned points; the backfill as a migration

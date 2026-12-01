@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cmath>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <vector>
 
@@ -270,6 +271,8 @@ std::optional<SettledFlight> settleFlight(db::Database& db, const PlannedFlightV
     if (const auto track = readFlownTrack(flown.lines, flown.logFlightId);
         track && db.exec("SAVEPOINT track", &message)) {
         if (!writeFlightTrack(db, flightId, *track, &message)) {
+            // errors.log (D-067); the startup backfill tries the track again.
+            std::cerr << "Settled " << flown.logFlightId << " without its track: " << message << std::endl;
             if (db.inTransaction() && !db.exec("ROLLBACK TO track", &message)) return fail(message);
         }
         if (db.inTransaction() && !db.exec("RELEASE track", &message)) return fail(message);

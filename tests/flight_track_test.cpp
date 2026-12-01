@@ -18,6 +18,7 @@
 #include <nlohmann/json.hpp>
 
 #include "airline_db.h"
+#include "data_dir.h"
 #include "flight_events.h"
 #include "geo.h"
 #include "log_fixture.h"
@@ -301,6 +302,10 @@ TEST(FlightTrackRealData, BackfillACopy) {
         std::free(env);
     }
     if (dir.empty()) GTEST_SKIP() << "BLOCKTIME_REAL_DATA_DIR not set";
+    // It migrates and writes the database, so never Dave's own folder (D-226): a copy only.
+    std::error_code ec;
+    const bool real = std::filesystem::equivalent(dir, realDataDir(), ec);
+    ASSERT_TRUE(!ec && !real) << "point it at an existing copy, not " << dir;
     auto opened = openAirlineDatabase(dir / "blocktime.db");
     ASSERT_TRUE(opened.db.has_value()) << opened.error;
     db::Database& db = *opened.db;
