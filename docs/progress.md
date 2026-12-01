@@ -22,6 +22,28 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-30 — Milestone 18b planned: the pilot logbook
+
+**Done:**
+- Dave first asked for milestone 19's plan, then switched to 18b, which comes first. His answers on Journeys are
+  recorded for milestone 19's brainstorm (D-298): their own screen, legs added as he goes, and a journey is a loop that
+  ends back at its first origin. design.md §16 and the roadmap note it; D-144's planning form is superseded.
+- 18b's brief brainstorm (D-299): D-293's Flights, Hours and Avg Block Time by family and in total, plus the longest
+  flight. Every flight Dave flew himself counts, flown deliveries included.
+- The plan: `docs/plans/2026-11-30-milestone-18b-logbook.md` (5 tasks, version 0.23.0). Task 1 is a mockup with three
+  layouts (a table, family lines, stat tiles) that stops for Dave's pick. No schema change.
+- Dave's airline today (read-only query): 737 9 flights / 11.7 h / avg 1:18; 777 4 / 6.7 / 1:41; Total 13 / 18.4 /
+  1:25; longest KSAN–KSLC 1:59 on N916SX.
+
+**Waiting on Dave:** review the plan and Claude's calls in D-299 (Proposed): the longest by block time, shown with
+where it parked; hours in tenths, averages in h:mm; the Total replaces "Hours flown"; no per-airplane logbook.
+
+**Still open from the roadmap:** fix step 4 (tracks table, `LiveFlight`, the `Recorder::run` split) is listed before
+milestone 19. Since 16b, Flights reads every flight file, so the tracks table may not be needed; decide before
+planning 19.
+
+**Next step:** a new session builds 18b from the plan (D-121), starting with the mockup.
+
 ## 2026-11-30 — Milestone 18 closed (0.22.3)
 
 **Done:** Dave flew a test flight on the latest build (0.22.3: milestone 18's money, the seat-belt announcement and the

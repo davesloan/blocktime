@@ -287,12 +287,13 @@ its own plan in `docs/plans/` first.
 
    The flights-per-month setting is dropped (D-291). Version 0.22.0.
 
-   **Milestone 18b — the pilot logbook** (D-293). Flights, hours by family (737, 777) and Avg Block Time, computed
+   **Milestone 18b — the pilot logbook** (D-293, D-299; plan `docs/plans/2026-11-30-milestone-18b-logbook.md`). Flights, hours by family (737, 777), Avg Block Time and the longest flight, computed
    from the flight table and shown on Fleet's character sheet. It starts with a brief brainstorm with mockups.
    Nothing is unlocked by it yet (slots by flights as well as hours is an option to weigh).
 7. **Fix step 4 — groundwork for Journeys.** Tracks in the database with a backfill (2.3), the `LiveFlight` object
    (3.3), the `Recorder::run` split with a re-record test (3.5).
-8. **Milestone 19 — Journeys** (design.md §16), without the Flight Board.
+8. **Milestone 19 — Journeys** (design.md §16), without the Flight Board. Journeys are loops built a leg at a time,
+   on their own screen (D-298); the rest is for its brainstorm.
 9. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
    settings screen and the MCP server for Claude (D-186), timing open.
 

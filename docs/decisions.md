@@ -2141,7 +2141,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-144 — Flight Board and Journeys, after the MVP
 - Date: 2026-11-24
-- Status: Accepted (marked parts approved by Dave on 2026-11-28)
+- Status: Accepted (marked parts approved by Dave on 2026-11-28); the journeys' planning form and one-way legs superseded by D-298
 - Decided by: Dave + Claude
 - Area: design
 - Decision:
@@ -4979,3 +4979,45 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   which cut the cargo again every time: a dead end.
 - Alternatives considered: checking MTOW and MLW at Dispatch (needs SimBrief's fuel); an "accept anyway" that keeps
   the rolled cargo (paid for freight not flown); taking fewer passengers the same way (Dave: still refuse).
+
+## D-298 — Journeys are loops built as you go, on their own screen
+- Date: 2026-11-30
+- Status: Accepted (Dave's answers while milestone 19's scope was asked about; the rest waits for its brainstorm)
+- Decided by: Dave
+- Area: design
+- Decision: For milestone 19 (Journeys):
+  - Journeys get their own sidebar screen (the list, starting one, each journey's page with its map). The Fleet
+    card's Continue Journey flies the next leg.
+  - A journey's legs aren't planned up front: Dave adds each leg as he goes.
+  - A journey is a loop: it's complete when it returns to its first origin.
+  - Anything extra in money (a bonus, a cost to start, D-290's money sponge) is decided in the brainstorm, not now.
+  Supersedes D-144's planning form (Origin, Destination, Direct distance; five rows, "Add more legs...") and its
+  "one-way sequence of legs ... with an end". D-144's pausing, resuming with any airplane, and the journey map stay
+  until the brainstorm says otherwise.
+- Why: Dave: "instead of planning out all the legs of a journey, you create as you go. it's complete when you return
+  to the first origin airport. journeys have to be loops."
+- Alternatives considered: D-144's planned sequence of legs on a form; journeys reached from inside Fleet.
+
+## D-299 — The pilot logbook's contents and Claude's calls in milestone 18b's plan
+- Date: 2026-11-30
+- Status: Proposed (Dave's answers marked; Claude's calls await his review of the plan)
+- Decided by: Dave + Claude
+- Area: app, design
+- Decision: Adds to D-293.
+  - Dave: the logbook shows Flights, Hours and Avg Block Time per family (737, 777) and in total, **plus the longest
+    flight**.
+  - Dave: it holds every flight he flew himself, flown deliveries included. Instant deliveries aren't flights and
+    don't count; background flights (later) won't either.
+  - Claude: the longest is by block time, shown with the airport it parked at (a diversion shows where it went); a
+    tie goes to the earlier flight.
+  - Claude: hours in tenths; average block and longest as h:mm, minutes rounded to the nearest; "—" for an average
+    with no flights. Each row is formatted from its own seconds and the Total from the summed seconds, which equal
+    the slot hours.
+  - Claude: both family rows always show, 737 first, even at zero. The Total replaces Fleet's "Hours flown" line.
+  - Claude: no per-airplane logbook (the aircraft screen already shows each plane's flights and hours).
+  - Claude: the layout is Dave's pick from a mockup (`docs/mockups/m18b-logbook.html`: a table, family lines or stat
+    tiles). Version 0.23.0. Plan: `docs/plans/2026-11-30-milestone-18b-logbook.md`.
+- Why: Dave: "The logbook should have every flight I've flown myself." The longest flight by block time is what a
+  pilot's logbook would note; the Total from summed seconds keeps it equal to the hours that open slots.
+- Alternatives considered: deliveries left out; night hours; airports visited; the longest by distance; the Total
+  as the sum of the rounded rows.
