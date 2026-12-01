@@ -99,6 +99,7 @@ void RecorderBridge::applyConnection(ConnectionState state) {
 }
 
 void RecorderBridge::applySample(const TelemetrySample& s) {
+    live_.onSample(s, now());
     lastSample_ = s;
     hasSample_ = true;
     altitudeFt_ = s.indicatedAltitudeFt;
@@ -133,6 +134,7 @@ void RecorderBridge::showNextLeg() {
 }
 
 void RecorderBridge::applyBlockEvent(const BlockEvent& event) {
+    live_.onBlockEvent(event);
     const nlohmann::json data = toJson(event);
     std::visit(
         [this, &data](const auto& e) {
@@ -214,7 +216,9 @@ void RecorderBridge::applyFlightEvent(const QString& type, const QVariantMap& da
     // dropped from the screens instead (review 1.6, 3.4). The log already has it.
     try {
         const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(data)).toJson(QJsonDocument::Compact);
-        feedStages(type.toStdString(), nlohmann::json::parse(json.toStdString(), nullptr, false));
+        const nlohmann::json parsed = nlohmann::json::parse(json.toStdString(), nullptr, false);
+        live_.onEvent(type.toStdString(), parsed);
+        feedStages(type.toStdString(), parsed);
         emit stagesChanged();
         emit flightEvent(type, data);  // the in-flight and pre-flight panels read it here, in this call
     } catch (const std::exception& e) {
@@ -225,6 +229,38 @@ void RecorderBridge::applyFlightEvent(const QString& type, const QVariantMap& da
 void RecorderBridge::feedStages(std::string_view type, const nlohmann::json& data) {
     stages_.onEvent(type, data);
     status_.onEvent(type, data);
+}
+
+void RecorderBridge::setFlightSource(FlightSource& source) {
+    if (source_ == &source) return;
+    if (sourceConnection_) disconnect(sourceConnection_);
+    source_ = &source;
+    sourceConnection_ = connect(&source, &FlightSource::changed, this, [this] {
+        if (source_) setPlannedFlight(source_->view(), source_->summaryFlightId());
+    });
+    setPlannedFlight(source.view(), source.summaryFlightId());
+}
+
+void RecorderBridge::setPlannedFlight(std::optional<blocktime::PlannedFlightView> view, const QString& summaryFlightId) {
+    bool settledBefore = false;  // a summary from the database: this run saw none of its block events
+    if (!view && !live_.flight() && !summaryFlightId.isEmpty() && settledLookup_) {
+        view = settledLookup_(summaryFlightId);
+        settledBefore = view.has_value();
+    }
+    if (live_.setFlight(std::move(view), settledBefore)) {
+        blocktime::StatusContext c;
+        const auto& f = live_.flight();
+        c.destinationCity = f->destinationCity;
+        c.departureRunway = f->originRunway;
+        if (f->plan) {
+            c.cruiseAltitudeFt = f->plan->cruiseAltitudeFt;
+            c.transitionAltitudeFt = f->plan->originTransitionAltitudeFt;
+            c.transitionLevelFt = f->plan->destinationTransitionLevelFt;
+            if (c.departureRunway.empty()) c.departureRunway = f->plan->originRunway;
+        }
+        setStatusContext(c);
+    }
+    emit plannedFlightChanged();
 }
 
 void RecorderBridge::setStatusContext(const blocktime::StatusContext& context) {

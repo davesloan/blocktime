@@ -14,14 +14,18 @@
 #include <string>
 
 #include <QDateTime>
+#include <QMetaObject>
 #include <QObject>
+#include <QPointer>
 #include <QString>
 #include <QVariantList>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
 #include "event_feed_model.h"
+#include "flight_source.h"
 #include "flight_stages.h"
+#include "live_flight.h"
 #include "status_lines.h"
 #include "recorder.h"
 
@@ -112,8 +116,19 @@ public:
     QVariantList checklist() const;
     QVariantList pill() const;
     QVariantMap pillMarker() const;
-    // What the status lines need from the flight and its plan (DashboardHeader sets it when the flight changes).
+    // What the status lines need from the flight and its plan (set from the planned flight when it changes).
     void setStatusContext(const blocktime::StatusContext& context);
+
+    // The flight on show (review 3.3, D-301): fed here before any signal, so every model reads the same flight.
+    const blocktime::LiveFlight& live() const { return live_; }
+    // The source of the planned flight that Live follows: the planned flight, or the demo's or the replay's. Setting
+    // the same one again does nothing; a model built on a source sets it, so models and bridge always agree.
+    void setFlightSource(FlightSource& source);
+    // The source's view, or with none a summary: the flight held stays, and at startup a summary is looked up.
+    void setPlannedFlight(std::optional<blocktime::PlannedFlightView> view, const QString& summaryFlightId);
+    // Reads a settled flight's view from the database for a summary shown at startup; none in a demo.
+    using SettledLookup = std::function<std::optional<blocktime::PlannedFlightView>(const QString& logFlightId)>;
+    void setSettledLookup(SettledLookup lookup) { settledLookup_ = std::move(lookup); }
     // The latest sample as the recorder sent it: the header's route progress reads its position.
     const blocktime::TelemetrySample& lastSample() const { return lastSample_; }
     // The recorder's phase code ("cruise"; "" before block out), for the header's flight-level rule.
@@ -172,6 +187,8 @@ signals:
     // Every flight event, after it's applied.
     void flightEvent(const QString& type, const QVariantMap& data);
     void airportLoaded(const QString& icao);
+    // The flight source changed (its view, stage or summary), after live() has it.
+    void plannedFlightChanged();
 
 private:
     std::map<std::string, blocktime::AirportFacilities> airports_;
@@ -205,6 +222,10 @@ private:
     QDateTime blockInTime_;
     // One flight, block or GSX event to both the stages and the status lines.
     void feedStages(std::string_view type, const nlohmann::json& data);
+    blocktime::LiveFlight live_;
+    QPointer<FlightSource> source_;
+    QMetaObject::Connection sourceConnection_;
+    SettledLookup settledLookup_;
 };
 
 // Runs on the recorder thread. Copies what it gets and posts it to the bridge on the GUI thread.

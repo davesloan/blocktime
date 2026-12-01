@@ -2908,6 +2908,75 @@ private:
 
 }  // namespace
 
+// --- LiveFlight in the bridge (review 3.3, D-301) -------------------------------------------------------------------
+
+// Every signal the bridge sends comes after LiveFlight has what it carries, so no model depends on running first.
+TEST(RecorderBridge, LiveFlightIsCurrentWhenSignalsFire) {
+    qtApp();
+    RecorderBridge b;
+    StagedSource f(headerView());
+    b.setFlightSource(f);
+    bool sawBlockOut = false, sawAirborne = false, sawSample = false;
+    QObject::connect(&b, &RecorderBridge::blockEvent, [&] { sawBlockOut = b.live().blockOut().has_value(); });
+    QObject::connect(&b, &RecorderBridge::flightEvent, [&](const QString& type) {
+        if (type == "liftoff") sawAirborne = b.live().airborne();
+    });
+    QObject::connect(&b, &RecorderBridge::sampleChanged, [&] { sawSample = b.live().sampleAt().has_value(); });
+    BlockOut out;
+    out.flightId = "2026-11-24T23:53:16.837Z";
+    out.time = *parseUtc(out.flightId);
+    b.applyBlockEvent(out);
+    b.applyFlightEvent("liftoff", QVariantMap{{"time", "2026-11-25T00:02:00.000Z"}});
+    TelemetrySample s{};
+    s.latitudeDeg = 36.1;
+    s.longitudeDeg = -115.2;
+    b.applySample(s);
+    EXPECT_TRUE(sawBlockOut);
+    EXPECT_TRUE(sawAirborne);
+    EXPECT_TRUE(sawSample);
+}
+
+TEST(RecorderBridge, PlannedFlightChangedComesAfterLiveFlight) {
+    qtApp();
+    RecorderBridge b;
+    StagedSource f(headerView());
+    EXPECT_FALSE(b.live().flight().has_value());
+    b.setFlightSource(f);  // the source's flight now
+    ASSERT_TRUE(b.live().flight().has_value());
+    YourFlightStage seen = YourFlightStage::Empty;
+    QObject::connect(&b, &RecorderBridge::plannedFlightChanged, [&] { seen = f.stage(); });
+    f.setStage(YourFlightStage::Flying);
+    EXPECT_EQ(seen, YourFlightStage::Flying);
+}
+
+// The demo and the planned flight share one bridge: only the source Live shows drives it.
+TEST(RecorderBridge, FollowsOneSource) {
+    qtApp();
+    RecorderBridge b;
+    PlannedFlightView other = headerView();
+    other.origin = "KSFO";
+    StagedSource shown(headerView()), hidden(other);
+    b.setFlightSource(shown);
+    hidden.setStage(YourFlightStage::Flying);
+    EXPECT_EQ(b.live().flight()->origin, headerView().origin);
+    b.setFlightSource(shown);  // again: nothing changes
+    EXPECT_EQ(b.live().flight()->origin, headerView().origin);
+}
+
+TEST(RecorderBridge, SummaryAtStartupFromTheLookup) {
+    qtApp();
+    RecorderBridge b;
+    b.setSettledLookup([](const QString& id) -> std::optional<PlannedFlightView> {
+        if (id != "2026-11-24T23:53:16.837Z") return std::nullopt;
+        return headerView();
+    });
+    b.setPlannedFlight(std::nullopt, "2026-11-24T23:53:16.837Z");
+    ASSERT_TRUE(b.live().flight().has_value());
+    EXPECT_TRUE(b.live().settledBefore());
+    b.setPlannedFlight(std::nullopt, "");  // the summary goes: the flight held stays
+    EXPECT_TRUE(b.live().flight().has_value());
+}
+
 // The header from Accept on, Pre-Flight while accepted, the in-flight panel from block out to Settle Up.
 TEST(QtModels, HeaderVisibleFromAccepted) {
     qtApp();
