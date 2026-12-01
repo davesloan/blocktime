@@ -22,6 +22,20 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-30 — Milestone 18 closed (0.22.3)
+
+**Done:** Dave flew a test flight on the latest build (0.22.3: milestone 18's money, the seat-belt announcement and the
+SimBrief offload fixes) and reported everything worked, the seat-belt cabin announcements included. He asked for no
+audit. Approved: D-296 (the seat-belt announcement) and the two older calls still marked Proposed, D-278 and D-281
+(milestone 17b). Every milestone 18 decision (D-283 to D-297) is now Accepted. The roadmap marks milestone 18 done.
+
+**Working / verified:** Dave's test flight in the sim (his report; no log audit, at his request).
+
+**Unverified:** nothing known.
+
+**Next step:** milestone 18b, the pilot logbook (D-293), in a new session (D-121), starting with its brainstorm and
+mockups.
+
 ## 2026-11-30 — SimBrief's left-behind bags count too (0.22.3)
 
 **Done** (D-297's bags addendum, Dave's call):

@@ -4619,7 +4619,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-278 — Milestone 17b's plan: the calls
 - Date: 2026-11-29
-- Status: Proposed
+- Status: Accepted (approved by Dave, 2026-11-30)
 - Decided by: Claude
 - Area: app, recorder
 - Decision: (`docs/plans/2026-11-29-milestone-17b-fixes.md`, "Calls made in this plan")
@@ -4680,7 +4680,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-281 — Milestone 17b's build: the calls
 - Date: 2026-11-30
-- Status: Proposed (for Dave)
+- Status: Accepted (approved by Dave, 2026-11-30)
 - Decided by: Claude
 - Area: app, recorder, data
 - Decision: The calls made while building milestone 17b (its plan's ledger and the review's fix pass):
@@ -4922,7 +4922,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-296 — The seat-belt announcement, built untried with its probe in the build
 - Date: 2026-11-30
-- Status: Proposed (for Dave; checked on his next flight)
+- Status: Accepted (Dave, 2026-11-30: tested in the sim, the cabin announcements worked)
 - Decided by: Claude, from Dave's request to have it in 0.22.1 for his next test flight
 - Area: app, recorder
 - Decision: (supersedes D-277's "nothing is built until the probe")
