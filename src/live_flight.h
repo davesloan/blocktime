@@ -37,13 +37,16 @@ public:
     void onEvent(std::string_view type, const nlohmann::json& data);
 
     const std::optional<PlannedFlightView>& flight() const { return flight_; }
+    // Goes up each time a different flight starts, so what a model draws for one flight can start over.
+    int generation() const { return generation_; }
     bool settledBefore() const { return settledBefore_; }
     const std::string& phase() const { return phase_; }  // the last phase_changed code; "" before block out
     bool airborne() const { return airborne_; }          // from liftoff to block in
     // This flight's block out, while it's open or after its block in; nullopt before, or after an interruption.
     std::optional<TimePoint> blockOut() const { return blockOut_; }
     std::optional<TimePoint> liftoff() const { return liftoff_; }
-    std::optional<TimePoint> touchdown() const { return touchdown_; }
+    std::optional<TimePoint> touchdown() const { return touchdown_; }  // the touchdown event's time
+    bool touchedDown() const { return touchedDown_; }  // a touchdown event since liftoff (its time may be missing)
     std::optional<TimePoint> blockIn() const { return blockIn_; }  // the brake set
     const std::string& blockInParking() const { return parking_; }
     std::optional<TimePoint> sampleAt() const { return sampleAt_; }  // the latest airborne sample's time
@@ -60,9 +63,10 @@ private:
 
     std::optional<PlannedFlightView> flight_;
     std::string key_;
+    int generation_ = 0;
     bool settledBefore_ = false;
     std::string phase_;
-    bool airborne_ = false;
+    bool airborne_ = false, touchedDown_ = false;
     std::optional<TimePoint> blockOut_, liftoff_, touchdown_, blockIn_, sampleAt_;
     std::string parking_;
     double fuelLb_ = 0;

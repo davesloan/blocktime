@@ -39,6 +39,7 @@ bool LiveFlight::setFlight(std::optional<PlannedFlightView> view, bool settledBe
         return false;
     }
     key_ = std::move(key);
+    ++generation_;
     flight_ = std::move(view);
     settledBefore_ = settledBefore;
     progress_ = RouteProgress(flight_->route);
@@ -53,7 +54,7 @@ bool LiveFlight::setFlight(std::optional<PlannedFlightView> view, bool settledBe
 
 void LiveFlight::restart() {
     phase_.clear();
-    airborne_ = false;
+    airborne_ = touchedDown_ = false;
     liftoff_.reset();
     touchdown_.reset();
     blockIn_.reset();
@@ -100,11 +101,13 @@ void LiveFlight::onEvent(std::string_view type, const nlohmann::json& data) {
         if (data.is_object() && data.contains("phase") && data["phase"].is_string()) phase_ = data["phase"];
     } else if (type == "touchdown") {
         touchdown_ = timeOf(data);
+        touchedDown_ = true;
     } else if (type == "liftoff") {
         airborne_ = true;
         // The recorder logs liftoff once per flight, so this only clears a touchdown in tests; a balked landing after
         // ground contact stays on the ground branch (rare, not handled).
         touchdown_.reset();
+        touchedDown_ = false;
         liftoff_ = timeOf(data);
     }
 }

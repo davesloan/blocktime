@@ -4,12 +4,12 @@
 //
 // What the dashboard's header shows (docs/dashboard.md, "The header" and "Milestone 12: how the header is built";
 // D-151, D-180, D-182): the identity row, the route arc and its texts. The status lines, checklist and pill come from
-// RecorderBridge. The flight is the planned one while there is one, kept once it settles (the summary), and looked
-// up from the database when the app starts with a summary already showing. Live and the replay window each get one.
+// RecorderBridge. The flight, its times, route progress and predictions are the bridge's LiveFlight (review 3.3,
+// D-301): this keeps only what it draws, the arc and the TOC, step and TOD marks. Live and the replay window each get
+// one.
 
 #pragma once
 
-#include <functional>
 #include <optional>
 #include <string>
 
@@ -63,10 +63,9 @@ class DashboardHeader : public QObject {
     Q_PROPERTY(QVariantList arcShares READ arcShares NOTIFY changed)
 
 public:
-    using SettledFlight = std::function<std::optional<blocktime::PlannedFlightView>(const QString& logFlightId)>;
-
+    // Sets the bridge's flight source to `planned` (RecorderBridge::setFlightSource).
     DashboardHeader(RecorderBridge& bridge, FlightSource& planned, QString airlineIcao, QString airlineName,
-                    SettledFlight settledFlight, QObject* parent = nullptr);
+                    QObject* parent = nullptr);
 
     bool visible() const;
     QString airlineIcao() const { return airlineIcao_; }
@@ -88,7 +87,7 @@ public:
     QVariantList routeMarks() const;
     // The predictions for the in-flight panel (InFlightModel) and the lines above; nothing without a plan's times.
     blocktime::Predictions predictions() const;
-    double progress() const { return progress_.share(); }
+    double progress() const { return bridge_.live().progress().share(); }
     QVariantList arcShares() const;
 
 signals:
@@ -96,37 +95,25 @@ signals:
 
 private:
     void refreshFlight();
-    void resetFlight();  // block out and interrupts: the arc, the times and the lines start again
+    void resetFlight();  // block out and interrupts: the arc and the marks start again
     void onSample();
     void onFlightEvent(const QString& type, const QVariantMap& data);
     // The arrival time and the time it is measured against: the predictions, or without navlog times the plan's
     // block time (D-213). The arrival is block in's once blocked in; no reference before block out.
     std::optional<blocktime::TimePoint> arrivalEstimate() const;
     std::optional<blocktime::TimePoint> punctualityReference() const;
-    std::optional<blocktime::TimePoint> blockOutPoint() const;  // this flight's block out, once it happened
     void onBlockEvent(const QString& type);
     void buildMarks();  // the plan's TOC, steps and TOD, none reached
     void updateTimer();
     int planBlockS() const;
 
+    const blocktime::LiveFlight& live() const { return bridge_.live(); }
+
     RecorderBridge& bridge_;
     FlightSource& planned_;
     QString airlineIcao_, airlineName_;
-    SettledFlight settledFlight_;
-
-    std::optional<blocktime::PlannedFlightView> flight_;
-    std::string flightKey_;  // what makes it a different flight
-    bool settledBefore_ = false;  // a summary read from the database at startup: no block events this session
-    blocktime::RouteProgress progress_{{}};
+    int generation_ = -1;  // the LiveFlight generation the arc and marks were built for
     blocktime::AltitudeArc arc_;
-    blocktime::PlanTimeline timeline_;  // the plan's times and fuel along the route
     blocktime::RouteMarks marks_{std::nullopt, {}, std::nullopt};
-    std::string phase_;  // the last phase_changed, for the step climbs in cruise
-    bool airborne_ = false;  // from liftoff to block in
-    QDateTime liftoff_, touchdown_, blockIn_;
-    // The latest sample's time: airborne, the predictions run on it, so the clock and the distance flown move
-    // together and the 1 s tick can't saw-tooth the estimate (review finding 1); a sim freeze holds it.
-    std::optional<blocktime::TimePoint> sampleAt_;
-    QString parking_;
     QTimer timer_;  // once a second, only while a clock or an estimate moves
 };

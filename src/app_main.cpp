@@ -487,8 +487,7 @@ int main(int argc, char* argv[]) {
         const QString icao = demoConfig ? QString::fromStdString(demoConfig->identity.icaoCode) : QStringLiteral("XLY");
         const QString name = demoConfig ? QString::fromStdString(demoConfig->identity.name) : QStringLiteral("Demo");
         demoPlanned = std::make_unique<ReplayPlannedFlight>(demoFlightView(), bridge, "demo");
-        demoHeader =
-            std::make_unique<DashboardHeader>(bridge, *demoPlanned, icao, name, DashboardHeader::SettledFlight{});
+        demoHeader = std::make_unique<DashboardHeader>(bridge, *demoPlanned, icao, name);
         fillDemo(bridge);
     } else if (folders.scratch) {
         // --grab without --demo: the real screens on the copied data, with no recorder.
@@ -592,11 +591,10 @@ int main(int argc, char* argv[]) {
     // comes from the database. --demo shows its own.
     std::optional<DashboardHeader> liveHeader;
     if (!demo) {
-        const auto settledFlight = [&planningDb](const QString& id) {
+        bridge.setSettledLookup([&planningDb](const QString& id) {
             return blocktime::flownFlightView(planningDb, id.toStdString());
-        };
-        liveHeader.emplace(bridge, plannedFlight, airlineIcao, QString::fromStdString(airline.airlineName()),
-                           settledFlight);
+        });
+        liveHeader.emplace(bridge, plannedFlight, airlineIcao, QString::fromStdString(airline.airlineName()));
     }
     DashboardHeader* header = demo ? demoHeader.get() : &*liveHeader;
     // The Pre-Flight panel (D-153): the planned flight with SayIntentions' ATIS and clearance; --demo's own flight.
@@ -605,7 +603,7 @@ int main(int argc, char* argv[]) {
     const blocktime::Rates liveRates =
         blocktime::loadRates(blocktime::defaultRatesFile(), nullptr).value_or(blocktime::Rates{});
     InFlightModel inflight(bridge, demo ? static_cast<FlightSource&>(*demoPlanned) : plannedFlight,
-                           static_cast<int>(liveRates.vipFlightAttendantsTimes), header);
+                           static_cast<int>(liveRates.vipFlightAttendantsTimes));
     QObject::connect(&reviews, &ReviewWriter::reviewChanged, &flights, &FlightListModel::refreshDebrief);
     // A flight settled: the airplane moved, money was posted and Flights has a new row (D-113).
     QObject::connect(&plannedFlight, &YourFlightModel::settled, [&](const QString& logFlightId) {

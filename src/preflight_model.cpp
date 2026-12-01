@@ -35,39 +35,31 @@ PreFlightModel::PreFlightModel(RecorderBridge& bridge, FlightSource& planned, QO
     : QObject(parent), bridge_(bridge), planned_(planned) {
     timer_.setInterval(1000);
     connect(&timer_, &QTimer::timeout, this, &PreFlightModel::countdownChanged);
-    connect(&planned_, &FlightSource::changed, this, &PreFlightModel::refreshFlight);
-    connect(&bridge_, &RecorderBridge::flightEvent, this, [this](const QString& type, const QVariantMap& data) {
-        if (type != "atc_exchange" && type != "atis" && type != "liftoff") return;
-        const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(data)).toJson(QJsonDocument::Compact);
-        log_.onEvent(type.toStdString(), nlohmann::json::parse(json.toStdString(), nullptr, false));
-        rebuild();
+    // The flight and its pre-flight log are the bridge's LiveFlight (review 3.3, D-301), fed before these signals.
+    bridge_.setFlightSource(planned_);
+    connect(&bridge_, &RecorderBridge::plannedFlightChanged, this, &PreFlightModel::refreshFlight);
+    connect(&bridge_, &RecorderBridge::flightEvent, this, [this](const QString& type) {
+        if (type == "atc_exchange" || type == "atis" || type == "liftoff") rebuild();
     });
-    connect(&bridge_, &RecorderBridge::blockEvent, this, [this](const QString& type) {
-        log_.onEvent(type.toStdString(), nlohmann::json::object());
-        rebuild();
-    });
+    connect(&bridge_, &RecorderBridge::blockEvent, this, &PreFlightModel::rebuild);
     refreshFlight();
 }
 
 QString PreFlightModel::gate() const {
-    return hasFlight_ ? q(blocktime::gateReadoutText(flight_.loadInParking)) : QString();
+    return hasFlight_ ? q(blocktime::gateReadoutText(bridge_.live().flight()->loadInParking)) : QString();
 }
 
 void PreFlightModel::refreshFlight() {
-    // At block in (or settling) the view empties: the panel hides, and the log keeps what it had until the next flight.
-    const auto& view = planned_.view();
-    hasFlight_ = view.has_value();
-    if (view) {
-        flight_ = *view;
-        log_.setFlight(flight_.origin, flight_.plannedAt);
-    }
+    // At block in (or settling) the source's view empties: the panel hides; LiveFlight keeps the flight.
+    hasFlight_ = planned_.view().has_value() && bridge_.live().flight().has_value();
     rebuild();
 }
 
 void PreFlightModel::rebuild() {
-    sheet_ = hasFlight_ ? loadSheet(flight_) : LoadSheet{};
-    departure_ = hasFlight_ ? departureView(flight_, log_) : DepartureView{};
-    clearance_ = hasFlight_ ? clearanceView(flight_, log_) : ClearanceView{};
+    const blocktime::LiveFlight& live = bridge_.live();
+    sheet_ = hasFlight_ ? loadSheet(*live.flight()) : LoadSheet{};
+    departure_ = hasFlight_ ? departureView(*live.flight(), live.preflight()) : DepartureView{};
+    clearance_ = hasFlight_ ? clearanceView(*live.flight(), live.preflight()) : ClearanceView{};
     updateTimer();
     emit changed();
     emit countdownChanged();
@@ -129,21 +121,23 @@ QString PreFlightModel::headingText() const {
 QString PreFlightModel::sidTag() const {
     if (clearance_.sid.empty()) return {};
     if (clearance_.sidChanged) {
-        const std::string planSid = flight_.brief ? flight_.brief->sid : std::string();
+        const auto& flight = bridge_.live().flight();
+        const std::string planSid = flight && flight->brief ? flight->brief->sid : std::string();
         return planSid.empty() ? QStringLiteral("CHANGED") : "PLAN " + q(planSid);
     }
     return clearance_.received ? QStringLiteral("CLEARED") : QStringLiteral("PLAN");
 }
 
 bool PreFlightModel::countdownVisible() const {
-    return visible() && clearance_.received && log_.clearedAt().has_value() && !log_.blockedOut();
+    const blocktime::PreFlightLog& log = bridge_.live().preflight();
+    return visible() && clearance_.received && log.clearedAt().has_value() && !log.blockedOut();
 }
 
 QString PreFlightModel::countdownText() const {
     if (!countdownVisible()) return {};
-    return q(clearanceCountdown(*log_.clearedAt(), bridge_.now()).text);
+    return q(clearanceCountdown(*bridge_.live().preflight().clearedAt(), bridge_.now()).text);
 }
 
 bool PreFlightModel::countdownUrgent() const {
-    return countdownVisible() && clearanceCountdown(*log_.clearedAt(), bridge_.now()).urgent;
+    return countdownVisible() && clearanceCountdown(*bridge_.live().preflight().clearedAt(), bridge_.now()).urgent;
 }

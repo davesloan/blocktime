@@ -80,20 +80,25 @@ const char* phaseTitleOf(PanelPhase p) {
 
 }  // namespace
 
-InFlightModel::InFlightModel(RecorderBridge& bridge, FlightSource& planned, int vipAttendantsTimes,
-                             const DashboardHeader* header, QObject* parent)
-    : QObject(parent), bridge_(bridge), planned_(planned), header_(header), vipAttendantsTimes_(vipAttendantsTimes) {
+InFlightModel::InFlightModel(RecorderBridge& bridge, FlightSource& planned, int vipAttendantsTimes, QObject* parent)
+    : QObject(parent), bridge_(bridge), planned_(planned), vipAttendantsTimes_(vipAttendantsTimes) {
     flash_.setInterval(1000);  // 1 s lit, 1 s dark (D-195)
     connect(&flash_, &QTimer::timeout, this, [this] {
         flashOn_ = !flashOn_;
         emit flashChanged();
     });
-    connect(&planned_, &FlightSource::changed, this, &InFlightModel::refreshFlight);
+    // The flight, its phase, touchdown, pre-flight log and predictions are the bridge's LiveFlight (review 3.3, D-301),
+    // fed before these signals, so this reads them whatever order the models were built in.
+    bridge_.setFlightSource(planned_);
+    connect(&bridge_, &RecorderBridge::plannedFlightChanged, this, &InFlightModel::refreshFlight);
     connect(&bridge_, &RecorderBridge::flightEvent, this, &InFlightModel::onFlightEvent);
     connect(&bridge_, &RecorderBridge::blockEvent, this, [this](const QString& type) { onBlockEvent(type); });
     connect(&bridge_, &RecorderBridge::sampleChanged, this, &InFlightModel::onSample);
     connect(&bridge_, &RecorderBridge::flightChanged, this, &InFlightModel::rebuild);
-    if (header_) connect(header_, &DashboardHeader::changed, this, &InFlightModel::onHeaderChanged);
+    // The estimates move with the clock as well as the samples: once a second while a flight is open.
+    tick_.setInterval(1000);
+    connect(&tick_, &QTimer::timeout, this, &InFlightModel::onTick);
+    tick_.start();
     refreshFlight();
     // The first fill isn't a change: animate comes on once the event loop runs, unless a replay's burst began.
     QTimer::singleShot(0, this, [this] {
@@ -122,21 +127,33 @@ void InFlightModel::endCatchUp() {
 
 void InFlightModel::setFlashInterval(std::chrono::milliseconds interval) { flash_.setInterval(interval); }
 
+const PlannedFlightView& InFlightModel::flight() const {
+    static const PlannedFlightView none;
+    const auto& f = bridge_.live().flight();
+    return f ? *f : none;
+}
+
+std::string InFlightModel::phase() const {
+    const LiveFlight& live = bridge_.live();
+    if (!live.phase().empty()) return live.phase();
+    return live.blockOut() ? "pushback" : "at_gate";
+}
+
 void InFlightModel::refreshFlight() {
-    const auto& view = planned_.view();
-    if (!view) {  // block in (the summary takes over) or nothing planned: keep what we had until the next flight
-        hasFlight_ = false;
+    // Block in (the summary takes over) or nothing planned: LiveFlight keeps the flight until the next one.
+    hasFlight_ = planned_.view().has_value() && bridge_.live().flight().has_value();
+    if (!hasFlight_) {
         rebuild();
         return;
     }
-    const bool newFlight = !hasFlight_ || view->plannedAt != flight_.plannedAt || view->origin != flight_.origin;
-    flight_ = *view;
-    hasFlight_ = true;
+    const PlannedFlightView& view = flight();
+    const std::string key = view.plannedAt + "|" + view.origin;  // what the panel's own parts start over for
+    const bool newFlight = key != shownKey_;
+    shownKey_ = key;
     if (newFlight) {
-        board_.reset(familyOf(flight_.family));
+        board_.reset(familyOf(view.family));
         face_.reset();
-        phase_ = "at_gate";
-        onFinal_ = touchedDown_ = false;
+        onFinal_ = false;
         cockpit_.reset();
         altimeter_.reset();
         destinationAtis_.reset();
@@ -146,9 +163,8 @@ void InFlightModel::refreshFlight() {
         gate_.clear();
         finishable_ = false;
     }
-    log_.setFlight(flight_.origin, flight_.plannedAt);
-    const PlanBrief brief = flight_.brief.value_or(PlanBrief{});
-    card_.setFlight(flight_.plannedAt, RoutePlan{brief.sid, brief.sidTransition});
+    const PlanBrief brief = view.brief.value_or(PlanBrief{});
+    card_.setFlight(view.plannedAt, RoutePlan{brief.sid, brief.sidTransition});
     rebuild();
 }
 
@@ -158,7 +174,6 @@ void InFlightModel::onFlightEvent(const QString& qtype, const QVariantMap& data)
     const auto now = bridge_.now();
     const std::string time = d.is_object() ? d.value("time", std::string()) : std::string();
     board_.onEvent(type, d, now);
-    log_.onEvent(type, d);
     if (type == "atc_exchange") {
         if (const auto m = atcMessage(d)) card_.onMessage(*m);
     } else if (type == "atis") {
@@ -169,8 +184,7 @@ void InFlightModel::onFlightEvent(const QString& qtype, const QVariantMap& data)
     } else if (type == "altimeter") {
         altimeter_ = d;
     } else if (type == "phase_changed") {
-        phase_ = fields::text(d, "phase", phase_);
-        if (phase_ == "go_around") {
+        if (bridge_.live().phase() == "go_around") {
             onFinal_ = false;
             face_.onGoAround();
             card_.onGoAround(time);
@@ -181,7 +195,6 @@ void InFlightModel::onFlightEvent(const QString& qtype, const QVariantMap& data)
             face_.onFinalApproach();
         }
     } else if (type == "touchdown") {
-        touchedDown_ = true;
         touchdown_ = d;
         card_.onTouchdown(time);
     } else if (type == "bounces" && touchdown_) {
@@ -189,7 +202,7 @@ void InFlightModel::onFlightEvent(const QString& qtype, const QVariantMap& data)
         if (cockpit_ && fields::flag(*cockpit_, "pmdg") && number(*cockpit_, "vref_kt") > 0) {
             vref = static_cast<int>(number(*cockpit_, "vref_kt"));
         }
-        stars_ = landingStars(landingFacts(*touchdown_, static_cast<int>(fields::integer(d, "bounces")), vref, nullptr), familyOf(flight_.family));
+        stars_ = landingStars(landingFacts(*touchdown_, static_cast<int>(fields::integer(d, "bounces")), vref, nullptr), familyOf(flight().family));
     } else if (type == "arrival_gate") {
         gate_ = fields::text(d, "gate");
         if (gate_.empty()) gate_ = fields::text(d, "si_gate");  // SI's gate matched no sim stand (MMUN, D-278)
@@ -201,12 +214,10 @@ void InFlightModel::onFlightEvent(const QString& qtype, const QVariantMap& data)
 
 void InFlightModel::onBlockEvent(const QString& type) {
     const auto now = bridge_.now();
-    log_.onEvent(type.toStdString(), nlohmann::json::object());
     if (type == "block_out") {
         board_.onBlockOut(now);
         face_.reset();
-        phase_ = "pushback";
-        onFinal_ = touchedDown_ = false;
+        onFinal_ = false;
         finishable_ = false;
     } else if (type == "block_in") {
         board_.onBlockIn(now);
@@ -214,12 +225,11 @@ void InFlightModel::onBlockEvent(const QString& type) {
     } else if (type == "flight_interrupted") {
         finishable_ = false;
         // The same planned flight is flown again (D-108): the attempt's windows go, the cockpit's state stays.
-        board_.reset(familyOf(flight_.family));
+        board_.reset(familyOf(flight().family));
         if (cockpit_) board_.onEvent("cockpit", *cockpit_, now);
         if (altimeter_) board_.onEvent("altimeter", *altimeter_, now);
         face_.reset();
-        phase_ = "at_gate";
-        onFinal_ = touchedDown_ = false;
+        onFinal_ = false;
         touchdown_.reset();
         stars_.reset();
         gate_.clear();
@@ -258,9 +268,10 @@ double InFlightModel::speedKt() const {
 QString InFlightModel::machText() const { return bridge_.showMach() ? bridge_.machText() : QString(); }
 
 double InFlightModel::speedBugKt() const {
-    const bool approaching = phase_ == "approach" || phase_ == "go_around" || onFinal_;
+    const std::string p = phase();
+    const bool approaching = p == "approach" || p == "go_around" || onFinal_;
     if (approaching) {
-        if (touchedDown_ || !cockpit_) return -1;
+        if (bridge_.live().touchedDown() || !cockpit_) return -1;
         const double vref = number(*cockpit_, "vref_kt");
         return vref > 0 ? vref : -1;
     }
@@ -273,8 +284,7 @@ double InFlightModel::planFuelLb() const {
 
 InFlightModel::Predicted InFlightModel::predicted() const {
     Predicted p;
-    if (!header_) return p;
-    const Predictions now = header_->predictions();
+    const Predictions now = bridge_.live().predictions(bridge_.now());
     p.tocNm = roundedNm(now.tocNm);
     p.todNm = roundedNm(now.todNm);
     p.tocTime = localText(now.tocAt);
@@ -288,8 +298,8 @@ InFlightModel::Predicted InFlightModel::predicted() const {
     return p;
 }
 
-void InFlightModel::onHeaderChanged() {
-    if (predicted() != predicted_) rebuild();
+void InFlightModel::onTick() {
+    if (bridge_.flightOpen() && predicted() != predicted_) rebuild();
 }
 
 QString InFlightModel::altimeterSetting() const {
@@ -310,7 +320,7 @@ double InFlightModel::fuelScaleLb() const {
     return std::max(kFuelScaleStepLb, std::ceil(atBlockOut / kFuelScaleStepLb) * kFuelScaleStepLb);
 }
 
-double InFlightModel::lowFuelLb() const { return flight_.brief ? flight_.brief->reserveLb : 0; }
+double InFlightModel::lowFuelLb() const { return flight().brief ? flight().brief->reserveLb : 0; }
 
 QString InFlightModel::fuelText() const {
     return q(formatNumber(std::llround(bridge_.fuelLb() / 10.0) * 10));
@@ -340,8 +350,10 @@ void InFlightModel::rebuild() {
     }
 
     // The ATC card: on the ground before the takeoff roll, airborne, or after touchdown.
-    const bool beforeRoll = phase_ == "at_gate" || phase_ == "pushback" || phase_ == "taxi_out";
-    const CardStage stage = touchedDown_ ? CardStage::Arrival : beforeRoll ? CardStage::Departure : CardStage::Airborne;
+    const std::string p = phase();
+    const bool touchedDown = bridge_.live().touchedDown();
+    const bool beforeRoll = p == "at_gate" || p == "pushback" || p == "taxi_out";
+    const CardStage stage = touchedDown ? CardStage::Arrival : beforeRoll ? CardStage::Departure : CardStage::Airborne;
     QVariantList cardSlots;
     for (const AtcSlot& s : card_.slotsFor(stage)) {
         if (stage == CardStage::Departure && s.title == "TAXI") cardSlots.append(QVariantMap{{"spacer", true}});  // SPEED's place
@@ -355,16 +367,17 @@ void InFlightModel::rebuild() {
 
     // The phase's readouts, SOULS and FUEL REMAINING first (D-194, D-203).
     InFlightFacts f;
-    if (hasFlight_ || finishable_) {  // after block in the planned flight is settled: the arrival view keeps its own copy
-        f.departure = departureView(flight_, log_);
-        f.clearance = clearanceView(flight_, log_);
-        f.cruiseLevelFt = flight_.plan ? flight_.plan->cruiseAltitudeFt : 0;
-        f.originTransitionAltitudeFt = flight_.plan ? flight_.plan->originTransitionAltitudeFt : 0;
-        f.destinationTransitionLevelFt = flight_.plan ? flight_.plan->destinationTransitionLevelFt : 0;
-        f.plan = flight_.brief.value_or(PlanBrief{});
-        for (const CabinLoad& c : flight_.cabins) f.passengers += c.passengers;
-        const double blockHours = flight_.plan ? flight_.plan->estBlockS / 3600.0 : 0;
-        f.crew = crewFor(flight_.role, flight_.kind == FlightKind::Delivery, flight_.seatsInstalled, blockHours,
+    if (hasFlight_ || finishable_) {  // after block in the planned flight is settled: LiveFlight still holds it
+        const PlannedFlightView& shown = flight();
+        f.departure = departureView(shown, bridge_.live().preflight());
+        f.clearance = clearanceView(shown, bridge_.live().preflight());
+        f.cruiseLevelFt = shown.plan ? shown.plan->cruiseAltitudeFt : 0;
+        f.originTransitionAltitudeFt = shown.plan ? shown.plan->originTransitionAltitudeFt : 0;
+        f.destinationTransitionLevelFt = shown.plan ? shown.plan->destinationTransitionLevelFt : 0;
+        f.plan = shown.brief.value_or(PlanBrief{});
+        for (const CabinLoad& c : shown.cabins) f.passengers += c.passengers;
+        const double blockHours = shown.plan ? shown.plan->estBlockS / 3600.0 : 0;
+        f.crew = crewFor(shown.role, shown.kind == FlightKind::Delivery, shown.seatsInstalled, blockHours,
                          vipAttendantsTimes_);
     }
     f.destinationAtis = destinationAtis_ ? &*destinationAtis_ : nullptr;
@@ -390,10 +403,10 @@ void InFlightModel::rebuild() {
     f.planLandingTime = predicted_.planLandingTime;
     f.fuelAtLandingLb = predicted_.fuelAtLandingLb;
     f.planLandingFuelLb = predicted_.planLandingFuelLb;
-    const PanelPhase phase = panelPhase(phase_, onFinal_, touchedDown_);
-    phaseTitle_ = phaseTitleOf(phase);
+    const PanelPhase panel = panelPhase(p, onFinal_, touchedDown);
+    phaseTitle_ = phaseTitleOf(panel);
     QVariantList readouts;
-    for (const ReadoutView& r : inFlightReadouts(phase, f)) {
+    for (const ReadoutView& r : inFlightReadouts(panel, f)) {
         readouts.append(QVariantMap{{"title", q(r.title)},
                                     {"value", q(r.value)},
                                     {"unit", q(r.unit)},

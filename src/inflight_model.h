@@ -22,7 +22,6 @@
 
 #include "altitude_face.h"
 #include "atc_card.h"
-#include "dashboard_header.h"
 #include "lamps.h"
 #include "flight_source.h"
 #include "preflight_log.h"
@@ -62,10 +61,10 @@ class InFlightModel : public QObject {
     Q_PROPERTY(QVariantList readouts READ readouts NOTIFY changed)
 
 public:
-    // vipAttendantsTimes: rates.yaml's VIP flight attendant multiple, for SOULS. `header` gives the predictions
-    // (D-192); without one the prediction readouts show a dash and the plan's bugs don't show.
-    InFlightModel(RecorderBridge& bridge, FlightSource& planned, int vipAttendantsTimes,
-                  const DashboardHeader* header = nullptr, QObject* parent = nullptr);
+    // vipAttendantsTimes: rates.yaml's VIP flight attendant multiple, for SOULS. The predictions (D-192) are the
+    // bridge's LiveFlight's; without a plan's times the prediction readouts show a dash and the plan's bugs don't show.
+    // Sets the bridge's flight source to `planned` (RecorderBridge::setFlightSource).
+    InFlightModel(RecorderBridge& bridge, FlightSource& planned, int vipAttendantsTimes, QObject* parent = nullptr);
 
     // A burst of lines (a replay seek or restart) goes between these: animate is off from the first, and comes back
     // on only after everything the burst queued (the cards' Qt.callLater checks) has run, so nothing flips (D-198).
@@ -109,9 +108,11 @@ private:
     void onBlockEvent(const QString& type);
     void onSample();
     void rebuild();  // the lists from the parts, then `changed`
-    void onHeaderChanged();  // rebuilds only when what the panel shows of the predictions changed
+    void onTick();  // rebuilds only when what the panel shows of the predictions changed
+    const blocktime::PlannedFlightView& flight() const;  // LiveFlight's, or an empty one
+    std::string phase() const;  // LiveFlight's phase; before the first, "pushback" after block out, else "at_gate"
 
-    // What the panel shows of the header's predictions, formatted.
+    // What the panel shows of LiveFlight's predictions, formatted.
     struct Predicted {
         std::optional<int> tocNm, todNm, fuelAtLandingLb, planLandingFuelLb, planFuelLb, cruiseSpeedKt;
         std::string tocTime, todTime, landingTime, planLandingTime;
@@ -121,22 +122,20 @@ private:
 
     RecorderBridge& bridge_;
     FlightSource& planned_;
-    const DashboardHeader* header_;
     Predicted predicted_;
     int vipAttendantsTimes_;
-    blocktime::PlannedFlightView flight_;
-    bool hasFlight_ = false;
+    bool hasFlight_ = false;  // the source has a flight on show
+    std::string shownKey_;    // plannedAt|origin of the flight the lamps, face and card were started for
     bool finishable_ = false;  // block in happened and Finish Flight hasn't been clicked
     blocktime::LampBoard board_;
     blocktime::AtcCard card_;
-    blocktime::PreFlightLog log_;  // the origin's clearance and ATIS, for the Departure readouts
     blocktime::AltitudeFace face_;
-    std::string phase_ = "at_gate";
-    bool onFinal_ = false, touchedDown_ = false;
+    bool onFinal_ = false;
     std::optional<nlohmann::json> cockpit_, altimeter_, destinationAtis_, latestAtis_, touchdown_;
     std::optional<int> stars_;
     std::string gate_;
     QTimer flash_;
+    QTimer tick_;  // once a second: the estimates move with the clock
     bool flashOn_ = true, animate_ = false, catchingUp_ = false;
     QVariantList lamps_, atcSlots_, readouts_;
     QString phaseTitle_;

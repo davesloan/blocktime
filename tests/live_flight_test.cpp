@@ -94,7 +94,9 @@ TEST(LiveFlight, SameFlightKeepsState) {
     ASSERT_GT(flown, 0);
     PlannedFlightView again = ksjc();
     again.acceptedAt = "2026-11-25T18:30:00Z";  // accepting it doesn't make it a different flight
+    const int generation = f.generation();
     EXPECT_FALSE(f.setFlight(again));
+    EXPECT_EQ(f.generation(), generation);
     EXPECT_EQ(f.progress().flownNm(), flown);
     EXPECT_TRUE(f.liftoff().has_value());
     EXPECT_EQ(f.phase(), "takeoff");
@@ -105,7 +107,9 @@ TEST(LiveFlight, DifferentFlightStartsOver) {
     f.onBlockEvent(blockIn(kOut + 70min));
     PlannedFlightView next = ksjc();
     next.plan->requestId = "r2";  // a new plan
+    const int generation = f.generation();
     EXPECT_TRUE(f.setFlight(next));
+    EXPECT_EQ(f.generation(), generation + 1);
     EXPECT_EQ(f.phase(), "");
     EXPECT_FALSE(f.airborne());
     EXPECT_FALSE(f.liftoff().has_value());
@@ -139,7 +143,12 @@ TEST(LiveFlight, EventsSetTheTimes) {
     EXPECT_EQ(f.liftoff(), kOut + 10min);
     f.onEvent("touchdown", at(kOut + 60min));
     EXPECT_EQ(f.touchdown(), kOut + 60min);
+    EXPECT_TRUE(f.touchedDown());
     f.onEvent("liftoff", at(kOut + 61min));  // only in tests: clears the touchdown
+    EXPECT_FALSE(f.touchdown().has_value());
+    EXPECT_FALSE(f.touchedDown());
+    f.onEvent("touchdown", nlohmann::json::object());  // no time: touched down all the same
+    EXPECT_TRUE(f.touchedDown());
     EXPECT_FALSE(f.touchdown().has_value());
     f.onEvent("phase_changed", {{"phase", "cruise"}});
     EXPECT_EQ(f.phase(), "cruise");

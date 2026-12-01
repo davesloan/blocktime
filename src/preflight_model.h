@@ -103,9 +103,7 @@ private:
 
     RecorderBridge& bridge_;
     FlightSource& planned_;
-    blocktime::PreFlightLog log_;
-    blocktime::PlannedFlightView flight_;  // the last flight on show
-    bool hasFlight_ = false;
+    bool hasFlight_ = false;  // the source has a flight on show
     blocktime::LoadSheet sheet_;
     blocktime::DepartureView departure_;
     blocktime::ClearanceView clearance_;

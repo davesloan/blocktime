@@ -785,3 +785,18 @@ page switches to the summary at block in (D-134, `design.md` section 13.7); this
 
 - Docs to change when it's built: `design.md` section 13.5 (stage name, the progress card) and 13.7 (block in), and
   D-134, D-135 and D-139, which these supersede in part.
+
+## How Live's models share the flight (fix step 4, review 3.3, D-301)
+
+The flight on show is held once, in `blocktime::LiveFlight` (`src/live_flight.h`, plain C++): the planned view, its
+block out, liftoff, touchdown and block in, the phase, the route progress, the plan's timeline, the pre-flight log and
+the predictions. `RecorderBridge` owns one and feeds it at the top of `applySample`, `applyBlockEvent` and
+`applyFlightEvent`, so every signal the bridge sends comes after LiveFlight has what it carries. The bridge follows one
+flight source (`setFlightSource`: the planned flight, or the demo's or the replay's flight) and sends
+`plannedFlightChanged` after LiveFlight has its view; a summary shown at startup is looked up through
+`setSettledLookup`.
+
+`DashboardHeader`, `PreFlightModel` and `InFlightModel` read `bridge.live()` and keep only what they draw: the header
+its arc and TOC, step and TOD marks, the in-flight panel its lamps, gauge face, ATC card and cockpit and ATIS data. No
+model reads another, so the order `main()` builds them in doesn't matter (`InFlightModel.OrderOfConstructionDoesNotMatter`).
+The in-flight panel re-reads the predictions once a second while a flight is open, as the header's clock does.

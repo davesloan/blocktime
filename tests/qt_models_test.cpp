@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstring>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <format>
 #include <fstream>
@@ -2241,9 +2242,9 @@ TEST(ReplayPlannedFlight, StagesDriveThePanels) {
     qtApp();
     RecorderBridge b;
     ReplayPlannedFlight f(replayView(), b, "2026-11-24T23:53:16.837Z");
-    DashboardHeader h(b, f, "XLY", "Soxxly Airlines", DashboardHeader::SettledFlight{});
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     PreFlightModel pre(b, f);
-    InFlightModel in(b, f, 3, &h);
+    InFlightModel in(b, f, 3);
     EXPECT_EQ(f.stage(), YourFlightStage::Accepted);
     EXPECT_TRUE(pre.visible());
     EXPECT_FALSE(in.visible());
@@ -2479,17 +2480,13 @@ const char* kHeaderFlight = "2026-11-25T20:22:00.000Z";
 // The header shows times in Dave's local time, "1:22 PM".
 QString localText(const char* iso) { return QDateTime::fromString(iso, Qt::ISODateWithMs).toLocalTime().toString("h:mm AP"); }
 
-DashboardHeader::SettledFlight noSettledFlight() {
-    return [](const QString&) { return std::optional<PlannedFlightView>{}; };
-}
-
 }  // namespace
 
 TEST(DashboardHeader, FromPlannedFlight) {
     qtApp();
     RecorderBridge b;
     ReplayPlannedFlight f(headerView(), b, kHeaderFlight);
-    DashboardHeader h(b, f, "XLY", "Soxxly Airlines", noSettledFlight());
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     EXPECT_TRUE(h.visible());
     EXPECT_EQ(h.airlineIcao(), "XLY");
     EXPECT_EQ(h.flightNumber(), "1231");
@@ -2508,7 +2505,7 @@ TEST(DashboardHeader, InFlight) {
     qtApp();
     RecorderBridge b;
     ReplayPlannedFlight f(headerView(), b, kHeaderFlight);
-    DashboardHeader h(b, f, "XLY", "Soxxly Airlines", noSettledFlight());
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     BlockOut out;
     out.flightId = kHeaderFlight;
     out.time = *parseUtc(kHeaderFlight);
@@ -2548,10 +2545,11 @@ TEST(DashboardHeader, SummaryAtStartupUsesSettledFlight) {
     ASSERT_EQ(f.stageText(), "summary");
     ASSERT_FALSE(f.view().has_value());
     QString asked;
-    DashboardHeader h(b, f, "XLY", "Soxxly Airlines", [&asked](const QString& id) {
+    b.setSettledLookup([&asked](const QString& id) {
         asked = id;
         return std::optional<PlannedFlightView>(headerView());
     });
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     EXPECT_EQ(asked, kHeaderFlight);
     EXPECT_TRUE(h.visible());
     EXPECT_EQ(h.citiesText(), "San Diego to Las Vegas");
@@ -2567,7 +2565,7 @@ TEST(DashboardHeader, InterruptResetsTheArc) {
     qtApp();
     RecorderBridge b;
     ReplayPlannedFlight f(headerView(), b, kHeaderFlight);
-    DashboardHeader h(b, f, "XLY", "Soxxly Airlines", noSettledFlight());
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     BlockOut out;
     out.flightId = kHeaderFlight;
     out.time = *parseUtc(kHeaderFlight);
@@ -2616,14 +2614,18 @@ QString localAt(std::chrono::system_clock::time_point t) {
     return QDateTime::fromMSecsSinceEpoch(ms, QTimeZone::UTC).toLocalTime().toString("h:mm AP");
 }
 
-// A header on its own bridge with a clock the test moves.
+// A header on its own bridge with a clock the test moves. `inflightFirst` builds an in-flight panel before the header
+// (review 3.3: the order the models are built in mustn't matter).
 struct HeaderRig {
     RecorderBridge b;
     std::chrono::system_clock::time_point now = *parseUtc(kHeaderFlight);
     ReplayPlannedFlight f;
+    std::unique_ptr<InFlightModel> first;
     DashboardHeader h;
-    explicit HeaderRig(PlannedFlightView v)
-        : f(std::move(v), b, kHeaderFlight), h(b, f, "XLY", "Soxxly Airlines", noSettledFlight()) {
+    explicit HeaderRig(PlannedFlightView v, bool inflightFirst = false)
+        : f(std::move(v), b, kHeaderFlight),
+          first(inflightFirst ? std::make_unique<InFlightModel>(b, f, 3) : nullptr),
+          h(b, f, "XLY", "Soxxly Airlines") {
         b.setClock([this] { return now; });
     }
     void blockOut() {
@@ -2814,7 +2816,7 @@ TEST(DashboardHeader, NextFlightStartsOver) {
     qtApp();
     RecorderBridge b;
     ReplayPlannedFlight f(headerView(), b, kHeaderFlight);
-    DashboardHeader h(b, f, "XLY", "Soxxly Airlines", noSettledFlight());
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     BlockOut out;
     out.flightId = kHeaderFlight;
     out.time = *parseUtc(kHeaderFlight);
@@ -2982,9 +2984,9 @@ TEST(QtModels, HeaderVisibleFromAccepted) {
     qtApp();
     RecorderBridge b;
     StagedSource f(headerView());
-    DashboardHeader h(b, f, "XLY", "Soxxly Airlines", noSettledFlight());
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     PreFlightModel pre(b, f);
-    InFlightModel in(b, f, 3, &h);
+    InFlightModel in(b, f, 3);
     using S = YourFlightStage;
     struct Row {
         S stage;
@@ -3006,7 +3008,7 @@ TEST(DashboardHeader, SettlingKeepsTheFlight) {
     qtApp();
     RecorderBridge b;
     SettlingDisplay f(headerView());
-    DashboardHeader h(b, f, "XLY", "Soxxly Airlines", noSettledFlight());
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     BlockOut out;
     out.flightId = kHeaderFlight;
     out.time = *parseUtc(kHeaderFlight);
@@ -3481,7 +3483,7 @@ TEST(InFlightModel, SpeedBug) {
     qtApp();
     const PlannedFlightView v = ksjcView();
     HeaderRig r(v);
-    InFlightModel m(r.b, r.f, 3, &r.h);
+    InFlightModel m(r.b, r.f, 3);
     r.blockOut();
     r.now += std::chrono::seconds(540);
     r.liftoff();
@@ -3500,7 +3502,7 @@ TEST(InFlightModel, SpeedBug) {
 TEST(InFlightModel, PlanFuelBug) {
     qtApp();
     HeaderRig r(ksjcView());
-    InFlightModel m(r.b, r.f, 3, &r.h);
+    InFlightModel m(r.b, r.f, 3);
     EXPECT_DOUBLE_EQ(m.planFuelLb(), -1);  // at the gate the panel isn't up
     r.blockOut();
     r.at(32.7336, -117.19, 17, 0, 0);
@@ -3512,11 +3514,11 @@ TEST(InFlightModel, PlanFuelBug) {
     EXPECT_DOUBLE_EQ(m.planFuelLb(), -1);
 }
 
-TEST(InFlightModel, PredictionReadoutsFollowTheHeader) {
+TEST(InFlightModel, PredictionReadoutsFollowTheFlight) {
     qtApp();
     const PlannedFlightView v = ksjcView();
     HeaderRig r(v);
-    InFlightModel m(r.b, r.f, 3, &r.h);
+    InFlightModel m(r.b, r.f, 3);
     r.blockOut();
     r.now += std::chrono::seconds(540);
     r.liftoff();
@@ -3527,11 +3529,46 @@ TEST(InFlightModel, PredictionReadoutsFollowTheHeader) {
     ASSERT_TRUE(first["ticks"].toBool());
     r.now += std::chrono::minutes(5);
     r.at(v.planFixes[0].at.lat, v.planFixes[0].at.lon);  // holding: the next sample 5 minutes on
-    emit r.h.changed();                                  // and the header's tick
     const QVariantMap later = readoutTitled(m, "TOP OF DESCENT");
     EXPECT_EQ(later["value"], first["value"]);
     EXPECT_NE(later["tag"], first["tag"]);  // the time slipped 5 minutes
     EXPECT_FALSE(readoutTitled(m, "LANDING")["tag"].toString().isEmpty());  // PLAN …
+}
+
+// Review 3.3: the in-flight panel reads LiveFlight, not the header, so building it first changes nothing.
+TEST(InFlightModel, OrderOfConstructionDoesNotMatter) {
+    qtApp();
+    const PlannedFlightView v = ksjcView();
+    HeaderRig early(v, true), late(v);
+    InFlightModel lateModel(late.b, late.f, 3);
+    InFlightModel& earlyModel = *early.first;
+    const auto both = [&](const char* step, const std::function<void(HeaderRig&)>& act) {
+        act(early);
+        act(late);
+        EXPECT_EQ(earlyModel.speedBugKt(), lateModel.speedBugKt()) << step;
+        EXPECT_EQ(earlyModel.planFuelLb(), lateModel.planFuelLb()) << step;
+        EXPECT_EQ(earlyModel.readouts(), lateModel.readouts()) << step;
+        EXPECT_EQ(early.h.destinationLine(), late.h.destinationLine()) << step;
+    };
+    both("block out", [](HeaderRig& r) { r.blockOut(); });
+    both("liftoff", [](HeaderRig& r) {
+        r.now += std::chrono::seconds(540);
+        r.liftoff();
+        r.phase("climb");
+    });
+    for (std::size_t k = 0; k <= 5; ++k) {
+        both("climb", [&](HeaderRig& r) { r.at(v.planFixes[k].at.lat, v.planFixes[k].at.lon); });
+    }
+    EXPECT_FALSE(readoutTitled(earlyModel, "TOP OF DESCENT")["value"].toString().isEmpty());
+    both("cruise", [&](HeaderRig& r) {
+        r.phase("cruise");
+        r.at(v.planFixes[5].at.lat, v.planFixes[5].at.lon);
+    });
+    EXPECT_DOUBLE_EQ(earlyModel.speedBugKt(), 240);
+    both("five minutes on", [&](HeaderRig& r) {
+        r.now += std::chrono::minutes(5);
+        r.at(v.planFixes[5].at.lat, v.planFixes[5].at.lon);
+    });
 }
 
 // Review 4.4: the one adapter from money lines to QML. Lines read back from the ledger have no working.
@@ -4619,8 +4656,8 @@ TEST(DashboardHeader, SettledSummaryMarksAllReached) {
     in.time = *parseUtc(kHeaderFlight);
     b.applyBlockEvent(in);
     ASSERT_EQ(f.stageText(), "summary");
-    DashboardHeader h(b, f, "XLY", "Soxxly Airlines",
-                      [](const QString&) { return std::optional<PlannedFlightView>(ksjcView()); });
+    b.setSettledLookup([](const QString&) { return std::optional<PlannedFlightView>(ksjcView()); });
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     const QVariantList marks = h.routeMarks();
     ASSERT_EQ(marks.size(), 2);
     for (const QVariant& m : marks) EXPECT_TRUE(m.toMap()["reached"].toBool());

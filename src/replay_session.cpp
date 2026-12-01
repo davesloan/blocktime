@@ -65,12 +65,11 @@ void ReplaySession::makeBridge() {
     bridge_ = new RecorderBridge(this);
     bridge_->setReplay();
     bridge_->setClock([this] { return timeline_.timeAt(feeding_ ? *feeding_ : clock_.offset()); });
+    bridge_->setSettledLookup([view = view_](const QString&) { return view; });
     planned_ = new ReplayPlannedFlight(view_, *bridge_, flightId_, this);
-    header_ = new DashboardHeader(*bridge_, *planned_, airlineIcao_, airlineName_,
-                                  [view = view_](const QString&) { return view; }, this);
+    header_ = new DashboardHeader(*bridge_, *planned_, airlineIcao_, airlineName_, this);
     preflight_ = new PreFlightModel(*bridge_, *planned_, this);
-    inflight_ =
-        new InFlightModel(*bridge_, *planned_, static_cast<int>(rates_.vipFlightAttendantsTimes), header_, this);
+    inflight_ = new InFlightModel(*bridge_, *planned_, static_cast<int>(rates_.vipFlightAttendantsTimes), this);
 }
 
 void ReplaySession::setSpeed(double speed) {
