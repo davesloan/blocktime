@@ -4967,6 +4967,13 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   - **After Accept** a cut is refused too: the money is locked (D-222) and paid for the accepted cargo. Cancel and plan
     again if it ever happens.
   - Version 0.22.2 (a patch, no schema change).
+  - **Bags too (0.22.3, Dave, 2026-11-30: "yes, fix it"):** Dave's first MLW-limited flight (CCR212, 184 passengers)
+    had SimBrief keep no freight and leave 1,701 of 10,120 lb of bags behind; 0.22.2 compared freight alone, saw 45 lb
+    against 0 inside its tolerance, and changed nothing. The offload now compares SimBrief's `weights.cargo` (bags and
+    freight) with BlockTime's bags plus cargo, tolerance max(100 lb, 1% of both). Freight goes first: the planned
+    cargo becomes SimBrief's `freight_added`. Bags aren't stored (passengers × bag weight), so the Load line reads the
+    bags on board from the stored plan: "8,419 lb bags (1,701 lb left behind)". Bags earn nothing, so a bags-only cut
+    after Accept goes through; a freight cut after Accept is still refused.
 - Why: Dispatch checks the load only against max payload (MZFW − empty weight); it can't know the fuel, so it can't
   see MTOW or MLW. SimBrief can, and offloads cargo to stay under them. The old refusal sent Dave back to SimBrief,
   which cut the cargo again every time: a dead end.

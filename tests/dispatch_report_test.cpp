@@ -271,6 +271,27 @@ TEST(WeightBars, BeforeAndAfterImport) {
     EXPECT_EQ(bars[2].valueLb, 121700);
 }
 
+// D-297: the bags on board are SimBrief's when it left some behind for its weight limits.
+TEST(BagsOnBoard, SimbriefsWhenItLeftSomeBehind) {
+    PlannedFlightView v;
+    v.kind = FlightKind::Passenger;
+    v.cabins = {{"economy", 184}};
+    v.limits.bagWeightLb = 55;
+    EXPECT_EQ(bagsOnBoardLb(v), 10120);  // before import: passengers x bag weight
+    v.plan = SimbriefPlan{};
+    v.brief = PlanBrief{};
+    v.brief->cargoLb = 8419;  // weights.cargo, no freight left (Dave's CCR212)
+    EXPECT_EQ(bagsOnBoardLb(v), 8419);
+    v.cargoLb = 419;  // freight carried: the rest is bags
+    EXPECT_EQ(bagsOnBoardLb(v), 8000);
+    v.brief->cargoLb = 10120 + 419;  // all on board
+    EXPECT_EQ(bagsOnBoardLb(v), 10120);
+    v.brief->cargoLb = 10120 + 419 + 50;  // never more than the passengers brought
+    EXPECT_EQ(bagsOnBoardLb(v), 10120);
+    v.brief->cargoLb = 0;  // no weights.cargo in the plan
+    EXPECT_EQ(bagsOnBoardLb(v), 10120);
+}
+
 TEST(WeightBars, NoScreenshotNoEmptyWeight) {
     PlannedFlightView v;
     v.cabins = {{"economy", 10}};

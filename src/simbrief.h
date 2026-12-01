@@ -37,6 +37,7 @@ struct SimbriefPlan {
     // The loads SimBrief planned, for the import check (review 4.7): weights.pax_count, weights.freight_added (freight
     // without bags; weights.cargo includes them) and general.flight_number. 0 / "" when missing. Not stored.
     int passengers = 0, freightLb = 0;
+    int cargoTotalLb = -1;  // weights.cargo: bags and freight together, for the offload (D-297); -1 when missing
     std::string flightNumber;
     int extraFuelLb = 0;  // fuel_extra.bucket's EXTRA entry; 0 when missing
 };
@@ -82,16 +83,27 @@ struct ExpectedLoad {
     int passengers = 0;
     int cargoLb = 0;
     std::string flightNumber;
+    int bagsLb = 0;  // passengers x bag weight
 };
 
 // nullopt when SimBrief planned this flight's loads and flight number, else what to regenerate (review 4.7):
 // passengers exactly, cargo no more than max(100 lb, 1% of the flight's cargo) above the flight's (D-251). Less
-// cargo isn't refused: SimBrief offloads it for its weight limits (D-297, see cargoOffloadLb). Run after planMismatch.
+// cargo isn't refused: SimBrief offloads it for its weight limits (D-297, see cargoOffload). Run after planMismatch.
 std::optional<std::string> loadMismatch(const SimbriefPlan& plan, const ExpectedLoad& flight);
 
-// The cargo SimBrief left behind for its weight limits (D-297): the flight's cargo minus SimBrief's freight when that
-// is more than loadMismatch's tolerance, else 0.
-int cargoOffloadLb(const SimbriefPlan& plan, const ExpectedLoad& flight);
+// What SimBrief left behind for its weight limits (D-297).
+struct Offload {
+    int cargoLb = 0;  // freight: the flight's cargo minus SimBrief's freight_added
+    int bagsLb = 0;   // the flight's bags minus SimBrief's (weights.cargo minus freight_added)
+    bool any() const { return cargoLb > 0 || bagsLb > 0; }
+};
+
+// None when what SimBrief left behind is within max(100 lb, 1% of the flight's bags and cargo); bags only when the
+// plan has weights.cargo. Run after loadMismatch.
+Offload cargoOffload(const SimbriefPlan& plan, const ExpectedLoad& flight);
+
+// The dispatch report's line for an offload, with the cargo the flight now carries.
+std::string offloadNote(const Offload& offload, int cargoNowLb);
 
 // nullopt when the plan belongs to the planned flight, else why not (D-105).
 std::optional<std::string> planMismatch(const SimbriefPlan& plan, const PlanKey& flight);

@@ -22,6 +22,28 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-30 — SimBrief's left-behind bags count too (0.22.3)
+
+**Done** (D-297's bags addendum, Dave's call):
+- Dave re-imported CCR212 (MMSD–MMMX, N781CR, 184 passengers) on 0.22.2 and nothing changed. His stored plan has
+  `freight_added` 0 and `weights.cargo` 8,419: SimBrief, MLW-limited, dropped the 45 lb of freight and 1,701 of the
+  10,120 lb of bags. 0.22.2 compared freight only (45 vs 0, inside 100 lb).
+- `SimbriefPlan::cargoTotalLb` (weights.cargo), `cargoOffload` → `Offload{cargoLb, bagsLb}` against bags plus cargo,
+  `offloadNote` for the report's line, `bagsOnBoardLb` (dispatch_report.h) for the Load line.
+- A bags-only cut after Accept imports with the money unchanged; a freight cut after Accept is still refused.
+
+**Working / verified:**
+- Tests: `Simbrief.CargoOffload` (with CCR212's numbers), `Simbrief.OffloadNote`, `BagsOnBoard.SimbriefsWhenItLeftSomeBehind`,
+  `Dispatch.ImportTakesSimbriefsLeftBehindBags`, `Dispatch.BagsLeftBehindAfterAcceptImport`; all 1,333 pass, no warnings.
+
+**Unverified:**
+- Dave's CCR212: Re-import from SimBrief. Expect "SimBrief offloaded 45 lb of cargo and left 1,701 lb of bags behind
+  for its weight limits; this flight now carries no cargo.", the Load line "184 of 184 seats · 8,419 lb bags (1,701 lb
+  left behind) · holds …", and no Cargo income line ($15 less profit).
+
+**Next step:**
+- Dave flies CCR212 on 0.22.3.
+
 ## 2026-11-30 — SimBrief's offloaded cargo is imported (0.22.2)
 
 **Done** (D-297, Dave's call):

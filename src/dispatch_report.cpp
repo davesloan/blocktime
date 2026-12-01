@@ -191,4 +191,10 @@ std::vector<WeightBar> weightBars(const PlannedFlightView& f) {
     return {zfw, tow, lw};
 }
 
+int bagsOnBoardLb(const PlannedFlightView& f) {
+    const int bags = bagsLb(f.cabins, f.limits);
+    if (!f.plan || !f.brief || f.brief->cargoLb <= 0) return bags;
+    return std::clamp(f.brief->cargoLb - f.cargoLb, 0, bags);
+}
+
 }  // namespace blocktime

@@ -198,6 +198,7 @@ std::optional<SimbriefPlan> parseOfp(std::string_view body, std::string* error) 
     // The import check's loads (review 4.7); missing ones stay 0 and fail the check rather than the parse.
     if (const auto v = text(root, "weights", "pax_count")) p.passengers = number(*v).value_or(0);
     if (const auto v = text(root, "weights", "freight_added")) p.freightLb = number(*v).value_or(0);
+    if (const auto v = text(root, "weights", "cargo")) p.cargoTotalLb = number(*v).value_or(-1);
     p.flightNumber = text(root, "general", "flight_number").value_or("");
     if (const auto extra = root.find("fuel_extra"); extra != root.end() && extra->is_object()) {
         if (const auto bucket = extra->find("bucket"); bucket != extra->end() && bucket->is_array()) {
@@ -243,9 +244,26 @@ std::optional<std::string> loadMismatch(const SimbriefPlan& plan, const Expected
     return std::nullopt;
 }
 
-int cargoOffloadLb(const SimbriefPlan& plan, const ExpectedLoad& flight) {
-    const int offload = flight.cargoLb - plan.freightLb;
-    return offload > cargoToleranceLb(flight) ? offload : 0;
+Offload cargoOffload(const SimbriefPlan& plan, const ExpectedLoad& flight) {
+    Offload o;
+    o.cargoLb = std::max(0, flight.cargoLb - plan.freightLb);
+    if (plan.cargoTotalLb >= 0) o.bagsLb = std::max(0, flight.bagsLb - (plan.cargoTotalLb - plan.freightLb));
+    const int tolerance = std::max(100, (flight.bagsLb + flight.cargoLb) / 100);
+    return o.cargoLb + o.bagsLb > tolerance ? o : Offload{};
+}
+
+std::string offloadNote(const Offload& o, int cargoNowLb) {
+    const std::string now = cargoNowLb > 0 ? formatNumber(cargoNowLb) + " lb" : "no cargo";
+    if (o.bagsLb == 0) {
+        return std::format("SimBrief offloaded {} lb of cargo for its weight limits; this flight now carries {}.",
+                           formatNumber(o.cargoLb), now);
+    }
+    if (o.cargoLb == 0) {
+        return std::format("SimBrief left {} lb of bags behind for its weight limits.", formatNumber(o.bagsLb));
+    }
+    return std::format("SimBrief offloaded {} lb of cargo and left {} lb of bags behind for its weight limits; this "
+                       "flight now carries {}.",
+                       formatNumber(o.cargoLb), formatNumber(o.bagsLb), now);
 }
 
 std::optional<std::string> planMismatch(const SimbriefPlan& plan, const PlanKey& flight) {

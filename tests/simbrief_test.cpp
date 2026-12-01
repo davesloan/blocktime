@@ -240,8 +240,12 @@ TEST(Simbrief, ParsesLoadsAndExtraFuel) {
     ASSERT_TRUE(p.has_value()) << error;
     EXPECT_EQ(p->passengers, 44);
     EXPECT_EQ(p->freightLb, 0);
+    EXPECT_EQ(p->cargoTotalLb, 2420);  // weights.cargo: 44 bags x 55 lb
     EXPECT_EQ(p->flightNumber, "8");
     EXPECT_EQ(p->extraFuelLb, 0);
+    nlohmann::json ofp = nlohmann::json::parse(fixture("ofp-ksan-ksjc-brief.json"));
+    ofp["weights"].erase("cargo");
+    EXPECT_EQ(parseOfp(ofp.dump(), &error)->cargoTotalLb, -1);  // missing: no bag check
 }
 
 TEST(Simbrief, ParsesExtraFuelFromTheBucket) {
@@ -285,20 +289,42 @@ TEST(Simbrief, LoadCheck) {
               "SimBrief has flight 815; this flight is 814. Open SimBrief to generate it again.");
 }
 
-// D-297: what SimBrief left behind, beyond the import check's tolerance.
+// D-297: what SimBrief left behind, freight and bags, beyond the import check's tolerance.
 TEST(Simbrief, CargoOffload) {
     SimbriefPlan p = plan();
     p.passengers = 44;
     p.flightNumber = "814";
-    const ExpectedLoad flight{44, 15000, "814"};
-    p.freightLb = 15000;
-    EXPECT_EQ(cargoOffloadLb(p, flight), 0);
-    p.freightLb = 14860;  // within 1% (150 lb): the flight keeps its own figure
-    EXPECT_EQ(cargoOffloadLb(p, flight), 0);
-    p.freightLb = 11800;
-    EXPECT_EQ(cargoOffloadLb(p, flight), 3200);
-    p.freightLb = 0;  // all of it
-    EXPECT_EQ(cargoOffloadLb(p, flight), 15000);
-    p.freightLb = 16000;  // more is loadMismatch's refusal, never an offload
-    EXPECT_EQ(cargoOffloadLb(p, flight), 0);
+    const ExpectedLoad flight{44, 15000, "814", 2420};  // 44 bags x 55 lb
+    const auto offload = [&](int freight, int total) {
+        p.freightLb = freight;
+        p.cargoTotalLb = total;
+        return cargoOffload(p, flight);
+    };
+    EXPECT_FALSE(offload(15000, 17420).any());
+    EXPECT_FALSE(offload(14860, 17280).any());  // within 1% of 17,420 (174 lb): the flight keeps its figures
+    EXPECT_EQ(offload(11800, 14220).cargoLb, 3200);  // freight only
+    EXPECT_EQ(offload(11800, 14220).bagsLb, 0);
+    EXPECT_EQ(offload(0, 2420).cargoLb, 15000);  // all the freight
+    EXPECT_FALSE(offload(16000, 18420).any());   // more is loadMismatch's refusal, never an offload
+    EXPECT_FALSE(offload(15000, -1).any());      // no weights.cargo: freight alone, unchanged
+    EXPECT_EQ(offload(11800, -1).cargoLb, 3200);
+
+    // Dave's CCR212, MLW-limited: 184 passengers' bags (10,120) and 45 lb freight planned; SimBrief carried no
+    // freight and 8,419 lb in all, so the freight and 1,701 lb of bags stayed behind.
+    const ExpectedLoad ccr{184, 45, "212", 10120};
+    p.passengers = 184;
+    p.freightLb = 0;
+    p.cargoTotalLb = 8419;
+    const Offload o = cargoOffload(p, ccr);
+    EXPECT_EQ(o.cargoLb, 45);
+    EXPECT_EQ(o.bagsLb, 1701);
+}
+
+TEST(Simbrief, OffloadNote) {
+    EXPECT_EQ(offloadNote({3200, 0}, 12800),
+              "SimBrief offloaded 3,200 lb of cargo for its weight limits; this flight now carries 12,800 lb.");
+    EXPECT_EQ(offloadNote({0, 1701}, 45), "SimBrief left 1,701 lb of bags behind for its weight limits.");
+    EXPECT_EQ(offloadNote({45, 1701}, 0),
+              "SimBrief offloaded 45 lb of cargo and left 1,701 lb of bags behind for its weight limits; this flight "
+              "now carries no cargo.");
 }

@@ -3723,7 +3723,7 @@ protected:
     }
 
     // SimBrief's OFP for the planned flight as it is: its loads, flight number and the time now.
-    QByteArray ofpFor(int rampFuelLb = 14200, int passengersDelta = 0, int cargoDeltaLb = 0) {
+    QByteArray ofpFor(int rampFuelLb = 14200, int passengersDelta = 0, int cargoDeltaLb = 0, int bagsDeltaLb = 0) {
         const auto v = currentPlannedFlight(db_);
         EXPECT_TRUE(v.has_value());
         nlohmann::json ofp = nlohmann::json::parse(dataFile("ofp_v2_min.json"));
@@ -3737,6 +3737,8 @@ protected:
         ofp["general"]["flight_number"] = v->flightNumber;
         ofp["weights"]["pax_count"] = std::to_string(people + passengersDelta);
         ofp["weights"]["freight_added"] = std::to_string(v->cargoLb + cargoDeltaLb);
+        ofp["weights"]["cargo"] =  // bags and freight
+            std::to_string(bagsLb(v->cabins, v->limits) + bagsDeltaLb + v->cargoLb + cargoDeltaLb);
         ofp["fuel"]["plan_ramp"] = std::to_string(rampFuelLb);
         return QByteArray::fromStdString(ofp.dump());
     }
@@ -3911,6 +3913,41 @@ TEST_F(Dispatch, ImportTakesSimbriefsLowerCargo) {
     d->accept();
     ASSERT_TRUE(plannedAcceptance(db_, y->view()->id).has_value());
     EXPECT_EQ(line(plannedAcceptance(db_, y->view()->id)->money, "cargo"), line(*d->preview(), "cargo"));
+}
+
+// D-297, Dave's CCR212: SimBrief, MLW-limited, kept no freight and left some passengers' bags behind. The freight
+// goes, and the Load line shows the bags SimBrief carries.
+TEST_F(Dispatch, ImportTakesSimbriefsLeftBehindBags) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatch738WithCargo(*d);
+    const int cargo = y->view()->cargoLb;
+    const int bags = bagsLb(y->view()->cabins, y->view()->limits);
+    planner_.ofpBody = ofpFor(14200, 0, -cargo, -1701);
+    d->importPlan();
+    ASSERT_TRUE(d->imported()) << d->message().toStdString();
+    EXPECT_EQ(y->view()->cargoLb, 0);
+    EXPECT_EQ(line(*d->preview(), "cargo"), 0);
+    EXPECT_TRUE(d->message().contains("left 1,701 lb of bags behind")) << d->message().toStdString();
+    EXPECT_TRUE(d->loadText().contains(QString::fromStdString(formatNumber(bags - 1701)) + " lb bags (1,701 lb left behind)"))
+        << d->loadText().toStdString();
+    EXPECT_FALSE(d->loadText().contains(" cargo")) << d->loadText().toStdString();
+}
+
+// D-297: bags left behind earn nothing, so after Accept the import goes through with the money as accepted.
+TEST_F(Dispatch, BagsLeftBehindAfterAcceptImport) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatch738WithCargo(*d);
+    planner_.ofpBody = ofpFor();
+    d->importPlan();
+    ASSERT_TRUE(d->imported()) << d->message().toStdString();
+    d->accept();
+    const int cargo = y->view()->cargoLb;
+    planner_.ofpBody = ofpFor(14200, 0, 0, -1701);
+    d->importPlan();
+    EXPECT_EQ(d->message(), "SimBrief left 1,701 lb of bags behind for its weight limits.");
+    EXPECT_EQ(y->view()->cargoLb, cargo);
 }
 
 // D-297: after Accept the money is locked (D-222), so a cut in cargo is refused like any other mismatch.

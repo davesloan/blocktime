@@ -93,6 +93,10 @@ struct WeightBar {
 };
 std::vector<WeightBar> weightBars(const PlannedFlightView& flight);
 
+// The bags on board: passengers x bag weight, or fewer once a plan is in whose weights.cargo (bags and freight) shows
+// SimBrief left some behind for its weight limits (D-297).
+int bagsOnBoardLb(const PlannedFlightView& flight);
+
 // "+$15,630" for income, "-$2,420" for a cost, "$8,760" for a profit, "-$1,240" for a loss.
 std::string boardValue(Cents cents, BoardRow::Tone tone);
 
