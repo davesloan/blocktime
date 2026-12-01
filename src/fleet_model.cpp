@@ -103,11 +103,17 @@ QString FleetModel::hoursText() const { return QString::fromStdString(std::forma
 QString FleetModel::cashText() const { return QString::fromStdString(blocktime::formatMoneyFull(state_.cashCents)); }
 
 QVariantList FleetModel::logbookRows() const {
-    const auto row = [](const QString& label, const blocktime::LogbookRow& r) {
-        return QVariantMap{{"label", label},
-                           {"flights", QString::number(r.flights)},
-                           {"hours", QString::fromStdString(blocktime::logbookHours(r.blockSeconds))},
-                           {"average", QString::fromStdString(blocktime::logbookAverage(r))}};
+    const std::int64_t totalSeconds = state_.logbook.total.blockSeconds;
+    const auto row = [totalSeconds](const QString& label, const blocktime::LogbookRow& r) {
+        const std::string hours = blocktime::logbookHours(r.blockSeconds);
+        return QVariantMap{
+            {"label", label},
+            {"flights", QString::number(r.flights)},
+            {"hours", QString::fromStdString(hours)},
+            {"average", QString::fromStdString(blocktime::logbookAverage(r))},
+            // Stat tiles' split bar (D-299): the row's share of all hours (0 with none), and its label.
+            {"share", totalSeconds > 0 ? static_cast<double>(r.blockSeconds) / static_cast<double>(totalSeconds) : 0.0},
+            {"splitText", QString::fromStdString(std::format("{} · {} h", label.toStdString(), hours))}};
     };
     QVariantList out;
     for (const blocktime::LogbookRow& r : state_.logbook.families) out.append(row(QString::fromStdString(r.family), r));

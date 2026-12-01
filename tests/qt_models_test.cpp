@@ -452,6 +452,11 @@ TEST(FleetModel, LogbookRows) {
     expectRow(0, "737", "9", "11.7", "1:18");
     expectRow(1, "777", "4", "6.7", "1:41");
     expectRow(2, "Total", "13", "18.4", "1:25");
+    // Stat tiles' split bar (Dave's pick, D-299): each family's share of the hours, and its label.
+    EXPECT_NEAR(rows[0].toMap()["share"].toDouble(), 42195.0 / 66378.0, 1e-9);
+    EXPECT_NEAR(rows[1].toMap()["share"].toDouble(), 24183.0 / 66378.0, 1e-9);
+    EXPECT_EQ(rows[0].toMap()["splitText"].toString(), QString::fromUtf8("737 \u00b7 11.7 h"));
+    EXPECT_EQ(rows[1].toMap()["splitText"].toString(), QString::fromUtf8("777 \u00b7 6.7 h"));
     EXPECT_EQ(m.longestRoute(), QString::fromUtf8("KSAN\u2013KSLC  1:59"));
     EXPECT_EQ(m.longestAirplane(), QString::fromUtf8("777-300ER \u00b7 N916SX"));
 }
@@ -467,6 +472,7 @@ TEST(FleetModel, LogbookEmpty) {
         EXPECT_EQ(r["flights"].toString(), "0");
         EXPECT_EQ(r["hours"].toString(), "0.0");
         EXPECT_EQ(r["average"].toString(), QString::fromUtf8("\u2014"));
+        EXPECT_EQ(r["share"].toDouble(), 0.0);  // no hours: no divide by zero
     }
     EXPECT_EQ(m.longestRoute(), "");
     EXPECT_EQ(m.longestAirplane(), "");

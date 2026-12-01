@@ -48,7 +48,8 @@ class FleetModel : public QAbstractListModel {
     Q_PROPERTY(QVariantList lockedSlotHours READ lockedSlotHours NOTIFY changed)
     Q_PROPERTY(QString hoursText READ hoursText NOTIFY changed)
     Q_PROPERTY(QString cashText READ cashText NOTIFY changed)
-    // The pilot logbook (D-293, D-299): rows 737, 777, Total, each {label, flights, hours, average} as text.
+    // The pilot logbook (D-293, D-299): rows 737, 777, Total, each {label, flights, hours, average, splitText} as
+    // text and `share`, its fraction of all block hours (0 with none), for the stat tiles' split bar.
     Q_PROPERTY(QVariantList logbookRows READ logbookRows NOTIFY changed)
     Q_PROPERTY(QString longestRoute READ longestRoute NOTIFY changed)        // "KSAN–KSLC  1:59"; "" with no flights
     Q_PROPERTY(QString longestAirplane READ longestAirplane NOTIFY changed)  // "777-300ER · N916SX"; "" with none
