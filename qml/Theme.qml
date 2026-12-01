@@ -283,6 +283,9 @@ QtObject {
     readonly property int fontSizeFleetTitle: 16       // a card's "737-800 Two-class"
     readonly property int fontSizePlus: 30             // an empty slot's "+"
     readonly property int progressBarHeight: 8
+    readonly property int fontSizeLogbookTile: 20      // the logbook's "13", "18.4", "1:25" (D-299)
+    readonly property color logbook737: textSecondary  // the logbook's bar split by family hours
+    readonly property color logbook777: textMuted
     readonly property int dashLength: 4                // an empty slot's dashed border, in stroke widths
     readonly property int emptySlotBorderWidth: 2
     readonly property int dropAreaHeight: 260          // where a SimBrief screenshot goes in

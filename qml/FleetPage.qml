@@ -194,9 +194,135 @@ Item {
                     }
                 }
 
-                Stat {
-                    label: "Hours flown"
-                    value: page.fleet.hoursText
+                // The pilot logbook (D-293, D-299; Dave's stat tiles): flights, hours and average block in total, a bar
+                // split by family hours, and the longest flight. Its hours are the Next slot bar's.
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.gap8
+
+                    Text {
+                        text: "LOGBOOK"
+                        color: Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeLabel
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: Theme.labelLetterSpacing
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap8
+
+                        Repeater {
+                            model: [
+                                {"label": "Flights", "value": page.fleet.logbookRows[2].flights},
+                                {"label": "Hours", "value": page.fleet.logbookRows[2].hours},
+                                {"label": "Avg block", "value": page.fleet.logbookRows[2].average}
+                            ]
+
+                            Rectangle {
+                                id: logbookTile
+
+                                required property var modelData
+
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1  // three equal tiles
+                                implicitHeight: tileText.implicitHeight + 2 * Theme.gap8
+                                radius: Theme.radiusSmall
+                                color: Theme.surfaceRaised
+                                border.color: Theme.border
+                                border.width: Theme.borderWidth
+
+                                ColumnLayout {
+                                    id: tileText
+
+                                    anchors.fill: parent
+                                    anchors.margins: Theme.gap8
+                                    spacing: Theme.gap2
+
+                                    Text {
+                                        text: logbookTile.modelData.label
+                                        color: Theme.textSecondary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSizeSmall
+                                    }
+
+                                    Text {
+                                        text: logbookTile.modelData.value
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.fontSizeLogbookTile
+                                        font.weight: Font.Bold
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // The bar split by family hours: 737 then 777; empty until the first flight.
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.gap4
+                        implicitHeight: Theme.progressBarHeight
+                        radius: height / 2
+                        color: Theme.surfaceRaised
+                        clip: true
+
+                        Row {
+                            anchors.fill: parent
+
+                            Rectangle {
+                                width: parent.width * page.fleet.logbookRows[0].share
+                                height: parent.height
+                                color: Theme.logbook737
+                            }
+
+                            Rectangle {
+                                width: parent.width * page.fleet.logbookRows[1].share
+                                height: parent.height
+                                color: Theme.logbook777
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: page.fleet.logbookRows[0].splitText
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                        }
+
+                        Text {
+                            text: page.fleet.logbookRows[1].splitText
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: Theme.gap4
+                        visible: page.fleet.longestRoute !== ""
+                        spacing: Theme.gap2
+
+                        Stat {
+                            label: "Longest"
+                            value: page.fleet.longestRoute
+                        }
+
+                        Text {
+                            Layout.alignment: Qt.AlignRight
+                            text: page.fleet.longestAirplane
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                        }
+                    }
                 }
 
                 Stat {
