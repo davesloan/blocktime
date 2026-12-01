@@ -21,6 +21,7 @@
 #include "airline_queries.h"
 #include "event_log.h"
 #include "flight_logs.h"
+#include "flight_track.h"
 #include "gsx_timeline.h"
 #include "telemetry_json.h"
 
@@ -262,6 +263,17 @@ std::optional<SettledFlight> settleFlight(db::Database& db, const PlannedFlightV
         service.bind(3, s.startedAt);
         service.bind(4, s.endedAt);
         if (!service.run()) return fail(s.service + ": " + service.error());
+    }
+
+    // The track (D-300, D-301): written once, with the flight, behind its own savepoint like the debrief, so a track
+    // that can't be written leaves the flight settled without one.
+    if (const auto track = readFlownTrack(flown.lines, flown.logFlightId);
+        track && db.exec("SAVEPOINT track", &message)) {
+        if (!writeFlightTrack(db, flightId, *track, &message)) {
+            if (db.inTransaction() && !db.exec("ROLLBACK TO track", &message)) return fail(message);
+        }
+        if (db.inTransaction() && !db.exec("RELEASE track", &message)) return fail(message);
+        if (!db.inTransaction()) return fail("the transaction was lost writing the track");
     }
 
     // The debrief's measurements (D-160): written once, with the flight. The debrief is extra and the money isn't, so

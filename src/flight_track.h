@@ -8,11 +8,14 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
+#include <string>
 #include <optional>
 #include <string_view>
 #include <vector>
 
 #include "log_line.h"
+#include "sqlite_db.h"
 
 namespace blocktime {
 
@@ -40,5 +43,18 @@ std::optional<FlownTrack> readFlownTrack(const std::vector<LogLine>& lines, std:
 // colours change where they did. Over maxPoints, the tolerance doubles until it fits.
 std::vector<TrackPoint> thinTrack(const std::vector<TrackPoint>& points, double toleranceM = kTrackToleranceM,
                                   std::size_t maxPoints = kMaxTrackPoints);
+
+// The flight's flight_track row and its thinned points (migration 17), inside the caller's transaction. A track with
+// fewer than two points can't be drawn and isn't stored (returns true, writes nothing).
+bool writeFlightTrack(db::Database& db, std::int64_t flightId, const FlownTrack& track, std::string* error);
+
+struct StoredTrack {
+    std::vector<TrackPoint> points;  // thinned, in flown order
+    double distanceM = 0;
+    double maxAltFt = 0;
+};
+
+// The stored track of the flight with this log flight id; nullopt when it has none.
+std::optional<StoredTrack> readFlightTrack(db::Database& db, std::string_view logFlightId);
 
 }  // namespace blocktime

@@ -21,6 +21,7 @@
 #include "flight_events.h"
 #include "accepted_breakdown.h"
 #include "flight_settlement.h"
+#include "flight_track.h"
 #include "flight_milestones.h"
 #include "flight_summary.h"
 #include "settled_money.h"
@@ -1356,4 +1357,50 @@ TEST_F(Settlement, SettledMoneyDeliveryBonus) {
     EXPECT_EQ(m.money.totalCents, 100000);
     EXPECT_FALSE(ring(m.money).loss);
     EXPECT_EQ(change(m, "profit"), nullptr);  // 2:50 flown against 2:30 planned changes nothing
+}
+
+// --- The track (fix step 4, D-300, D-301) ---------------------------------------------------------------------------
+
+std::string telemetryAt(double lat, double lon, double altFt) {
+    return line("telemetry", R"({"lat":)" + std::to_string(lat) + R"(,"lon":)" + std::to_string(lon) +
+                                 R"(,"alt_ft":)" + std::to_string(altFt) + "}");
+}
+
+TEST_F(Settlement, SettlingStoresTheTrack) {
+    const auto id = planDelivery();
+    std::vector<std::string> log{telemetryAt(47.0, -122.0, 0), blockOut(kOut, id, 20000)};  // the first is lead-in
+    for (int i = 1; i <= 50; ++i) {  // a dogleg: south, then east
+        log.push_back(i <= 25 ? telemetryAt(47.53 - 0.2 * i, -122.302, 1000.0 * i)
+                              : telemetryAt(42.53, -122.302 + 0.2 * (i - 25), 30000));
+    }
+    log.push_back(blockIn(kOut, kIn, kSanLat, kSanLon, 9400));
+    writeLog(log);
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+
+    const auto flown = readFlownTrack(loadFlightEvents(dir_, kOut), kOut);
+    ASSERT_TRUE(flown.has_value());
+    EXPECT_EQ(count("flight_track"), 1);
+    EXPECT_EQ(integer("SELECT distance_m FROM flight_track"), std::llround(flown->distanceM));
+    EXPECT_EQ(integer("SELECT max_alt_ft FROM flight_track"), 30000);
+    const auto stored = readFlightTrack(db_, kOut);
+    ASSERT_TRUE(stored.has_value());
+    EXPECT_GE(stored->points.size(), 3u);  // the corner stays
+    EXPECT_LT(stored->points.size(), flown->points.size());
+    EXPECT_DOUBLE_EQ(stored->points.front().lat, 47.53);
+    EXPECT_DOUBLE_EQ(stored->points.back().lat, kSanLat);
+}
+
+TEST_F(Settlement, SettlesWithoutATrack) {
+    const auto id = planDelivery();
+    auto out = nlohmann::json::parse(blockOut(kOut, id, 20000));
+    out["data"].erase("lat");
+    out["data"].erase("lon");
+    writeLog({out.dump(), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});  // one position: nothing to draw
+    std::string error;
+    ASSERT_TRUE(settleIfFlown(db_, dir_, Rates{}, &error).has_value()) << error;
+    EXPECT_EQ(count("flight"), 1);
+    EXPECT_GT(count("ledger_line"), 0);
+    EXPECT_EQ(count("flight_track"), 0);
+    EXPECT_FALSE(readFlightTrack(db_, kOut).has_value());
 }

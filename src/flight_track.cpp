@@ -134,4 +134,46 @@ std::vector<TrackPoint> thinTrack(const std::vector<TrackPoint>& points, double 
     }
 }
 
+bool writeFlightTrack(db::Database& db, std::int64_t flightId, const FlownTrack& track, std::string* error) {
+    const std::vector<TrackPoint> points = thinTrack(track.points);
+    if (points.size() < 2) return true;
+    const auto fail = [&](const std::string& message) {
+        if (error) *error = message;
+        return false;
+    };
+    db::Statement row(db, "INSERT INTO flight_track (flight_id, distance_m, max_alt_ft) VALUES (?, ?, ?)");
+    row.bind(1, flightId);
+    row.bind(2, static_cast<std::int64_t>(std::llround(track.distanceM)));
+    row.bind(3, static_cast<std::int64_t>(std::llround(track.maxAltFt)));
+    if (!row.run()) return fail("flight_track: " + row.error());
+    db::Statement point(db, "INSERT INTO flight_track_point (flight_id, seq, lat, lon, alt_ft) VALUES (?, ?, ?, ?, ?)");
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        point.reset();
+        point.bind(1, flightId);
+        point.bind(2, static_cast<std::int64_t>(i));
+        point.bind(3, points[i].lat);
+        point.bind(4, points[i].lon);
+        point.bind(5, static_cast<std::int64_t>(std::llround(points[i].altFt)));
+        if (!point.run()) return fail("flight_track_point " + std::to_string(i) + ": " + point.error());
+    }
+    return true;
+}
+
+std::optional<StoredTrack> readFlightTrack(db::Database& db, std::string_view logFlightId) {
+    db::Statement row(db, "SELECT t.flight_id, t.distance_m, t.max_alt_ft FROM flight_track t"
+                          " JOIN flight f USING (flight_id) WHERE f.log_flight_id = ?");
+    row.bind(1, logFlightId);
+    if (!row.next()) return std::nullopt;
+    StoredTrack t;
+    const std::int64_t flightId = row.integer(0);
+    t.distanceM = static_cast<double>(row.integer(1));
+    t.maxAltFt = static_cast<double>(row.integer(2));
+    db::Statement points(db, "SELECT lat, lon, alt_ft FROM flight_track_point WHERE flight_id = ? ORDER BY seq");
+    points.bind(1, flightId);
+    while (points.next()) {
+        t.points.push_back({points.real(0), points.real(1), static_cast<double>(points.integer(2))});
+    }
+    return t;
+}
+
 }  // namespace blocktime

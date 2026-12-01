@@ -16,6 +16,8 @@
 #include "flight_events.h"
 #include "geo.h"
 #include "log_fixture.h"
+#include "sqlite_db.h"
+#include "test_airline.h"
 #include "track_bands.h"
 
 namespace blocktime {
@@ -168,6 +170,54 @@ TEST(FlightTrack, DistanceAndMaxAltitude) {
 TEST(FlightTrack, NoBlockOutIsNone) {
     const std::vector<LogLine> lines{tel(1, 1, 0), blockOut("A", 1, 1), blockIn("A", 2, 2)};
     EXPECT_FALSE(readFlownTrack(lines, "B").has_value());
+}
+
+}  // namespace
+}  // namespace blocktime
+
+namespace blocktime {
+namespace {
+
+// A settled flight to hang a track on: N738BT's flight from KBFI to KSAN, written straight into the tables.
+std::int64_t settledFlight(db::Database& db, const std::string& logFlightId) {
+    std::string error;
+    EXPECT_TRUE(db.exec(
+        "INSERT INTO flight (log_flight_id, airplane_id, flight_number, kind, origin_airport_id,"
+        "  planned_destination_airport_id, arrival_airport_id, cargo_lb, fuel_price_cents_per_100lb, planned_at,"
+        "  block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb)"
+        " SELECT '" + logFlightId + "', airplane_id, '9', 'passenger', o.airport_id, d.airport_id, d.airport_id, 0, 4100,"
+        "  '2026-11-23T10:00:00Z', '2026-11-23T11:00:00Z', '2026-11-23T13:00:00Z', 20000, 20000, 9000"
+        " FROM airplane, airport o, airport d WHERE registration = 'N738BT' AND o.icao_code = 'KBFI'"
+        "  AND d.icao_code = 'KSAN'", &error)) << error;
+    return db.lastInsertRowId();
+}
+
+TEST(FlightTrackStore, WriteThenRead) {
+    db::Database db = test::testAirline();
+    const auto flightId = settledFlight(db, "2026-11-23T11:00:00.000Z");
+    FlownTrack t;
+    t.points = line(1000, 47.53, -122.30, 32.73, -117.19, 0);
+    t.points[500].altFt = 35000.4;
+    t.distanceM = 1234567.6;
+    t.maxAltFt = 35000.4;
+    std::string error;
+    ASSERT_TRUE(writeFlightTrack(db, flightId, t, &error)) << error;
+    const auto stored = readFlightTrack(db, "2026-11-23T11:00:00.000Z");
+    ASSERT_TRUE(stored.has_value());
+    EXPECT_EQ(stored->points.size(), thinTrack(t.points).size());
+    EXPECT_TRUE(std::any_of(stored->points.begin(), stored->points.end(),
+                            [](const TrackPoint& p) { return p.altFt == 35000; }));  // rounded
+    EXPECT_EQ(stored->distanceM, 1234568);
+    EXPECT_EQ(stored->maxAltFt, 35000);
+    EXPECT_DOUBLE_EQ(stored->points.front().lat, 47.53);
+    EXPECT_DOUBLE_EQ(stored->points.back().lon, -117.19);
+}
+
+TEST(FlightTrackStore, ReadWithoutRowIsNone) {
+    db::Database db = test::testAirline();
+    settledFlight(db, "2026-11-23T11:00:00.000Z");
+    EXPECT_FALSE(readFlightTrack(db, "2026-11-23T11:00:00.000Z").has_value());
+    EXPECT_FALSE(readFlightTrack(db, "no such flight").has_value());
 }
 
 }  // namespace
