@@ -5,6 +5,10 @@
 #include "flight_track.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <format>
+#include <iostream>
 #include <cmath>
 #include <numbers>
 #include <string>
@@ -13,6 +17,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include "airline_db.h"
 #include "flight_events.h"
 #include "geo.h"
 #include "log_fixture.h"
@@ -218,6 +223,103 @@ TEST(FlightTrackStore, ReadWithoutRowIsNone) {
     settledFlight(db, "2026-11-23T11:00:00.000Z");
     EXPECT_FALSE(readFlightTrack(db, "2026-11-23T11:00:00.000Z").has_value());
     EXPECT_FALSE(readFlightTrack(db, "no such flight").has_value());
+}
+
+// --- The backfill (D-301): settled flights without a track get one from their log ---------------------------------
+
+class FlightTrackBackfill : public ::testing::Test {
+protected:
+    void SetUp() override {
+        dir_ = std::filesystem::temp_directory_path() /
+               ("blocktime-backfill-" + std::string(::testing::UnitTest::GetInstance()->current_test_info()->name()));
+        std::filesystem::remove_all(dir_);
+        std::filesystem::create_directories(dir_);
+    }
+    void TearDown() override { std::filesystem::remove_all(dir_); }
+
+    std::int64_t count(const char* table) {
+        db::Statement q(db_, std::string("SELECT COUNT(*) FROM ") + table);
+        return q.next() ? q.integer(0) : -1;
+    }
+
+    static constexpr const char* kId = "2026-11-25T18:43:04.053Z";  // the ksan-ksjc fixture's flight
+    std::filesystem::path dir_;
+    db::Database db_ = test::testAirline();
+};
+
+TEST_F(FlightTrackBackfill, FillsAFlightFromItsLog) {
+    test::copyFixtureAs(test::kKsanKsjcDir, dir_, 1);
+    settledFlight(db_, kId);
+    std::string error;
+    EXPECT_EQ(backfillFlightTracks(db_, dir_, &error), 1) << error;
+    const auto flown = readFlownTrack(loadFlightEvents(dir_, kId), kId);
+    ASSERT_TRUE(flown.has_value());
+    const auto stored = readFlightTrack(db_, kId);
+    ASSERT_TRUE(stored.has_value());
+    EXPECT_EQ(stored->distanceM, std::llround(flown->distanceM));
+    EXPECT_EQ(stored->points.size(), thinTrack(flown->points).size());
+}
+
+TEST_F(FlightTrackBackfill, RunsTwiceAddsNothing) {
+    test::copyFixtureAs(test::kKsanKsjcDir, dir_, 1);
+    settledFlight(db_, kId);
+    std::string error;
+    ASSERT_EQ(backfillFlightTracks(db_, dir_, &error), 1) << error;
+    const auto points = count("flight_track_point");
+    EXPECT_EQ(backfillFlightTracks(db_, dir_, &error), 0) << error;
+    EXPECT_EQ(count("flight_track"), 1);
+    EXPECT_EQ(count("flight_track_point"), points);
+}
+
+TEST_F(FlightTrackBackfill, MissingLogIsSkipped) {
+    settledFlight(db_, kId);  // no log on disk
+    std::string error;
+    EXPECT_EQ(backfillFlightTracks(db_, dir_, &error), 0);
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(count("flight_track"), 0);
+}
+
+TEST_F(FlightTrackBackfill, LeavesStoredTracksAlone) {
+    test::copyFixtureAs(test::kKsanKsjcDir, dir_, 1);
+    const auto flightId = settledFlight(db_, kId);
+    FlownTrack t;
+    t.points = line(10, 47.53, -122.30, 32.73, -117.19, 0);
+    std::string error;
+    ASSERT_TRUE(writeFlightTrack(db_, flightId, t, &error)) << error;
+    EXPECT_EQ(backfillFlightTracks(db_, dir_, &error), 0) << error;
+    EXPECT_EQ(count("flight_track_point"), 2);  // the hand-written straight line, not the log's
+}
+
+// Backfills a COPY of a real data folder (blocktime.db and events\ in BLOCKTIME_REAL_DATA_DIR; it migrates and writes
+// that database) and reports each flight's points and the time taken. A measurement for Dave's data, no thresholds.
+TEST(FlightTrackRealData, BackfillACopy) {
+    wchar_t* env = nullptr;  // _wdupenv_s, as EventLog::defaultDir does: getenv is deprecated under MSVC (C4996)
+    std::size_t len = 0;
+    std::filesystem::path dir;
+    if (_wdupenv_s(&env, &len, L"BLOCKTIME_REAL_DATA_DIR") == 0 && env != nullptr) {
+        dir = env;
+        std::free(env);
+    }
+    if (dir.empty()) GTEST_SKIP() << "BLOCKTIME_REAL_DATA_DIR not set";
+    auto opened = openAirlineDatabase(dir / "blocktime.db");
+    ASSERT_TRUE(opened.db.has_value()) << opened.error;
+    db::Database& db = *opened.db;
+    std::string error;
+    const auto start = std::chrono::steady_clock::now();
+    const int filled = backfillFlightTracks(db, dir / "events", &error);
+    const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    std::cout << std::format("[ backfill ] {} flights in {:.0f} ms{}\n", filled, ms,
+                             error.empty() ? std::string() : " (" + error + ")");
+    db::Statement q(db, "SELECT f.flight_id, f.log_flight_id, t.distance_m, t.max_alt_ft,"
+                        " (SELECT COUNT(*) FROM flight_track_point p WHERE p.flight_id = f.flight_id),"
+                        " unixepoch(f.block_in_at) - unixepoch(f.block_out_at)"
+                        " FROM flight f LEFT JOIN flight_track t USING (flight_id) ORDER BY f.flight_id");
+    while (q.next()) {
+        std::cout << std::format("[ flight ] {:>3} {} block {:>5} s  {}\n", q.integer(0), q.text(1), q.integer(5),
+                                 q.isNull(2) ? std::string("no track")
+                                             : std::format("{:.1f} nm  max {} ft  {} points", q.integer(2) / 1852.0,
+                                                           q.integer(3), q.integer(4)));
+    }
 }
 
 }  // namespace

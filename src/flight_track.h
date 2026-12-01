@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <optional>
 #include <string_view>
@@ -56,5 +57,10 @@ struct StoredTrack {
 
 // The stored track of the flight with this log flight id; nullopt when it has none.
 std::optional<StoredTrack> readFlightTrack(db::Database& db, std::string_view logFlightId);
+
+// Gives every settled flight without a flight_track row one from its log in eventsDir (flights settled before 0.24.0),
+// one transaction per flight. A flight whose log isn't found is skipped. Returns how many got a track; `error` holds
+// the last failure, if any (that flight is left without a track and tried again next time).
+int backfillFlightTracks(db::Database& db, const std::filesystem::path& eventsDir, std::string* error);
 
 }  // namespace blocktime

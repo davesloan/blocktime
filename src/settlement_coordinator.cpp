@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "accepted_breakdown.h"
+#include "flight_track.h"
 #include "rates.h"
 
 namespace blocktime {
@@ -19,6 +20,12 @@ SettlementCoordinator::SettlementCoordinator(db::Database& db, std::filesystem::
 SettlementCoordinator::Outcome SettlementCoordinator::check(bool blockInSeen) {
     if (blockInSeen) pending_ = true;
     recordDeboardings(db_, logDir_);  // one that ended while BlockTime was closed (D-137)
+    if (!tracksBackfilled_) {  // once a run: flights settled before 0.24.0 get their track from their log (D-301)
+        tracksBackfilled_ = true;
+        std::string trackError;
+        backfillFlightTracks(db_, logDir_, &trackError);
+        if (!trackError.empty()) std::cerr << "Backfilling tracks: " << trackError << std::endl;
+    }
     Outcome out;
     const auto waiting = [&](std::string why) {
         pending_ = true;

@@ -12,6 +12,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "flight_events.h"
+#include "flight_logs.h"
 #include "geo.h"
 #include "track_bands.h"
 
@@ -174,6 +176,34 @@ std::optional<StoredTrack> readFlightTrack(db::Database& db, std::string_view lo
         t.points.push_back({points.real(0), points.real(1), static_cast<double>(points.integer(2))});
     }
     return t;
+}
+
+int backfillFlightTracks(db::Database& db, const std::filesystem::path& eventsDir, std::string* error) {
+    std::vector<std::pair<std::int64_t, std::string>> missing;
+    {
+        db::Statement q(db, "SELECT flight_id, log_flight_id FROM flight"
+                            " WHERE flight_id NOT IN (SELECT flight_id FROM flight_track) ORDER BY flight_id");
+        while (q.next()) missing.emplace_back(q.integer(0), q.text(1));
+    }
+    int filled = 0;
+    for (const auto& [flightId, logFlightId] : missing) {
+        const auto file = flightLogFor(eventsDir, logFlightId);
+        if (!file) continue;
+        const auto track = readFlownTrack(loadFlightLines(file->path, logFlightId), logFlightId);
+        if (!track) continue;
+        std::string message;
+        db::Transaction tx(db);
+        if (!tx.active()) {
+            if (error) *error = tx.error();
+            continue;
+        }
+        if (writeFlightTrack(db, flightId, *track, &message) && tx.commit(&message)) {
+            ++filled;
+        } else if (error) {
+            *error = logFlightId + ": " + message;  // the transaction rolls back when tx goes
+        }
+    }
+    return filled;
 }
 
 }  // namespace blocktime
