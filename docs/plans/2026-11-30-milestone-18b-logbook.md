@@ -54,7 +54,7 @@ layout Dave picks from a mockup. No schema change, no migration, nothing written
 - **D-298 (Dave):** Journeys, for the milestone 19 brainstorm: their own sidebar screen; legs are added as you go,
   not planned up front; a journey is a loop, complete when it returns to its first origin. Money waits for the
   brainstorm. Supersedes D-144's planning form.
-- **D-299 (Dave's answers, and Claude's calls marked Proposed):**
+- **D-299 (Dave's answers, and Claude's calls; approved by Dave with the plan, 2026-11-30):**
   - Dave: the longest flight joins D-293's three; every flight Dave flew counts, flown deliveries included.
   - Claude: the longest is by block time, shown with where it parked (`arrival_airport_id`, so a diversion shows
     where it went); a tie goes to the earlier flight.

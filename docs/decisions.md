@@ -5000,7 +5000,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-299 — The pilot logbook's contents and Claude's calls in milestone 18b's plan
 - Date: 2026-11-30
-- Status: Proposed (Dave's answers marked; Claude's calls await his review of the plan)
+- Status: Accepted (Dave approved the plan and Claude's calls, 2026-11-30)
 - Decided by: Dave + Claude
 - Area: app, design
 - Decision: Adds to D-293.

@@ -35,8 +35,8 @@ Newest entries at the top. Add an entry at the end of every working session.
 - Dave's airline today (read-only query): 737 9 flights / 11.7 h / avg 1:18; 777 4 / 6.7 / 1:41; Total 13 / 18.4 /
   1:25; longest KSAN–KSLC 1:59 on N916SX.
 
-**Waiting on Dave:** review the plan and Claude's calls in D-299 (Proposed): the longest by block time, shown with
-where it parked; hours in tenths, averages in h:mm; the Total replaces "Hours flown"; no per-airplane logbook.
+**Dave's answers:** the plan and Claude's calls in D-299 are approved (2026-11-30): the longest by block time, shown
+with where it parked; hours in tenths, averages in h:mm; the Total replaces "Hours flown"; no per-airplane logbook.
 
 **Still open from the roadmap:** fix step 4 (tracks table, `LiveFlight`, the `Recorder::run` split) is listed before
 milestone 19. Since 16b, Flights reads every flight file, so the tracks table may not be needed; decide before
