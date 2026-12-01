@@ -15,6 +15,9 @@ FlightWatcher::FlightWatcher(Planner& planner, RecorderBridge& bridge, const blo
     : QObject(parent), planner_(planner), bridge_(bridge), target_(target), queue_(queue) {
     setIntervals(30s, 5min);  // ATC every 30 s (D-200), the ATIS about every 5 minutes (D-118, D-188)
     setGateInterval(30s);
+    seatbeltTimer_.setSingleShot(true);
+    setSeatbeltSettle(blocktime::kSeatbeltSettle);
+    connect(&seatbeltTimer_, &QTimer::timeout, this, &FlightWatcher::checkSeatbelts);
     connect(&atcTimer_, &QTimer::timeout, this, &FlightWatcher::fetchAtc);
     connect(&gateTimer_, &QTimer::timeout, this, &FlightWatcher::pollGate);
     connect(&originTimer_, &QTimer::timeout, this, [this] { fetchAtis(origin_, QStringLiteral("origin")); });
@@ -32,6 +35,11 @@ void FlightWatcher::setIntervals(std::chrono::milliseconds atc, std::chrono::mil
 }
 
 void FlightWatcher::setGateInterval(std::chrono::milliseconds gate) { gateTimer_.setInterval(gate); }
+
+void FlightWatcher::setSeatbeltSettle(std::chrono::milliseconds settle) {
+    seatbelts_ = blocktime::SeatbeltAnnouncer(settle);
+    seatbeltTimer_.setInterval(settle + 200ms);
+}
 
 void FlightWatcher::setGateContext(GateContextFor gateContext) { gateContext_ = std::move(gateContext); }
 
@@ -58,14 +66,18 @@ void FlightWatcher::onBlockEvent(const QString& type, const QString& flightId) {
             fetchAtis(origin_, QStringLiteral("origin"));
             originTimer_.start();
         }
+        seatbelts_.onBlockOut();
+        checkSeatbelts();  // the prime (D-296)
     } else if (type == "block_in") {
         stopAll();
+        seatbelts_.onFlightEnd();
         if (!flightId_.isEmpty()) fetchAtc();  // the last exchanges, written as the flight ends
         open_ = false;
         preFlight_ = false;
         preFlightOrigin_.clear();  // the next leg's origin comes with its planned flight
     } else if (type == "flight_interrupted") {
         stopAll();
+        seatbelts_.onFlightEnd();
         flightId_.clear();
         open_ = false;
         preFlight_ = false;
@@ -74,8 +86,28 @@ void FlightWatcher::onBlockEvent(const QString& type, const QString& flightId) {
 }
 
 void FlightWatcher::onFlightEvent(const QString& type, const QVariantMap& data) {
+    // The seat-belt selector is followed at the gate too, so the prime at block out knows it (D-296).
+    if (type == "cockpit" && data.contains("seat_belts")) {
+        seatbelts_.onSelector(data.value("seat_belts").toInt(), data.value("gear_down").toBool(),
+                              std::chrono::system_clock::now());
+        checkSeatbelts();
+        seatbeltTimer_.start();
+    }
     if (!open_) return;
     const QString phase = data.value("phase").toString();
+    if (type == "liftoff") {
+        seatbelts_.onAirborne(true);
+    } else if (type == "touchdown") {
+        seatbelts_.onAirborne(false);
+    } else if (type == "phase_changed") {
+        seatbelts_.onPhase(phase.toStdString());
+        // The phases cover a flight whose liftoff or touchdown wasn't logged (a restart in the air).
+        if (phase == "climb" || phase == "cruise" || phase == "descent" || phase == "approach") {
+            seatbelts_.onAirborne(true);
+        } else if (phase == "landing" || phase == "taxi_in" || phase == "arrived") {
+            seatbelts_.onAirborne(false);
+        }
+    }
     // liftoff and touchdown are the cues; the phase changes cover a flight where either wasn't logged.
     if (type == "liftoff" || (type == "phase_changed" && phase == "climb")) {
         originTimer_.stop();
@@ -163,6 +195,29 @@ void FlightWatcher::logGate(nlohmann::json event) {
     event["flight_id"] = flightId_.toStdString();
     event["time"] = blocktime::utcTimestamp();
     queue_.push("arrival_gate", std::move(event));
+}
+
+// One si_seatbelt line per decision; a send also logs its request before it goes and its answer when it comes (or
+// fails: the request times out after 8 s), so the log alone shows what happened (D-296).
+void FlightWatcher::checkSeatbelts() {
+    const auto d = seatbelts_.due(std::chrono::system_clock::now());
+    if (!d) return;
+    const auto push = [this](nlohmann::json line, const QString& id) {
+        line["flight_id"] = id.toStdString();
+        line["time"] = blocktime::utcTimestamp();
+        queue_.push("si_seatbelt", std::move(line));
+    };
+    if (!d->send) {
+        push(blocktime::seatbeltSkipLine(*d), flightId_);
+        return;
+    }
+    push(blocktime::seatbeltRequestLine(*d), flightId_);
+    planner_.setVar(QString::fromUtf8(blocktime::kSiSeatbeltVar), QString::number(d->value),
+                    QString::fromUtf8(blocktime::kSiSeatbeltCategory),
+                    [self = QPointer(this), decision = *d, id = flightId_, push](blocktime::SiCallResult r) {
+                        if (!self) return;
+                        push(blocktime::seatbeltResponseLine(decision, r), id);
+                    });
 }
 
 void FlightWatcher::stopAll() {

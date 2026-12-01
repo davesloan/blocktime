@@ -22,6 +22,44 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-30 — The seat-belt announcement, built untried (0.22.1)
+
+**Done** (D-296, supersedes D-277's "probe first"; Dave asked for it in the build he flies next, with 0.22.0's money):
+- `SeatbeltAnnouncer` (core, `seatbelt_announcer.h`): a prime at block out with the sign as it is (OFF 0, AUTO or ON
+  1), then each move of the PMDG selector to ON (1) or OFF (0) between liftoff and touchdown once it has rested 3 s.
+  AUTO, moves on the ground and repeats send nothing and are logged as `skipped`.
+- FlightWatcher sends SAPI `setVar?var=SIAI_SEATBELT_LIGHT&value=…&category=L` through `Planner::setVar` (QtPlanner:
+  developer key in the header, 8 s timeout, keys masked in the body and Qt's error text).
+- Logging: `si_seatbelt` lines (`step` = `skipped`, `request` with the URL as `api_key=<redacted>` and the params,
+  `response` with `http_status`, `body`, `elapsed_ms`, `result`, `error`), each with the trigger state (selector,
+  airborne, gear, phase, last value sent, seconds settled). The response shows on Live: "SEAT BELT SIGN  OFF sent to
+  SayIntentions  (ok)".
+- Probe: the recorder reads the sim's `L:SIAI_SEATBELT_LIGHT` once a second on change and logs `si_seatbelt_lvar`
+  (also a Live line, "SI SEAT BELT L:VAR  1").
+- Found in Dave's logs: SI already announced three of nine in-flight seat-belt moves on its own (see
+  `docs/notes/sayintentions-api.md`). The build assumes setting the light to the value SI already holds is silent.
+- Specs: design.md §13.6b, recorder.md, roadmap, the SAPI notes. Version 0.22.1. No schema change; the money code and
+  migration 16 untouched.
+
+**Working / verified:** debug and release build with no warnings; 1,326 tests pass in both (27 new: the announcer, the
+URL and redaction, the log lines, the feed text, four FlightWatcher tests with a fake planner). `--demo` can't send a
+call: its block out happens before FlightWatcher exists and it has no cockpit lines.
+
+**Unverified:** everything in the sim. Whether `setVar` answers 200, whether SI's cabin crew speak, whether it
+doubles SI's own announcement, whether `L:SIAI_SEATBELT_LIGHT` exists in the sim at all.
+
+**On Dave's next flight (0.22.1):**
+1. At pushback, Live shows "SEAT BELT SIGN  ON sent to SayIntentions  (ok)" (the prime). No announcement expected on
+   the ground.
+2. Seat belts OFF in the climb: within about 5 s Live shows "SEAT BELT SIGN  OFF sent to SayIntentions  (ok)", and the
+   cabin crew announce it once (not twice) within about 30 s.
+3. Seat belts ON before the descent: the same with ON, and one announcement.
+4. Report: what was heard after each move and how many times; and the `si_seatbelt` and `si_seatbelt_lvar` lines
+   (the flight's log file, or Claude reads them).
+
+**Next step:** read Dave's flight log after the test flight; then confirm or change D-296 (keep, drop the moves SI
+already announces, or remove).
+
 ## 2026-11-30 — Milestone 18 built: the money (0.22.0)
 
 **Done** (plan `docs/plans/2026-11-30-milestone-18-money.md`, spec `docs/money.md`, D-283 to D-295):

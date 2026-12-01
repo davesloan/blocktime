@@ -81,6 +81,8 @@ public:
                             GsxCallback onGsx);
     void setCockpitCallback(CockpitCallback onCockpit) { onCockpit_ = std::move(onCockpit); }
     void setThresholdsCallback(ThresholdsCallback onThresholds) { onThresholds_ = std::move(onThresholds); }
+    // L:SIAI_SEATBELT_LIGHT when it changes (D-296's probe).
+    void setSiSeatbeltCallback(std::function<void(double)> onSiSeatbelt) { onSiSeatbelt_ = std::move(onSiSeatbelt); }
     // Asks for each airport's reference point, runways and parking spots; each goes to the airport callback when it's
     // complete. False (nothing sent) before the handshake.
     bool requestAirports(const std::vector<std::string>& icaos);
@@ -113,6 +115,7 @@ private:
     AirportCallback onAirport_;
     GsxCallback onGsx_;
     CockpitCallback onCockpit_;
+    std::function<void(double)> onSiSeatbelt_;
     ActiveClock clock_;
     bool fastOn_ = false;
     double baroMb_[2] = {0, 0};

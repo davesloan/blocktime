@@ -53,6 +53,13 @@ std::string feedText(std::string_view type, const nlohmann::json& d) {
                (atBlockOut ? "  (at block out)" : "");
     }
     if (type == "flight_finished") return "STOPPED RECORDING";
+    if (type == "si_seatbelt" && str(d, "step") == "response") {  // D-296
+        const bool on = num(d, "value") != 0;
+        const std::string result = str(d, "result");
+        return std::string("SEAT BELT SIGN  ") + (on ? "ON" : "OFF") + " sent to SayIntentions  (" +
+               (result == "ok" ? result : "error: " + str(d, "error")) + ")";
+    }
+    if (type == "si_seatbelt_lvar") return std::format("SI SEAT BELT L:VAR  {:g}", num(d, "value"));  // D-296's probe
     return "";
 }
 

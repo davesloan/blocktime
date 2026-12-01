@@ -240,6 +240,19 @@ At minimum (exact SimVar names to be confirmed against the MSFS 2020 SDK docs an
   light), `vertical` (the first lit of VNAV, LVL CHG, FLCH, V/S, ALT HOLD), `ap` and `at`. It carries the `flight_id`
   while a flight is open. The debrief's timeline shows each one in the air as "MCP: HDG 240 · ALT 3,000 · HDG SEL /
   V/S", naming only what changed. Read from the PMDG data for the first time: unverified until a flight.
+- The seat-belt announcement (0.22.1, D-296, untried): written by the app (FlightWatcher) through the app event queue,
+  with the `flight_id` and `time`. `si_seatbelt` has a `step`:
+  - `skipped`: a settled selector move that sends nothing, with `reason` (`on_ground`, `auto`, `unchanged`);
+  - `request`: just before the SAPI `setVar` call, with `trigger` (`block_out` for the prime, `switch`), `value` (0 or
+    1), `url` (the api_key shown as `<redacted>`; the developer key goes only in its header) and `params`;
+  - `response`: when the call ends, with `http_status` (0 = no answer), `body` (any key masked, cut at 2,000
+    characters with `body_truncated`), `elapsed_ms`, `result` (`ok` or `error`) and `error` (SayIntentions' own
+    `{"error"}` first, else a network failure or "HTTP n").
+
+  Each line has `state`: `selector` (`off`, `auto`, `on`), `selector_raw`, `airborne`, `gear_down`, `phase`,
+  `last_sent` (null after AUTO) and `settled_s`. Rules: `docs/design.md` §13.6b. The recorder itself also reads the
+  sim's `L:SIAI_SEATBELT_LIGHT` once a second on change and writes `si_seatbelt_lvar` (`value`, `time`, and the
+  `flight_id` while a flight is open), a probe: an L:var nobody wrote reads 0.
 - `touchdown` also carries `sim_pitch_deg` (raw `PLANE PITCH DEGREES`: the SDK documents nose up as negative, unverified),
   `bank_deg`, `heading_true_deg`, `wind_dir_deg` and `wind_kt` (true, from `AMBIENT WIND DIRECTION` and `VELOCITY`) of
   the first frame on the ground. Fast sampling stays on for 15 s after the first contact, then a `bounces` event counts

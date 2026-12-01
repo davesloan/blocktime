@@ -47,7 +47,8 @@ enum DefinitionId : SIMCONNECT_DATA_DEFINITION_ID {
     DEF_BARO_STD = 4,
     DEF_RUNWAYS = 5,
     DEF_GSX_SERVICE = 6,  // milestone 8's GSX states (D-138)
-    DEF_THRESHOLDS = 7    // the runways' displaced thresholds, on their own so a refusal can't lose the runways (D-262)
+    DEF_THRESHOLDS = 7,   // the runways' displaced thresholds, on their own so a refusal can't lose the runways (D-262)
+    DEF_SI_SEATBELT = 8   // SayIntentions' seat-belt L:var, a probe (D-296)
 };
 
 enum RequestId : SIMCONNECT_DATA_REQUEST_ID {
@@ -59,6 +60,7 @@ enum RequestId : SIMCONNECT_DATA_REQUEST_ID {
     REQ_GSX_SERVICE = 6,       // GSX's service states, once a second on change (D-138)
     REQ_PMDG_737 = 7,          // PMDG's SDK broadcasts, on change (D-159)
     REQ_PMDG_777 = 8,
+    REQ_SI_SEATBELT = 9,       // L:SIAI_SEATBELT_LIGHT, once a second on change (D-296's probe)
     REQ_SIM_STATE = 10,        // RequestSystemState("Sim")
     REQ_AIRCRAFT_LOADED = 11,  // RequestSystemState("AircraftLoaded")
     REQ_RUNWAYS_FIRST = 20,    // facility data, one per airport asked for (D-126)
@@ -402,6 +404,14 @@ bool SimConnection::setup() {
     check(SimConnect_RequestDataOnSimObject(h(handle_), REQ_GSX_SERVICE, DEF_GSX_SERVICE, SIMCONNECT_OBJECT_ID_USER,
                                             SIMCONNECT_PERIOD_SECOND, SIMCONNECT_DATA_REQUEST_FLAG_CHANGED),
           "GSX request");
+    // D-296's probe: whether SayIntentions' seat-belt variable exists in the sim, follows the switch, and moves when
+    // BlockTime's setVar goes. An L:var nobody wrote reads 0.
+    check(SimConnect_AddToDataDefinition(h(handle_), DEF_SI_SEATBELT, "L:SIAI_SEATBELT_LIGHT", "number",
+                                         SIMCONNECT_DATATYPE_FLOAT64),
+          "L:SIAI_SEATBELT_LIGHT");
+    check(SimConnect_RequestDataOnSimObject(h(handle_), REQ_SI_SEATBELT, DEF_SI_SEATBELT, SIMCONNECT_OBJECT_ID_USER,
+                                            SIMCONNECT_PERIOD_SECOND, SIMCONNECT_DATA_REQUEST_FLAG_CHANGED),
+          "SI seat-belt request");
     for (const char* f : kRunwayFields) check(SimConnect_AddToFacilityDefinition(h(handle_), DEF_RUNWAYS, f), f);
     static_assert(std::size(kThresholdFields) == std::size(kThresholdLabels));
     for (std::size_t i = 0; i < std::size(kThresholdFields); ++i) {
@@ -572,6 +582,13 @@ void SimConnection::handleMessage(const void* raw, unsigned long size) {
                 baroStd_[0] = r.capt != 0;
                 baroStd_[1] = r.fo != 0;
                 if (onAltimeter_) onAltimeter_(AltimeterSample{baroMb_[0], baroMb_[1], baroStd_[0], baroStd_[1]});
+                break;
+            }
+            if (d->dwRequestID == REQ_SI_SEATBELT) {
+                double value = 0;
+                if (dataSize < sizeof(value) || !onSiSeatbelt_) break;
+                std::memcpy(&value, data, sizeof(value));
+                onSiSeatbelt_(value);
                 break;
             }
             if (d->dwRequestID == REQ_GSX_SERVICE) {

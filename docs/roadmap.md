@@ -270,7 +270,8 @@ its own plan in `docs/plans/` first.
    board (labels, GRD CREW, the flip), TOC / step / TOD ticks that move to where they happened, flat gauges and
    LED-bar lamps (mockups first), the runway from the spoken ATIS and the wind, the ATC card's missed altitudes, the
    transition level by name, the MCP windows and modes in the log, the wind in telemetry, a debrief that praises
-   autoland, and the 777-300ER's three classes. The seat-belt announcement waits on a probe (D-277).
+   autoland, and the 777-300ER's three classes. The seat-belt announcement was built untried in 0.22.1 (D-296), to
+   be checked on Dave's next flight.
 6. **Milestone 18 — the money item** (`docs/money.md`, D-283 to D-294). Built (0.22.0, 2026-11-30) from
    `docs/plans/2026-11-30-milestone-18-money.md`; the reset on a copy of Dave's airline gives $198,605, every flight
    within $5 of the brainstorm's table. It covers:

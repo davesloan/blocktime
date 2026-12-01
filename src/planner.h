@@ -13,6 +13,7 @@
 #include <QString>
 
 #include "sayintentions.h"
+#include "seatbelt_announcer.h"
 
 class Planner {
 public:
@@ -33,4 +34,8 @@ public:
     virtual void fetchSiFlight(std::function<void(QByteArray body, QString error)> done) = 0;
     virtual void assignGate(QString gate, QString icao, std::function<void(QByteArray body, QString error)> done) = 0;
     virtual void fetchParking(std::function<void(QByteArray body, QString error)> done) = 0;
+    // SAPI setVar (the seat-belt announcement, D-296). `done` is always called once, with whatever came back: the
+    // status, the body (keys masked) and any failure, so all of it can be logged.
+    virtual void setVar(QString var, QString value, QString category,
+                        std::function<void(blocktime::SiCallResult)> done) = 0;
 };

@@ -28,6 +28,16 @@ TEST(FeedText, FlightEvents) {
     EXPECT_EQ(feedText("level_off", {{"alt_ft", 5000}}), "");
 }
 
+TEST(FeedText, SeatBeltAnnouncement) {  // D-296
+    EXPECT_EQ(feedText("si_seatbelt", {{"step", "response"}, {"value", 0}, {"result", "ok"}}),
+              "SEAT BELT SIGN  OFF sent to SayIntentions  (ok)");
+    EXPECT_EQ(feedText("si_seatbelt", {{"step", "response"}, {"value", 1}, {"result", "error"}, {"error", "HTTP 404"}}),
+              "SEAT BELT SIGN  ON sent to SayIntentions  (error: HTTP 404)");
+    EXPECT_EQ(feedText("si_seatbelt", {{"step", "request"}, {"value", 1}}), "");
+    EXPECT_EQ(feedText("si_seatbelt", {{"step", "skipped"}, {"reason", "auto"}}), "");
+    EXPECT_EQ(feedText("si_seatbelt_lvar", {{"value", 1.0}}), "SI SEAT BELT L:VAR  1");
+}
+
 TEST(FeedText, BlockEvents) {
     BlockOut out;
     out.time = *parseUtc("2026-11-25T18:43:04.053Z");

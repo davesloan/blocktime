@@ -85,4 +85,13 @@ struct SiParking {
 };
 std::optional<SiParking> parseParking(std::string_view json);  // getParking's "parking"
 
+// ---- setVar (the seat-belt announcement, D-277, D-296) ----
+
+// GET .../sapi/setVar?api_key=&var=&value=&category= ("L" is the documented default).
+std::string setVarUrl(std::string_view apiKey, std::string_view var, std::string_view value, std::string_view category);
+// The same URL for the log, with "<redacted>" for the key.
+std::string setVarUrlForLog(std::string_view var, std::string_view value, std::string_view category);
+// `text` with every non-empty key replaced by "<redacted>": for anything logged that could echo a key.
+std::string redactKeys(std::string text, const std::vector<std::string>& keys);
+
 }  // namespace blocktime

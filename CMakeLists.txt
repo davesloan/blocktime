@@ -8,7 +8,7 @@ cmake_minimum_required(VERSION 3.25)
 # SimConnect itself is still linked statically, so no SimConnect.dll ships; the VC++ runtime comes with MSFS.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 
-project(blocktime VERSION 0.22.0 LANGUAGES CXX)
+project(blocktime VERSION 0.22.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -107,6 +107,7 @@ add_library(blocktime-core STATIC
   src/gate_picker.cpp
   src/gate_assigner.cpp
   src/sayintentions.cpp
+  src/seatbelt_announcer.cpp
   src/simbrief.cpp
   src/money.cpp
   src/open_flight.cpp
@@ -239,6 +240,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/lined_up_test.cpp
     tests/gate_picker_test.cpp
     tests/gate_assigner_test.cpp
+    tests/seatbelt_announcer_test.cpp
     tests/airspeed_display_test.cpp
     tests/touchdown_capture_test.cpp
     tests/flight_tracker_test.cpp

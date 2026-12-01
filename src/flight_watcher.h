@@ -26,6 +26,7 @@
 #include "flight_match.h"
 #include "planner.h"
 #include "recorder_bridge.h"
+#include "seatbelt_announcer.h"
 
 class FlightWatcher : public QObject {
     Q_OBJECT
@@ -47,6 +48,8 @@ public:
     // open, ATC is polled at the ATC interval and the origin's ATIS at the ATIS interval, logged with flight_id ""
     // (D-188), so the clearance shows before pushback.
     void setPreFlightOrigin(const QString& originIcao);
+    // The seat-belt announcement (D-296): how long the selector must rest before a move counts (3 s in the app).
+    void setSeatbeltSettle(std::chrono::milliseconds settle);
 
 private:
     void onBlockEvent(const QString& type, const QString& flightId);
@@ -56,6 +59,7 @@ private:
     void pollGate();
     void logGate(nlohmann::json event);
     void stopAll();
+    void checkSeatbelts();       // sends or logs what the SeatbeltAnnouncer says is due (D-296)
     void updatePreFlight();      // starts or stops the gate's polling (D-188)
     QString loggedFlightId() const;  // the open flight's id, "" at the gate
 
@@ -64,6 +68,8 @@ private:
     const blocktime::FlightTargetSlot& target_;
     blocktime::AppEventQueue& queue_;
     QTimer atcTimer_, originTimer_, destinationTimer_, gateTimer_;
+    QTimer seatbeltTimer_;  // single shot: looks again once a selector move has had time to settle
+    blocktime::SeatbeltAnnouncer seatbelts_;
     GateContextFor gateContext_;
     bool gateDone_ = false;  // one try per flight
     QString flightId_, origin_, destination_;

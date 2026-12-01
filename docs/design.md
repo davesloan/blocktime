@@ -534,6 +534,23 @@ spot only for:
   (`arrival_parking`) and shown in the summary and on Live ("Parked at Gate E7"), and it's the next flight's load-in
   spot (section 13.3).
 
+### 13.6b The seat-belt announcement (D-277, D-296; 0.22.1, untried in the sim)
+
+SayIntentions' cabin crew sometimes announce the seat-belt sign on their own and sometimes don't (Dave's flights of
+2026-11-27 to 29: three of the nine in-flight moves to ON or OFF clearly got one). BlockTime sets SayIntentions'
+seat-belt light with SAPI `setVar` (`var=SIAI_SEATBELT_LIGHT`, `category=L`, value 0 or 1), which the SAPI docs tie to
+the cabin crew's matching announcement:
+- **At block out** it sends the sign as it is (OFF 0; AUTO or ON 1, since AUTO shows the sign with the gear down), so
+  SayIntentions has a starting state before the first move in the air.
+- **In the air** (liftoff to touchdown), a move of the PMDG selector to ON (1) or OFF (0) is sent once it has rested
+  3 s, so ON → OFF through AUTO is one move. A move to AUTO sends nothing (what AUTO shows is the airplane's own logic)
+  and forgets the last value sent, so the next ON or OFF is always sent. Moves on the ground send nothing.
+- Every decision, request and answer is an `si_seatbelt` line in the flight's log (`docs/recorder.md`); the answer also
+  shows on Live ("SEAT BELT SIGN  OFF sent to SayIntentions  (ok)").
+- The assumption that keeps it from doubling SayIntentions' own announcement: setting the light to the value it already
+  holds makes no announcement. The recorder also logs the sim's `L:SIAI_SEATBELT_LIGHT` when it changes
+  (`si_seatbelt_lvar`), a probe of whether that variable lives in the sim and follows the switch or the call.
+
 ### 13.7 After the flight
 
 > **Redesigned after the MVP, built in milestone 17 (0.20.0):** the summary and debrief in `docs/dispatch.md`

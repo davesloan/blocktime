@@ -5,11 +5,13 @@
 #include "qt_planner.h"
 
 #include <QDesktopServices>
+#include <QElapsedTimer>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QUrl>
 
 #include "simbrief.h"
+#include "url.h"
 
 namespace {
 
@@ -110,6 +112,39 @@ void QtPlanner::assignGate(QString gate, QString icao, std::function<void(QByteA
 
 void QtPlanner::fetchParking(std::function<void(QByteArray, QString)> done) {
     getSayIntentions(blocktime::getParkingUrl(settings_.sayIntentionsApiKey), std::move(done));
+}
+
+void QtPlanner::setVar(QString var, QString value, QString category,
+                       std::function<void(blocktime::SiCallResult)> done) {
+    const std::string apiKey = settings_.sayIntentionsApiKey, developerKey = settings_.sayIntentionsDeveloperKey;
+    if (apiKey.empty() || developerKey.empty()) {
+        done({0, "", "No SayIntentions keys in settings.json", 0});
+        return;
+    }
+    QNetworkRequest r = request(
+        blocktime::setVarUrl(apiKey, var.toStdString(), value.toStdString(), category.toStdString()), kRunwayTimeoutMs);
+    r.setRawHeader("X-Developer-Key", QByteArray::fromStdString(developerKey));
+    QElapsedTimer timer;
+    timer.start();
+    QNetworkReply* reply = network_.get(r);
+    connect(reply, &QNetworkReply::finished, this, [reply, timer, apiKey, developerKey, done = std::move(done)] {
+        reply->deleteLater();
+        blocktime::SiCallResult result;
+        result.elapsedMs = timer.elapsed();
+        result.httpStatus = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        // Everything here is logged: mask both keys (and the key as the URL spells it) in case an answer or Qt's
+        // error text quotes the URL.
+        const std::vector<std::string> keys{apiKey, blocktime::percentEncode(apiKey), developerKey};
+        result.body = blocktime::redactKeys(reply->readAll().toStdString(), keys);
+        // An HTTP error speaks for itself through the status and body; this is for no answer at all.
+        if (result.httpStatus == 0 && reply->error() != QNetworkReply::NoError) {
+            result.error = blocktime::redactKeys(
+                "network: " + reply->errorString().toStdString() + " (QNetworkReply::NetworkError " +
+                    std::to_string(static_cast<int>(reply->error())) + ")",
+                keys);
+        }
+        done(std::move(result));
+    });
 }
 
 void QtPlanner::getSayIntentions(const std::string& url, std::function<void(QByteArray, QString)> done) {

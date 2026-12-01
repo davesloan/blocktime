@@ -179,7 +179,7 @@ A recipe that doesn't depend on `getCurrentFrequencies`: now = COM1, checked aga
 the last handoff not yet tuned, else the airport's published frequencies on the ground or `getAirSpaceFrequencies`
 in cruise.
 
-## setVar (R13, D-277, untried)
+## setVar (R13, D-277, D-296; built in 0.22.1, untried)
 
 The SAPI reference appears to list `setVar` with the variable `L:SIAI_SEATBELT_LIGHT` (0 off, 1 on), which plays the
 cabin crew's matching announcement. That part of the page couldn't be read verbatim, and SayIntentions already
@@ -187,3 +187,36 @@ announces the seat belts on its own at times (flights A and C of 2026-11-29), so
 `tools/si-setvar.ps1` sends `GET https://apipri.sayintentions.ai/sapi/setVar?api_key=…&var=SIAI_SEATBELT_LIGHT&value=0&category=L`
 with the developer key in `X-Developer-Key`, as the other calls. Nothing in the app uses it until Dave has tried it in
 cruise and heard what one call does. Result: not yet tried (a call with the sim closed wasn't run either).
+
+**Read again 2026-11-30 (for D-296).** The SAPI page's setVar section, verbatim: "Set flight simulator variables or
+system parameters." `GET https://apipri.sayintentions.ai/sapi/setVar`, needs the developer key, `api_key` and an active
+flight. Parameters: `var` (required, "Variable name to set"), `value` (required, "Value to assign to the variable"),
+`category` (optional, "Variable category (default: "L")"). No success or error response is documented for it; the
+page's common errors apply (`{"error": "No active flight could be found."}` and the key errors). The LVAR reference at
+the end of the page could only be read as a summary, so these are unconfirmed:
+- `L:SIAI_SEATBELT_LIGHT` is settable, 0 off, 1 on; values 50 and 100 "sent by some aircraft such as PMDG" read as 0
+  and 1. When it changes in flight, the cabin crew make the matching announcement; the first value seen in a session
+  sets the starting state without one.
+- `L:SIAI_CABIN_ANNOUNCEMENTS_DISABLE` (1 suppresses the automated phase announcements),
+  `L:SIAI_COPILOT_ANNOUNCEMENTS_DISABLE`, `L:SIAI_CREW_ATTEND` (an increment asks the cabin crew for a reply on the
+  intercom 7 to 20 s later).
+- SimAPI's `input_variables.txt` (what an adapter sends SI) has no seat-belt variable, and nothing says whether SI's
+  own MSFS client reads the switch.
+
+**SI announces the seat belts on its own, sometimes (Dave's logs, 2026-11-27 to 29).** "Cabin Crew" on INTERCOM2:
+- 2026-11-29 KSAN–MMSD (737-800): OFF at 16:48:53 got "the captain has turned off the seatbelt sign" in the next poll
+  (16:49:28); ON at 17:52:25 got nothing.
+- 2026-11-29 KTPA–MMUN (777-300ER): OFF at 23:15:48 got "the captain has switched off the fasten seatbelt sign"
+  (23:16:12); ON at 00:00:30 got "the seatbelt sign is now on" (00:00:42).
+- 2026-11-29 KMEM–KTPA (777-300ER): ON → AUTO 20:45:59, OFF 20:46:09, nothing; back to ON 20:50:14, then the
+  co-pilot's PA "We're expecting some rough air ahead" at 20:52:02 (maybe its version).
+- 2026-11-27 KSFO–KSAN (BBJ2): OFF 01:19:22 and ON 01:41:06, nothing. 2026-11-28 KBFI–KPDX: AUTO all flight, ON on
+  approach, nothing.
+
+So SI reads the PMDG switch somehow (perhaps PMDG's 50/100 values), but misses some moves. Times are when BlockTime's
+30 s ATC poll saw the entry, not `stamp_zulu`.
+
+**How BlockTime uses it (D-296, 0.22.1):** the prime at block out, then ON or OFF in the air once settled 3 s; every
+decision, request and answer an `si_seatbelt` line; the sim's `L:SIAI_SEATBELT_LIGHT` logged as
+`si_seatbelt_lvar`.
+Rules in design.md §13.6b. Result: not yet flown.

@@ -598,6 +598,15 @@ public:
         ++parkingCalls;
         done(parkingBody, {});
     }
+
+    // The seat-belt announcement (D-296).
+    QStringList setVarCalls;  // "var=value/category"
+    blocktime::SiCallResult setVarResult{200, R"({"status":"OK"})", "", 120};
+    void setVar(QString var, QString value, QString category,
+                std::function<void(blocktime::SiCallResult)> done) override {
+        setVarCalls << var + "=" + value + "/" + category;
+        done(setVarResult);
+    }
 };
 
 db::Database deliveredAirline() {
@@ -1823,6 +1832,77 @@ TEST(FlightWatcher, UnknownGateLogged) {
     const auto gates = r.pushed("arrival_gate");
     ASSERT_EQ(gates.size(), 1u);
     EXPECT_EQ(gates[0].data["result"], "unknown_gate");
+}
+
+// --- The seat-belt announcement (D-296) ---
+
+namespace {
+
+void seatBelts(WatcherRig& r, int selector, bool gearDown = false) {
+    r.flight("cockpit", {{"seat_belts", selector}, {"gear_down", gearDown}, {"pmdg", true}});
+}
+
+}  // namespace
+
+TEST(FlightWatcher, SeatbeltPrimesAtBlockOut) {
+    WatcherRig r;
+    seatBelts(r, 2, true);
+    EXPECT_TRUE(r.planner.setVarCalls.isEmpty());  // nothing before the flight
+    r.blockOut();
+    ASSERT_EQ(r.planner.setVarCalls, QStringList{"SIAI_SEATBELT_LIGHT=1/L"});
+    const auto lines = r.pushed("si_seatbelt");
+    ASSERT_EQ(lines.size(), 2u);
+    EXPECT_EQ(lines[0].data["step"], "request");
+    EXPECT_EQ(lines[0].data["trigger"], "block_out");
+    EXPECT_EQ(lines[0].data["flight_id"], "2026-11-23T22:51:08.969Z");
+    EXPECT_EQ(lines[1].data["step"], "response");
+    EXPECT_EQ(lines[1].data["result"], "ok");
+    EXPECT_EQ(lines[1].data["http_status"], 200);
+}
+
+TEST(FlightWatcher, SeatbeltOffInTheAirIsSentOnceSettled) {
+    WatcherRig r;
+    r.watcher->setSeatbeltSettle(std::chrono::milliseconds(40));
+    seatBelts(r, 2, true);
+    r.blockOut();
+    r.flight("liftoff");
+    r.planner.setVarCalls.clear();
+    seatBelts(r, 1);  // passing AUTO
+    seatBelts(r, 0);
+    EXPECT_TRUE(r.planner.setVarCalls.isEmpty());  // not settled yet
+    r.wait(400);
+    EXPECT_EQ(r.planner.setVarCalls, QStringList{"SIAI_SEATBELT_LIGHT=0/L"});
+    const auto lines = r.pushed("si_seatbelt");
+    ASSERT_EQ(lines.size(), 4u);  // the prime's two, then this move's two
+    EXPECT_EQ(lines[2].data["trigger"], "switch");
+    EXPECT_EQ(lines[2].data["state"]["selector"], "off");
+    EXPECT_EQ(lines[2].data["state"]["airborne"], true);
+}
+
+TEST(FlightWatcher, SeatbeltErrorIsLogged) {
+    WatcherRig r;
+    r.planner.setVarResult = {400, R"({"error":"No active flight could be found."})", "", 80};
+    seatBelts(r, 2, true);
+    r.blockOut();
+    const auto lines = r.pushed("si_seatbelt");
+    ASSERT_EQ(lines.size(), 2u);
+    EXPECT_EQ(lines[1].data["result"], "error");
+    EXPECT_EQ(lines[1].data["error"], "No active flight could be found.");
+}
+
+TEST(FlightWatcher, SeatbeltMoveOnTheGroundIsLoggedNotSent) {
+    WatcherRig r;
+    r.watcher->setSeatbeltSettle(std::chrono::milliseconds(40));
+    seatBelts(r, 2, true);
+    r.blockOut();
+    r.planner.setVarCalls.clear();
+    seatBelts(r, 0, true);
+    r.wait(400);
+    EXPECT_TRUE(r.planner.setVarCalls.isEmpty());
+    const auto lines = r.pushed("si_seatbelt");
+    ASSERT_EQ(lines.size(), 3u);
+    EXPECT_EQ(lines[2].data["step"], "skipped");
+    EXPECT_EQ(lines[2].data["reason"], "on_ground");
 }
 
 TEST(FlightWatcher, GateStopsAtBlockIn) {

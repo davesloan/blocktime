@@ -353,6 +353,17 @@ int Recorder::run(const std::atomic<bool>& stop) {
         cockpit.onPmdg(p, now);
         if (p.mcp) autopilotPanel.onPanel(*p.mcp, now);
     });
+    // D-296's probe: SayIntentions' seat-belt L:var as the sim sees it, on change; with the flight's id while one is open.
+    sim.setSiSeatbeltCallback([&](double value) {
+        nlohmann::json data = {{"value", value}, {"time", utcTimestamp()}};
+        if (tracker.flightOpen()) {
+            data["flight_id"] = tracker.flightId();
+            logHistory("si_seatbelt_lvar", data);
+        } else {
+            log.write("si_seatbelt_lvar", data);
+        }
+        observer.onLine(utcTimestamp().substr(11, 8) + "  " + feedText("si_seatbelt_lvar", data), false);
+    });
     sim.setThresholdsCallback([&](AirportRunways a) {
         // D-262: logged on their own line, then merged into the runways the tracker holds (or will).
         const nlohmann::json data = thresholdsJson(a);
@@ -372,7 +383,8 @@ int Recorder::run(const std::atomic<bool>& stop) {
         // failed write like the rest.
         for (const LogEvent& e : appEvents_.drain()) {
             logHistory(e.type, e.data);
-            if (e.type == "arrival_gate" || e.type == "flight_accepted" || e.type == "flight_finished") {
+            if (e.type == "arrival_gate" || e.type == "flight_accepted" || e.type == "flight_finished" ||
+                (e.type == "si_seatbelt" && e.data.value("step", "") == "response")) {
                 observer.onLine(utcTimestamp().substr(11, 8) + "  " + feedText(e.type, e.data), false);
             }
             observer.onFlightEvent(e.type, e.data);

@@ -185,6 +185,34 @@ std::string assignGateUrl(std::string_view apiKey, std::string_view gate, std::s
            percentEncode(gate) + "&airport=" + percentEncode(icao);
 }
 
+namespace {
+
+std::string setVarQuery(std::string_view var, std::string_view value, std::string_view category) {
+    return "&var=" + percentEncode(var) + "&value=" + percentEncode(value) + "&category=" + percentEncode(category);
+}
+
+constexpr const char* kSetVarBase = "https://apipri.sayintentions.ai/sapi/setVar?api_key=";
+
+}  // namespace
+
+std::string setVarUrl(std::string_view apiKey, std::string_view var, std::string_view value, std::string_view category) {
+    return kSetVarBase + percentEncode(apiKey) + setVarQuery(var, value, category);
+}
+
+std::string setVarUrlForLog(std::string_view var, std::string_view value, std::string_view category) {
+    return kSetVarBase + std::string("<redacted>") + setVarQuery(var, value, category);
+}
+
+std::string redactKeys(std::string text, const std::vector<std::string>& keys) {
+    for (const std::string& key : keys) {
+        if (key.empty()) continue;
+        for (std::size_t at = text.find(key); at != std::string::npos; at = text.find(key, at + 10)) {
+            text.replace(at, key.size(), "<redacted>");
+        }
+    }
+    return text;
+}
+
 std::string getParkingUrl(std::string_view apiKey) {
     return "https://apipri.sayintentions.ai/sapi/getParking?api_key=" + percentEncode(apiKey);
 }

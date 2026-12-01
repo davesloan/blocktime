@@ -4606,7 +4606,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-277 — The seat-belt announcement through SayIntentions: probe first
 - Date: 2026-11-29
-- Status: Proposed (waits on Dave's probe)
+- Status: Superseded by D-296 (built untried, with the probe in the build, at Dave's request)
 - Decided by: Claude, from Dave's request
 - Area: app
 - Decision: when the PMDG seat-belt selector moves to ON or OFF (not AUTO) between liftoff and touchdown, BlockTime
@@ -4919,3 +4919,38 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: each is a small call a later session could otherwise undo or wonder about.
 - Alternatives considered: leaving a planned acceptance in place (it would settle without the lease); removing the
   unused parameters (touches every caller and test for no behaviour change).
+
+## D-296 — The seat-belt announcement, built untried with its probe in the build
+- Date: 2026-11-30
+- Status: Proposed (for Dave; checked on his next flight)
+- Decided by: Claude, from Dave's request to have it in 0.22.1 for his next test flight
+- Area: app, recorder
+- Decision: (supersedes D-277's "nothing is built until the probe")
+  - BlockTime calls SAPI `setVar` with `var=SIAI_SEATBELT_LIGHT`, `value` 0 or 1, `category=L`, the developer key in
+    its header, like the other SAPI calls.
+  - **When:** once at block out with the sign as it is (OFF 0, AUTO or ON 1: AUTO shows the sign with the gear down),
+    a prime, because the SAPI docs' LVAR list (read only as a summary) says SI takes the first value it sees as the
+    starting state without an announcement. Then each move of the PMDG selector to ON or OFF between liftoff and
+    touchdown (or a phase in the air: climb, cruise, descent, approach), once it has rested 3 s, so ON → OFF through
+    AUTO is one call. AUTO sends nothing and forgets the last value; a move on the ground sends nothing; the same
+    value twice in a row isn't sent.
+  - **Doubling:** Dave's logs of 2026-11-27 to 29 show SI clearly announcing three of nine in-flight moves to ON or
+    OFF on its own (from the PMDG switch, about 12 to 35 s later), so it reads the switch somehow but misses some. The
+    build assumes that setting the light to the value SI already holds makes no announcement, so BlockTime fills SI's
+    gaps without doubling. If it doubles, the next step is to drop the call for moves SI already announced, or to drop
+    the feature.
+  - **Logging:** every decision, request and answer is an `si_seatbelt` line with the trigger state (`docs/recorder.md`);
+    the answer also shows on Live. The URL is logged with `api_key=<redacted>`; bodies and Qt's error text have both
+    keys masked, raw and percent-encoded.
+  - **Probe:** the recorder reads the sim's `L:SIAI_SEATBELT_LIGHT` once a second on change (`si_seatbelt_lvar`), to
+    learn whether the variable lives in the sim and follows the switch, the call, or neither. A probe in D-174's sense:
+    a variable nobody has read.
+  - Version 0.22.1 (a patch, no schema change). No setting to turn it off: a rebuild is quicker than a setting nobody
+    needs if it works.
+- Why: Dave asked to test it on his next flight together with 0.22.0's money, rather than spend a flight on the
+  probe script alone. The prime and the settle are the cheapest guards against the two likeliest failures (the first
+  move swallowed, two calls per move).
+- Alternatives considered: no prime (the first move might be swallowed); acting on every move including AUTO's
+  pass-through (two calls per move); computing what AUTO shows (the 737's and 777's logic differ and aren't in the
+  data); `sayAs` on INTERCOM (D-277: no cabin-crew voice); writing the L:var through SimConnect (unknown whether SI
+  reads it from the sim; the probe will tell); a settings switch.
