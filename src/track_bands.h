@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-#include "flight_history.h"
+#include "flight_track.h"
 
 namespace blocktime {
 
@@ -20,6 +20,9 @@ struct TrackRun {
     AltitudeBand band = AltitudeBand::Ground;
     std::vector<TrackPoint> points;  // each run after the first starts with the previous run's last point
 };
+
+// The band of an altitude, as a share of the track's highest point (Ground when that is 0 or below).
+AltitudeBand bandOf(double altFt, double highestFt);
 
 std::vector<TrackRun> altitudeRuns(const std::vector<TrackPoint>& track);
 std::string_view bandName(AltitudeBand band);  // "ground", "low", "middle", "cruise"

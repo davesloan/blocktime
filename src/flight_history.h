@@ -14,13 +14,9 @@
 #include <string>
 #include <vector>
 
-namespace blocktime {
+#include "flight_track.h"
 
-struct TrackPoint {
-    double lat = 0;
-    double lon = 0;
-    double altFt = 0;  // alt_ft (PLANE ALTITUDE); 0 for the block out and block in points
-};
+namespace blocktime {
 
 enum class FlightEnd { Open, BlockIn, Interrupted };
 
@@ -40,7 +36,6 @@ struct FlightRecord {
     std::vector<TrackPoint> track;   // block out position, telemetry, block in position; thinned
 };
 
-inline constexpr std::size_t kMaxTrackPoints = 2000;
 inline constexpr double kTrackMinSpacingM = 25.0;  // a sample closer than this to the last kept point is dropped
 
 // Newest flight first. Reads every flight file in `eventsDir` (D-237), oldest first, each on its own. A block_out opens

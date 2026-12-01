@@ -8,8 +8,6 @@
 
 namespace blocktime {
 
-namespace {
-
 AltitudeBand bandOf(double altFt, double highestFt) {
     if (highestFt <= 0) return AltitudeBand::Ground;
     const double share = altFt / highestFt;
@@ -18,8 +16,6 @@ AltitudeBand bandOf(double altFt, double highestFt) {
     if (share < 0.80) return AltitudeBand::Middle;
     return AltitudeBand::Cruise;
 }
-
-}  // namespace
 
 std::vector<TrackRun> altitudeRuns(const std::vector<TrackPoint>& track) {
     double highest = 0;
