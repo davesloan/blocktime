@@ -5047,7 +5047,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-301 — Fix step 4's calls: the track tables, shape thinning, LiveFlight in the bridge, FlightSession
 - Date: 2026-12-01
-- Status: Proposed (waiting on Dave's review of `docs/plans/2026-12-01-fix-step-4-journeys-groundwork.md`)
+- Status: Accepted (Dave approved the plan, 2026-12-01)
 - Decided by: Claude
 - Area: data, app, recorder
 - Decision: How D-300 is built.
