@@ -17,7 +17,10 @@
 #include <gtest/gtest.h>
 
 #include "event_log.h"
+#include "flight_events.h"
+#include "flight_track.h"
 #include "log_fixture.h"
+#include "telemetry_json.h"
 #include "recorder_fakes.h"
 
 namespace blocktime {
@@ -217,6 +220,102 @@ TEST(FlightSession, SessionEndInterruptsTheFlight) {
     r.timeline.clear();
     r.session.onSessionEnded("sim_disconnected");
     EXPECT_EQ(steps(r.timeline), (Steps{"write flight_interrupted", "tell flight_interrupted", "tell sim_stopped"}));
+}
+
+// --- Re-recording a logged flight (review 3.5) --------------------------------------------------------------------
+
+struct Logged {
+    std::string id;
+    double cruiseFt;
+    double destLat, destLon;
+};
+
+// Feeds a recorded flight's telemetry back through a session, as the sim delivered it, and returns what it wrote.
+std::vector<LogLine> reRecord(const Logged& f, const std::vector<LogLine>& lines) {
+    std::vector<Recorded> timeline;
+    test::RecordingLog log{timeline};
+    test::RecordingObserver observer{timeline};
+    EventSink sink{log.fn(), observer};
+    FlightTargetSlot slot;
+    const auto out = std::find_if(lines.begin(), lines.end(), [](const LogLine& l) { return l.type == "block_out"; });
+    FlightTarget t;
+    t.plannedFlightId = 1;
+    t.simFolder = out->data.value("aircraft_folder", "");
+    t.originLat = out->data.value("lat", 0.0);
+    t.originLon = out->data.value("lon", 0.0);
+    t.destinationLat = f.destLat;
+    t.destinationLon = f.destLon;
+    t.cruiseAltitudeFt = static_cast<int>(f.cruiseFt);
+    t.transitionAltitudeFt = t.transitionLevelFt = 18000;
+    t.accepted = true;
+    slot.set(t);
+    FlightSession session{sink, slot};
+    const SimContext sim{"C:/SimObjects/Airplanes/" + t.simFolder + "/aircraft.cfg", false, 0};
+    std::optional<TimePoint> first;
+    std::vector<LogLine> written;
+    for (const LogLine& l : lines) {
+        if (l.type != "telemetry") continue;
+        if (!first) first = l.ts;
+        SimContext now = sim;
+        now.activeSeconds = std::chrono::duration<double>(l.ts - *first).count();
+        timeline.clear();
+        session.onSample(telemetryFromJson(l.data), true, now, l.ts);
+        for (const Recorded& r : timeline) {
+            if (r.what.starts_with("write ")) written.push_back({l.ts, r.what.substr(6), r.data});
+        }
+    }
+    return written;
+}
+
+std::vector<LogLine> ofType(const std::vector<LogLine>& lines, std::string_view type) {
+    std::vector<LogLine> out;
+    std::copy_if(lines.begin(), lines.end(), std::back_inserter(out), [&](const LogLine& l) { return l.type == type; });
+    return out;
+}
+
+double secondsApart(const LogLine& a, const LogLine& b) {
+    const auto ta = parseUtc(a.data.value("time", "")), tb = parseUtc(b.data.value("time", ""));
+    EXPECT_TRUE(ta && tb) << a.type;
+    return ta && tb ? std::abs(std::chrono::duration<double>(*ta - *tb).count()) : 1e9;
+}
+
+void expectSameFlight(const std::filesystem::path& dir, const Logged& f) {
+    const std::vector<LogLine> logged = loadFlightLines(test::fixtureLog(dir), f.id);
+    ASSERT_FALSE(logged.empty());
+    const std::vector<LogLine> again = reRecord(f, logged);
+
+    const auto outs = ofType(again, "block_out"), ins = ofType(again, "block_in");
+    ASSERT_EQ(outs.size(), 1u);
+    ASSERT_EQ(ins.size(), 1u);
+    // Its id is the release sample's time; the log keeps each line's write time, a millisecond or so later.
+    const std::string againId = outs[0].data["flight_id"];
+    const auto idGap = *parseUtc(f.id) - *parseUtc(againId);
+    EXPECT_LE(std::chrono::abs(idGap), 1s);
+    EXPECT_LE(secondsApart(outs[0], ofType(logged, "block_out")[0]), 10);
+    EXPECT_LE(secondsApart(ins[0], ofType(logged, "block_in")[0]), 10);
+
+    // The phases as logged, in order (the fixture's cut ends at block_in, before its arrived).
+    std::vector<LogLine> phases = ofType(again, "phase_changed");
+    if (!phases.empty() && phases.back().data["phase"] == "arrived") phases.pop_back();
+    const auto loggedPhases = ofType(logged, "phase_changed");
+    ASSERT_EQ(phases.size(), loggedPhases.size());
+    for (std::size_t i = 0; i < phases.size(); ++i) {
+        EXPECT_EQ(phases[i].data["phase"], loggedPhases[i].data["phase"]) << i;
+        EXPECT_LE(secondsApart(phases[i], loggedPhases[i]), 60) << loggedPhases[i].data["phase"];
+    }
+
+    // The same positions: the track's distance as logged.
+    const auto loggedTrack = readFlownTrack(logged, f.id), againTrack = readFlownTrack(again, againId);
+    ASSERT_TRUE(loggedTrack && againTrack);
+    EXPECT_NEAR(againTrack->distanceM, loggedTrack->distanceM, loggedTrack->distanceM * 0.01);
+}
+
+TEST(FlightSessionReRecord, KsanKsjc) {
+    expectSameFlight(test::kKsanKsjcDir, {"2026-11-25T18:43:04.053Z", 40000, 37.3626, -121.929});
+}
+
+TEST(FlightSessionReRecord, KbfiKpdx) {
+    expectSameFlight(test::kKbfiKpdxDir, {"2026-11-28T17:22:56.027Z", 22000, 45.5887, -122.5975});
 }
 
 }  // namespace
