@@ -5047,7 +5047,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-301 — Fix step 4's calls: the track tables, shape thinning, LiveFlight in the bridge, FlightSession
 - Date: 2026-12-01
-- Status: Accepted (Dave approved the plan, 2026-12-01)
+- Status: Accepted (Dave approved the plan, 2026-12-01, and the calls made while building, 2026-12-01)
 - Decided by: Claude
 - Area: data, app, recorder
 - Decision: How D-300 is built.
@@ -5070,7 +5070,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   - Claude, while building (Task 5): the backfill runs once at startup in `app_main.cpp`, just before Flights first
     reads its rows, not in `SettlementCoordinator::check`: the list reads each flight's distance with its row, so the
     tracks must be there first.
-  - Claude, while building (Tasks 1-12), changing or adding to the calls above:
+  - Claude, while building (Tasks 1-12), changing or adding to the calls above (approved by Dave, 2026-12-01):
     - **The highest point is also kept** when thinning: the map's bands are shares of the highest point, so dropping it
       would recolour the whole line. A track under two points is stored as no track (one point can't be drawn).
     - **The bridge follows one source** set with `RecorderBridge::setFlightSource`, which each Live model calls from its

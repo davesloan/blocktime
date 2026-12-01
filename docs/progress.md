@@ -63,6 +63,8 @@ log each start; a flight whose log isn't found makes each start scan older fligh
 is built on a different flight source; Flights re-reads a track on each map call (no cache); `TrackPoint` lives in a
 header that pulls in the database headers.
 
+**Dave's answers:** every ruling made while building, recorded in D-301, is approved (2026-12-01).
+
 **Next step:** a new session plans milestone 19, Journeys (design.md §16, D-298), starting with its brainstorm.
 
 ## 2026-12-01 — Fix step 4 decided: all three, with shape-aware thinning (D-300)
