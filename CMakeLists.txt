@@ -66,6 +66,7 @@ add_library(blocktime-core STATIC
   src/window_placement.cpp
   src/dates.cpp
   src/local_time.cpp
+  src/logbook.cpp
   src/track_bands.cpp
   src/flight_summary.cpp
   src/flight_milestones.cpp
@@ -217,6 +218,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/flight_settlement_test.cpp
     tests/geo_test.cpp
     tests/leasing_test.cpp
+    tests/logbook_test.cpp
     tests/window_placement_test.cpp
     tests/loads_test.cpp
     tests/pricing_test.cpp

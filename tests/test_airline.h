@@ -64,6 +64,24 @@ inline SimbriefReading test738Reading() {
     return r;
 }
 
+// A 777-300ER (Standard layout, 370 seats, the max cargo its holds are split from). Its factory, KPAE, isn't one of
+// the test airline's airports: add it before leasing.
+inline SimbriefReading test77wReading() {
+    SimbriefReading r = testBbjReading();
+    r.registration = "N916SX";
+    r.internalId = "test_77w";
+    r.baseType = "B77W";
+    r.maxPassengers = 370;
+    r.emptyWeightLb = 370000;
+    r.mzfwLb = 524000;
+    r.mtowLb = 775000;
+    r.mlwLb = 554000;
+    r.maxFuelLb = 320863;
+    r.maxCargoLb = 82020;
+    r.minRunwayFt = 9000;
+    return r;
+}
+
 // Migrates `db` and fills it: KBFI, KSAN and KSHT (a 5,000 ft runway), N814SX (BBJ2, awaiting delivery, flight
 // number 8) and N738BT (737-800 two-class, delivered, no flight number), both at KBFI.
 inline void setUpTestAirline(db::Database& db) {
