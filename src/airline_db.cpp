@@ -685,6 +685,25 @@ DELETE FROM ledger_category WHERE code IN ('opening_cash', 'delivery_fee', 'leas
 INSERT INTO ledger_category (code, label) VALUES ('self_delivery_bonus', 'Self-Delivery Bonus');
 )sql";
 
+// Fix step 4 (D-300, D-301): a settled flight's track, written once when it settles or by the startup backfill from
+// its log. One flight_track row per flight (distance over every sample, before thinning; the highest altitude from
+// telemetry) and its points thinned by shape. No row: the flight's log wasn't found, and the map draws the airports.
+constexpr const char* kMigration17 = R"sql(
+CREATE TABLE flight_track (
+  flight_id INTEGER PRIMARY KEY REFERENCES flight ON DELETE CASCADE,
+  distance_m INTEGER NOT NULL CHECK (distance_m >= 0),
+  max_alt_ft INTEGER NOT NULL CHECK (max_alt_ft BETWEEN -2000 AND 200000)
+) STRICT;
+CREATE TABLE flight_track_point (
+  flight_id INTEGER NOT NULL REFERENCES flight_track ON DELETE CASCADE,
+  seq INTEGER NOT NULL CHECK (seq >= 0),
+  lat REAL NOT NULL CHECK (lat BETWEEN -90 AND 90),
+  lon REAL NOT NULL CHECK (lon BETWEEN -180 AND 180),
+  alt_ft INTEGER NOT NULL CHECK (alt_ft BETWEEN -2000 AND 200000),
+  PRIMARY KEY (flight_id, seq)
+) STRICT;
+)sql";
+
 #undef BT_INSTANT
 #undef BT_DATE
 
@@ -694,7 +713,8 @@ constexpr std::array kMigrations{Migration{2, kMigration2}, Migration{3, kMigrat
                                  Migration{10, kMigration10, true}, Migration{11, kMigration11, true},
                                  Migration{12, kMigration12}, Migration{13, kMigration13},
                                  Migration{14, kMigration14}, Migration{15, kMigration15},
-                                 Migration{16, kMigration16, true, &resetFlightMoney}};
+                                 Migration{16, kMigration16, true, &resetFlightMoney},
+                                 Migration{17, kMigration17}};
 
 // The first row PRAGMA foreign_key_check finds pointing at nothing, as "flight row 3 → airplane"; "" if none.
 std::string firstDanglingRow(db::Database& db) {

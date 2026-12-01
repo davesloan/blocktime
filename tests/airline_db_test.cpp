@@ -78,14 +78,15 @@ protected:
 
 }  // namespace
 
-TEST(AirlineDb, EmptyDatabaseMigratesTo16) {
+TEST(AirlineDb, EmptyDatabaseMigratesTo17) {
     db::Database d = db::Database::openInMemory();
     std::string error;
     EXPECT_TRUE(migrateAirlineDatabase(d, &error)) << error;
-    EXPECT_EQ(d.userVersion(), 16);
-    EXPECT_EQ(kAirlineSchemaVersion, 16);
+    EXPECT_EQ(d.userVersion(), 17);
+    EXPECT_EQ(kAirlineSchemaVersion, 17);
     for (const char* table : {"accepted_breakdown", "accepted_line", "accepted_line_quantity",
-                              "planned_flight_acceptance", "flight_acceptance"}) {
+                              "planned_flight_acceptance", "flight_acceptance", "flight_track",
+                              "flight_track_point"}) {
         EXPECT_TRUE(hasTable(d, table)) << table;
     }
 }
@@ -911,6 +912,35 @@ TEST(AirlineDb, Migration14AddsLandingColumns) {
     EXPECT_FALSE(d.exec("UPDATE flight_landing SET past_threshold_m = 20000"));  // the CHECK
 }
 
+// Fix step 4 (D-300, D-301): settled flights' tracks, one row per flight and its thinned points. Nothing else changes.
+TEST(AirlineDb, Migration17AddsTracks) {
+    db::Database d = filledAt9();
+    std::string error;
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 16, &error)) << error;
+    const auto before = snapshot(d);
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 17, &error)) << error;
+    EXPECT_EQ(d.userVersion(), 17);
+    auto after = snapshot(d);
+    EXPECT_TRUE(after["flight_track"].empty());
+    EXPECT_TRUE(after["flight_track_point"].empty());
+    after.erase("flight_track");
+    after.erase("flight_track_point");
+    EXPECT_EQ(after, before);
+
+    db::Statement q(d, "SELECT flight_id FROM flight LIMIT 1");
+    ASSERT_TRUE(q.next()) << "filledAt9 has a flight";
+    const std::string id = std::to_string(q.integer(0));
+    EXPECT_FALSE(d.exec("INSERT INTO flight_track_point VALUES (" + id + ", 0, 47.5, -122.3, 0)"))
+        << "a point needs its flight_track row";
+    ASSERT_TRUE(d.exec("INSERT INTO flight_track VALUES (" + id + ", 1000, 35000)"));
+    ASSERT_TRUE(d.exec("INSERT INTO flight_track_point VALUES (" + id + ", 0, 47.5, -122.3, 0)"));
+    EXPECT_FALSE(d.exec("INSERT INTO flight_track_point VALUES (" + id + ", 1, 91, -122.3, 0)"));  // the CHECK
+    ASSERT_TRUE(d.exec("DELETE FROM flight_track WHERE flight_id = " + id));
+    db::Statement left(d, "SELECT COUNT(*) FROM flight_track_point");
+    ASSERT_TRUE(left.next());
+    EXPECT_EQ(left.integer(0), 0) << "points go with their track";
+}
+
 // Milestone 18 (D-284, D-288): airplane gets each type's frozen lease per block hour, returned airplanes included; the
 // monthly lease's tables and the ledger's opening cash, delivery fee and refund categories go.
 TEST(AirlineDb, MigrationSixteenAirplaneHourlyLease) {
@@ -930,7 +960,7 @@ TEST(AirlineDb, MigrationSixteenAirplaneHourlyLease) {
         "INSERT INTO ledger_line (ledger_line_id, category, posted_at, amount_cents) VALUES"
         "  (1, 'opening_cash', '2026-11-22T00:00:00Z', 500000000), (2, 'lease', '2026-11-22T00:00:00Z', -23500000);"
         "INSERT INTO lease_charge (ledger_line_id, airplane_id, period_start) VALUES (2, 1, '2026-11-22');"));
-    ASSERT_TRUE(migrateAirlineDatabase(d, &error)) << error;
+    ASSERT_TRUE(migrateAirlineDatabaseTo(d, 16, &error)) << error;
     EXPECT_EQ(d.userVersion(), 16);
     db::Statement lease(d, "SELECT group_concat(hourly_lease_cents, ',') FROM"
                            " (SELECT hourly_lease_cents FROM airplane ORDER BY airplane_id)");

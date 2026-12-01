@@ -4,7 +4,7 @@ The schema of `%LOCALAPPDATA%\BlockTime\blocktime.db`, the one SQLite file that 
 It follows the database rules in `CLAUDE.md` (D-078), applied for what they protect (D-090). Keep this file true: a
 schema change updates it in the same commit.
 
-**Status:** built through milestone 18 (schema version 16, `src/airline_db.cpp`).
+**Status:** built through fix step 4 (schema version 17, `src/airline_db.cpp`).
 
 ## Conventions
 
@@ -58,6 +58,8 @@ erDiagram
     flight ||--o{ flight_money_line : "its money"
     ledger_line ||--o| flight_money_line : "money for"
     flight ||--o{ flight_phase : "phase starts (m8)"
+    flight ||--o| flight_track : "its track (fix step 4)"
+    flight_track ||--o{ flight_track_point : "thinned points"
     flight ||--o{ flight_service : "GSX services (m8)"
     flight ||--o| flight_debrief : "measured (m10)"
     flight_debrief ||--o{ flight_check_value : "what each check measured"
@@ -740,3 +742,43 @@ $198,605 (flights 1–12 within $5 of `docs/money.md`'s table).
   `hourly_lease_cents`. An accepted flight's Lease line is worked out again from the real block time, like pilots and
   maintenance. A delivery's only line is `self_delivery_bonus`.
 - Nothing runs on a timer: `AirlineSession`'s minute tick only refreshes the notices.
+
+## Fix step 4: tracks (migration 17, schema version 17)
+
+A settled flight keeps its track (D-300, D-301), so the Flights and Journeys maps read the database instead of every
+log on disk. The log stays the full record (D-008): this is a thinned copy, written once.
+
+### `flight_track`
+
+One row per flight that has a track. No row means its log wasn't found: the map draws a line between the two airports.
+**History:** written once, in the settling transaction (behind its own savepoint, so a bad track never stops the money)
+or by the startup backfill for flights settled before 0.24.0; never updated.
+
+| Column | Type | Rules |
+|---|---|---|
+| `flight_id` | INTEGER | primary key, → `flight` ON DELETE CASCADE |
+| `distance_m` | INTEGER | ≥ 0; summed over every position from block out to block in, before thinning |
+| `max_alt_ft` | INTEGER | −2,000…200,000 (D-025's range); the highest telemetry `alt_ft` |
+
+### `flight_track_point`
+
+The thinned track (`thinTrack` in `flight_track.cpp`): Douglas–Peucker at 10 m on lat/lon, keeping the ends, the
+highest point and both sides of every altitude-band change; at most 2,000 points (the tolerance doubles until it
+fits). The block out and block in positions have altitude 0.
+
+| Column | Type | Rules |
+|---|---|---|
+| `flight_id` | INTEGER | → `flight_track` ON DELETE CASCADE |
+| `seq` | INTEGER | ≥ 0, from 0 in flown order; primary key with `flight_id` |
+| `lat` | REAL | −90…90 |
+| `lon` | REAL | −180…180 |
+| `alt_ft` | INTEGER | −2,000…200,000 |
+
+## Fix step 4's processes
+
+- **Settling** reads the track from the flight's log lines (from its own `block_out` to its `block_in`) and writes
+  both tables in the settling transaction.
+- **The backfill** (`backfillFlightTracks`, run by `SettlementCoordinator::check` at startup and on every block event)
+  gives every flight without a `flight_track` row one from its log, one transaction per flight. A flight whose log
+  isn't found is skipped and looked for again next time.
+- **Flights** reads a flight's points by its `log_flight_id` when its map is drawn.
