@@ -3723,7 +3723,7 @@ protected:
     }
 
     // SimBrief's OFP for the planned flight as it is: its loads, flight number and the time now.
-    QByteArray ofpFor(int rampFuelLb = 14200, int passengersDelta = 0) {
+    QByteArray ofpFor(int rampFuelLb = 14200, int passengersDelta = 0, int cargoDeltaLb = 0) {
         const auto v = currentPlannedFlight(db_);
         EXPECT_TRUE(v.has_value());
         nlohmann::json ofp = nlohmann::json::parse(dataFile("ofp_v2_min.json"));
@@ -3736,7 +3736,7 @@ protected:
         ofp["aircraft"]["internal_id"] = v->airframeId;
         ofp["general"]["flight_number"] = v->flightNumber;
         ofp["weights"]["pax_count"] = std::to_string(people + passengersDelta);
-        ofp["weights"]["freight_added"] = std::to_string(v->cargoLb);
+        ofp["weights"]["freight_added"] = std::to_string(v->cargoLb + cargoDeltaLb);
         ofp["fuel"]["plan_ramp"] = std::to_string(rampFuelLb);
         return QByteArray::fromStdString(ofp.dump());
     }
@@ -3750,6 +3750,20 @@ protected:
         planner_.ofpBody = ofpFor();
         d.importPlan();
         ASSERT_TRUE(d.imported()) << d.message().toStdString();
+    }
+
+    // N738BT (737-800) dispatched to KSAN fully loaded, belly cargo included; no plan yet.
+    void dispatch738WithCargo(DispatchModel& d) {
+        ASSERT_TRUE(d.openForAirplane("N738BT"));
+        d.setDestination("KSAN");
+        d.setFlightNumber("738");
+        d.setBellyCargo(true);
+        d.setFullyLoaded(true);
+        ASSERT_TRUE(d.canDispatch()) << d.destinationMessage().toStdString();
+        d.dispatch();
+        const auto v = currentPlannedFlight(db_);
+        ASSERT_TRUE(v.has_value());
+        ASSERT_GT(v->cargoLb, 5000);
     }
 
     std::int64_t count(const char* sql) {
@@ -3874,6 +3888,49 @@ TEST_F(Dispatch, RefusedImportKeepsEverything) {
     ASSERT_TRUE(acceptedAfter.has_value());
     EXPECT_EQ(acceptedAfter->acceptedAt, acceptedBefore->acceptedAt);
     EXPECT_EQ(acceptedAfter->money.totalCents, acceptedBefore->money.totalCents);
+}
+
+// D-297: SimBrief cut the cargo for its weight limits. The import takes SimBrief's cargo, prices what is carried and
+// says so; regenerating would only cut it again.
+TEST_F(Dispatch, ImportTakesSimbriefsLowerCargo) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatch738WithCargo(*d);
+    const int rolled = y->view()->cargoLb;
+    const Cents revenueBefore = line(*d->preview(), "cargo");
+    ASSERT_GT(revenueBefore, 0);
+    planner_.ofpBody = ofpFor(14200, 0, -3200);
+    d->importPlan();
+    ASSERT_TRUE(d->imported()) << d->message().toStdString();
+    EXPECT_EQ(y->view()->cargoLb, rolled - 3200);
+    EXPECT_EQ(currentPlannedFlight(db_)->cargoLb, rolled - 3200);  // stored, not just shown
+    EXPECT_TRUE(d->message().startsWith("SimBrief offloaded 3,200 lb of cargo for its weight limits; this flight now "
+                                        "carries "))
+        << d->message().toStdString();
+    EXPECT_LT(line(*d->preview(), "cargo"), revenueBefore);
+    d->accept();
+    ASSERT_TRUE(plannedAcceptance(db_, y->view()->id).has_value());
+    EXPECT_EQ(line(plannedAcceptance(db_, y->view()->id)->money, "cargo"), line(*d->preview(), "cargo"));
+}
+
+// D-297: after Accept the money is locked (D-222), so a cut in cargo is refused like any other mismatch.
+TEST_F(Dispatch, OffloadAfterAcceptIsRefused) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatch738WithCargo(*d);
+    planner_.ofpBody = ofpFor();
+    d->importPlan();
+    ASSERT_TRUE(d->imported()) << d->message().toStdString();
+    d->accept();
+    const int cargo = y->view()->cargoLb;
+    const std::string requestBefore = y->view()->plan->requestId;
+    const Cents totalBefore = plannedAcceptance(db_, y->view()->id)->money.totalCents;
+    planner_.ofpBody = ofpFor(14200, 0, -3200);
+    d->importPlan();
+    EXPECT_TRUE(d->message().startsWith("SimBrief has ")) << d->message().toStdString();
+    EXPECT_EQ(y->view()->cargoLb, cargo);
+    EXPECT_EQ(y->view()->plan->requestId, requestBefore);
+    EXPECT_EQ(plannedAcceptance(db_, y->view()->id)->money.totalCents, totalBefore);
 }
 
 TEST_F(Dispatch, ReimportAfterAcceptReplacesQuietly) {

@@ -368,8 +368,19 @@ void DispatchModel::importPlan() {
         if (const auto mismatch = planMismatch(*plan, key)) return setMessage(q(*mismatch));
         int passengers = 0;
         for (const CabinLoad& c : v->cabins) passengers += c.passengers;
-        if (const auto mismatch = loadMismatch(*plan, {passengers, v->cargoLb, v->flightNumber})) {
+        const ExpectedLoad load{passengers, v->cargoLb, v->flightNumber};
+        if (const auto mismatch = loadMismatch(*plan, load)) {
             return setMessage(q(*mismatch));  // the plan, the breakdown and its rates stay as they were
+        }
+        const auto accepted = plannedAcceptance(db_, v->id);
+        // SimBrief offloaded cargo for its weight limits (D-297): the flight carries, and is paid for, SimBrief's
+        // cargo. After Accept the money is locked (D-222), so the cut is refused like any other mismatch.
+        const int offloadLb = cargoOffloadLb(*plan, load);
+        if (offloadLb > 0 && accepted) {
+            return setMessage(q(std::format(
+                "SimBrief has {} lb cargo; this flight was accepted with {} lb. Open SimBrief to generate it again "
+                "with this flight's loads.",
+                formatNumber(plan->freightLb), formatNumber(v->cargoLb))));
         }
 
         // What the report showed before, for the rows that changed (D-251: in memory only).
@@ -379,11 +390,13 @@ void DispatchModel::importPlan() {
             before = preview();
             beforeFacts = factsOf(*v);
         }
-        const auto accepted = plannedAcceptance(db_, v->id);
         const std::int64_t id = v->id;
         {
             db::Transaction tx(db_);
             if (!tx.active()) return setMessage("Couldn't store the plan: " + q(tx.error()));
+            if (offloadLb > 0 && !setPlannedCargo(db_, id, plan->freightLb, &error)) {
+                return setMessage("Couldn't store the plan: " + q(error));
+            }
             if (!storeSimbriefPlan(db_, id, *plan, body.toStdString(), utcNowInstant(), &error)) {
                 return setMessage("Couldn't store the plan: " + q(error));
             }
@@ -414,6 +427,12 @@ void DispatchModel::importPlan() {
         }
         ++importCount_;
         message_ = ratesError_;  // "" when rates.yaml read
+        if (offloadLb > 0) {
+            const QString offload = q(std::format(
+                "SimBrief offloaded {} lb of cargo for its weight limits; this flight now carries {} lb.",
+                formatNumber(offloadLb), formatNumber(plan->freightLb)));
+            message_ = message_.isEmpty() ? offload : offload + "\n" + message_;
+        }
         emit changed();
     });
 }

@@ -413,7 +413,10 @@ ATIS and ATC texts in it (`src/local_time.h`).
 3. **Dave imports the plan (D-101).** After Generate he clicks **Import from SimBrief** on the dispatch report. The
    app fetches the latest OFP (`xml.fetcher.php`) once and keeps it if it matches the planned origin, destination and
    airframe, was generated after the flight was dispatched (D-105), and carries the flight's passengers, cargo (within
-   100 lb or 1%) and flight number (review 4.7). A refused import says what to regenerate and changes nothing. It
+   100 lb or 1%) and flight number (review 4.7). Less cargo than the flight is SimBrief offloading it for its weight
+   limits (MTOW, MLW), which Dispatch can't see without the fuel: before Accept the flight's cargo becomes SimBrief's,
+   priced as carried, and the report says how much was offloaded (D-297). A refused import says what to regenerate
+   and changes nothing. It
    stores a copy of the plan (section 3). SimBrief asks apps not to poll, so nothing is fetched without a click.
 4. **Accept** stores the money as shown, with its rates locked (D-222), and marks the flight's start in the log
    (D-236). A flight with a plan but no Accept is accepted at block out; one with no plan isn't recorded (D-250).

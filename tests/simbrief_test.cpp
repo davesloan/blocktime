@@ -266,8 +266,12 @@ TEST(Simbrief, LoadCheck) {
     EXPECT_FALSE(loadMismatch(p, flight).has_value());
     p.freightLb = 2330;  // 1% is 23: 100 lb wins
     EXPECT_FALSE(loadMismatch(p, flight).has_value());
-    p.freightLb = 2401;
-    EXPECT_TRUE(loadMismatch(p, flight).has_value());
+    p.freightLb = 2401;  // more cargo than the flight: refused
+    EXPECT_EQ(loadMismatch(p, flight).value_or(""),
+              "SimBrief has 44 passengers and 2,401 lb cargo; this flight has 44 and 2,300 lb. Open SimBrief to "
+              "generate it again with this flight's loads.");
+    p.freightLb = 1000;  // less: SimBrief offloaded it for its weight limits (D-297), not refused
+    EXPECT_FALSE(loadMismatch(p, flight).has_value());
     p.freightLb = 20190;
     EXPECT_FALSE(loadMismatch(p, ExpectedLoad{44, 20000, "814"}).has_value());  // 1% = 200
     p.freightLb = 2300;
@@ -279,4 +283,22 @@ TEST(Simbrief, LoadCheck) {
     p.flightNumber = "815";
     EXPECT_EQ(loadMismatch(p, flight).value_or(""),
               "SimBrief has flight 815; this flight is 814. Open SimBrief to generate it again.");
+}
+
+// D-297: what SimBrief left behind, beyond the import check's tolerance.
+TEST(Simbrief, CargoOffload) {
+    SimbriefPlan p = plan();
+    p.passengers = 44;
+    p.flightNumber = "814";
+    const ExpectedLoad flight{44, 15000, "814"};
+    p.freightLb = 15000;
+    EXPECT_EQ(cargoOffloadLb(p, flight), 0);
+    p.freightLb = 14860;  // within 1% (150 lb): the flight keeps its own figure
+    EXPECT_EQ(cargoOffloadLb(p, flight), 0);
+    p.freightLb = 11800;
+    EXPECT_EQ(cargoOffloadLb(p, flight), 3200);
+    p.freightLb = 0;  // all of it
+    EXPECT_EQ(cargoOffloadLb(p, flight), 15000);
+    p.freightLb = 16000;  // more is loadMismatch's refusal, never an offload
+    EXPECT_EQ(cargoOffloadLb(p, flight), 0);
 }

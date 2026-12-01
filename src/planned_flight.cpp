@@ -407,6 +407,15 @@ bool cancelPlannedFlight(db::Database& db, std::string* error) {
     return tx.commit(error);
 }
 
+bool setPlannedCargo(db::Database& db, std::int64_t plannedFlightId, int cargoLb, std::string* error) {
+    db::Statement q(db, "UPDATE planned_flight SET cargo_lb = ? WHERE planned_flight_id = ?");
+    q.bind(1, static_cast<std::int64_t>(cargoLb));
+    q.bind(2, plannedFlightId);
+    if (q.run()) return true;
+    if (error) *error = q.error();
+    return false;
+}
+
 bool storeSimbriefPlan(db::Database& db, std::int64_t plannedFlightId, const SimbriefPlan& p, std::string_view ofpJson,
                        std::string_view importedAt, std::string* error) {
     db::Statement q(db,

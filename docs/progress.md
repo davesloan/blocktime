@@ -22,6 +22,28 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-30 — SimBrief's offloaded cargo is imported (0.22.2)
+
+**Done** (D-297, Dave's call):
+- Dave's planned flight couldn't be imported: SimBrief cut its cargo for its weight limits, and the import check
+  refused it ("Open SimBrief to generate it again"), which would only cut it again.
+- `cargoOffloadLb` (simbrief.h): the cargo SimBrief left behind beyond the check's tolerance. `loadMismatch` now
+  refuses only more cargo than the flight (plus different passengers or flight number, as before).
+- The import, before Accept, sets the planned flight's cargo to SimBrief's freight (`setPlannedCargo`, in the plan's
+  transaction), so the preview, Accept and settlement price what is carried. The dispatch report shows "SimBrief
+  offloaded N lb of cargo for its weight limits; this flight now carries M lb." After Accept a cut is refused.
+
+**Working / verified:**
+- Tests: `Simbrief.LoadCheck`, `Simbrief.CargoOffload`, `Dispatch.ImportTakesSimbriefsLowerCargo`,
+  `Dispatch.OffloadAfterAcceptIsRefused`; all 1,329 pass, no warnings.
+
+**Unverified:**
+- Dave's own flight: press **Import from SimBrief** again on the same planned flight (no cancel needed). Expect the
+  offload line under the board, a smaller cargo figure and a lower Cargo income line.
+
+**Next step:**
+- Dave flies the planned flight on 0.22.2 (it also carries 0.22.1's seat-belt checks).
+
 ## 2026-11-30 — The seat-belt announcement, built untried (0.22.1)
 
 **Done** (D-296, supersedes D-277's "probe first"; Dave asked for it in the build he flies next, with 0.22.0's money):

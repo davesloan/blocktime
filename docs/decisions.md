@@ -4951,3 +4951,24 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   pass-through (two calls per move); computing what AUTO shows (the 737's and 777's logic differ and aren't in the
   data); `sayAs` on INTERCOM (D-277: no cabin-crew voice); writing the L:var through SimConnect (unknown whether SI
   reads it from the sim; the probe will tell); a settings switch.
+
+## D-297 — SimBrief's offloaded cargo becomes the flight's cargo
+- Date: 2026-11-30
+- Status: Accepted (Dave, 2026-11-30: "still refuse if passengers is different. build it.")
+- Decided by: Dave + Claude
+- Area: app
+- Decision: (changes review 4.7's cargo check, D-251's tolerance kept)
+  - When SimBrief's plan carries **less** freight than the flight, by more than the import check's tolerance
+    (max(100 lb, 1%)), the import is accepted and the planned flight's cargo becomes SimBrief's freight, in the same
+    transaction as the plan's store. The money preview prices what is carried (cargo revenue and handling drop), and
+    the dispatch report says "SimBrief offloaded 3,200 lb of cargo for its weight limits; this flight now carries
+    12,800 lb."
+  - **More** freight than the flight, different passengers or a different flight number are still refused.
+  - **After Accept** a cut is refused too: the money is locked (D-222) and paid for the accepted cargo. Cancel and plan
+    again if it ever happens.
+  - Version 0.22.2 (a patch, no schema change).
+- Why: Dispatch checks the load only against max payload (MZFW − empty weight); it can't know the fuel, so it can't
+  see MTOW or MLW. SimBrief can, and offloads cargo to stay under them. The old refusal sent Dave back to SimBrief,
+  which cut the cargo again every time: a dead end.
+- Alternatives considered: checking MTOW and MLW at Dispatch (needs SimBrief's fuel); an "accept anyway" that keeps
+  the rolled cargo (paid for freight not flown); taking fewer passengers the same way (Dave: still refuse).

@@ -223,9 +223,14 @@ std::string routeWithRunways(const SimbriefPlan& p) {
     return out + " " + end(p.destinationIcao, p.destinationRunway);
 }
 
+namespace {
+
+int cargoToleranceLb(const ExpectedLoad& flight) { return std::max(100, flight.cargoLb / 100); }
+
+}  // namespace
+
 std::optional<std::string> loadMismatch(const SimbriefPlan& plan, const ExpectedLoad& flight) {
-    const int tolerance = std::max(100, flight.cargoLb / 100);
-    if (plan.passengers != flight.passengers || std::abs(plan.freightLb - flight.cargoLb) > tolerance) {
+    if (plan.passengers != flight.passengers || plan.freightLb - flight.cargoLb > cargoToleranceLb(flight)) {
         return std::format("SimBrief has {} passengers and {} lb cargo; this flight has {} and {} lb. Open SimBrief to "
                            "generate it again with this flight's loads.",
                            formatNumber(plan.passengers), formatNumber(plan.freightLb),
@@ -236,6 +241,11 @@ std::optional<std::string> loadMismatch(const SimbriefPlan& plan, const Expected
                            plan.flightNumber, flight.flightNumber);
     }
     return std::nullopt;
+}
+
+int cargoOffloadLb(const SimbriefPlan& plan, const ExpectedLoad& flight) {
+    const int offload = flight.cargoLb - plan.freightLb;
+    return offload > cargoToleranceLb(flight) ? offload : 0;
 }
 
 std::optional<std::string> planMismatch(const SimbriefPlan& plan, const PlanKey& flight) {

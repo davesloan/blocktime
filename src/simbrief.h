@@ -85,8 +85,13 @@ struct ExpectedLoad {
 };
 
 // nullopt when SimBrief planned this flight's loads and flight number, else what to regenerate (review 4.7):
-// passengers exactly, cargo within max(100 lb, 1% of the flight's cargo) (D-251). Run after planMismatch.
+// passengers exactly, cargo no more than max(100 lb, 1% of the flight's cargo) above the flight's (D-251). Less
+// cargo isn't refused: SimBrief offloads it for its weight limits (D-297, see cargoOffloadLb). Run after planMismatch.
 std::optional<std::string> loadMismatch(const SimbriefPlan& plan, const ExpectedLoad& flight);
+
+// The cargo SimBrief left behind for its weight limits (D-297): the flight's cargo minus SimBrief's freight when that
+// is more than loadMismatch's tolerance, else 0.
+int cargoOffloadLb(const SimbriefPlan& plan, const ExpectedLoad& flight);
 
 // nullopt when the plan belongs to the planned flight, else why not (D-105).
 std::optional<std::string> planMismatch(const SimbriefPlan& plan, const PlanKey& flight);
