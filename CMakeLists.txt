@@ -76,6 +76,7 @@ add_library(blocktime-core STATIC
   src/event_log.cpp
   src/event_outbox.cpp
   src/event_sink.cpp
+  src/flight_session.cpp
   src/block_detector.cpp
   src/catalog.cpp
   src/fleet_rules.cpp
@@ -218,6 +219,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/flight_track_test.cpp
     tests/live_flight_test.cpp
     tests/event_sink_test.cpp
+    tests/flight_session_test.cpp
     tests/flight_match_test.cpp
     tests/flight_settlement_test.cpp
     tests/geo_test.cpp

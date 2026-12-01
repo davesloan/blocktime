@@ -423,6 +423,25 @@ with none the runway is `""`. The offsets are logged as information only.
 | `simconnect_exception` | SimConnect reported an exception; `call` names the request that caused it |
 | `warning` | Something unexpected but not fatal (e.g. `FlightSimulator.exe` not found) |
 
+## Inside the recorder (fix step 4, review 3.5, D-301)
+
+Three parts, so the wiring is tested without the sim:
+
+- **`Recorder::run`** (`src/recorder.cpp`, `blocktime-sim`): opens the `EventLog` (retrying `recorder_started` every
+  5 s), connects to the sim, pumps it, announces the connection and asks for the planned flight's airports. Each
+  `SimConnection` callback is one call into the session, followed by `setFastSampling(session.wantsFastSampling())`.
+- **`FlightSession`** (`src/flight_session.h`, `blocktime-core`): the junk filter, the block detector, the matching
+  check, the flight tracker and the cockpit, autopilot and GSX monitors, fed one decoded record at a time. Its header
+  lists the ordering rules: log then tell; at block out the D-250 marker, then `block_out`, then the tracker's events,
+  then the cockpit snapshot; at block in `block_in`, then `phase_changed arrived`; a new sim session restarts the
+  monitors; at exit the app's last events are only logged.
+- **`EventSink`** (`src/event_sink.h`, `blocktime-core`): the durability rules in one place. A flight's history goes
+  through the outbox (held and retried every 5 s, in order); telemetry, airport data and the cockpit between flights
+  are written once; the app is told after the write was tried; at exit anything still held is a `LOST:` line.
+
+`tests/flight_session_test.cpp` pins the ordering rules with a fake log and observer, and re-records two of Dave's
+logged flights through the session (block out, block in and the phases come out as logged).
+
 ## Fuel tracking context (for the app, but the recorder must supply the data)
 
 The app tracks fuel on board per airplane between flights:
