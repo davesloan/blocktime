@@ -5044,3 +5044,31 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: dropping the tracks table (Claude's first recommendation); building it only when startup
   got slow; keeping every-Nth thinning; 2,000 points as the target rather than a cap (D-060 picked it as a round
   number, never measured).
+
+## D-301 — Fix step 4's calls: the track tables, shape thinning, LiveFlight in the bridge, FlightSession
+- Date: 2026-12-01
+- Status: Proposed (waiting on Dave's review of `docs/plans/2026-12-01-fix-step-4-journeys-groundwork.md`)
+- Decided by: Claude
+- Area: data, app, recorder
+- Decision: How D-300 is built.
+  - Two tables: `flight_track` (one row per flight: `distance_m` summed over every sample before thinning,
+    `max_alt_ft` from telemetry) and `flight_track_point` (`seq`, `lat`, `lon`, `alt_ft`). No row means no track
+    (log not found): the map draws the two airports, as now.
+  - Thinning: Douglas–Peucker at 10 m on lat/lon; the ends and both sides of every altitude-band change are always
+    kept so the map's colours change where they did; over 2,000 points, the tolerance doubles until it fits. The
+    25 m spacing filter goes.
+  - The backfill runs at startup in `SettlementCoordinator::check` after `recordDeboardings`, one transaction per
+    flight, idempotent; a flight whose log is missing is looked up again each start.
+  - Flights reads tracks from the database; `loadFlightHistory`, its worker thread and `flight_history.*` go. This
+    supersedes the "tracks come from the log" part of D-060 and D-111.
+  - `LiveFlight` lives in `RecorderBridge`, fed first in every `apply*`; `FlightSource`'s base constructor connects
+    its own `changed` to the bridge first; the summary-at-startup lookup moves to the bridge.
+  - Out of scope: review 3.4, `FlightWatcher`'s and `FlightStages`/`StatusLines`' phase copies, and the recorder's
+    known ordering and durability gaps (pinned by tests as they are, not fixed).
+  - `RecorderObserver` and `ConnectionState` move to core (`recorder_observer.h`); `EventSink` and `FlightSession`
+    are in `blocktime-core`. The `LiveFlight` Qt test fixture is renamed `YourFlightRig`. Version 0.24.0.
+- Why: the smallest designs that answer review 2.3, 3.3 and 3.5 without changing behaviour Dave sees, apart from
+  the thinner tracks; a separate track row keeps "no track" distinct from "no points" without NULLs.
+- Alternatives considered: points only, with distance computed from the thinned points; the backfill as a migration
+  step (the runner has no log directory); a Qt `LiveFlightFeed` object beside the bridge (its signals would race the
+  bridge's, the ordering problem 3.3 is about); fixing the recorder's ordering gaps in the same change.
