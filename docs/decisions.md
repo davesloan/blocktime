@@ -4934,11 +4934,8 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
     touchdown (or a phase in the air: climb, cruise, descent, approach), once it has rested 3 s, so ON → OFF through
     AUTO is one call. AUTO sends nothing and forgets the last value; a move on the ground sends nothing; the same
     value twice in a row isn't sent.
-  - **Doubling:** Dave's logs of 2026-11-27 to 29 show SI clearly announcing three of nine in-flight moves to ON or
-    OFF on its own (from the PMDG switch, about 12 to 35 s later), so it reads the switch somehow but misses some. The
-    build assumes that setting the light to the value SI already holds makes no announcement, so BlockTime fills SI's
-    gaps without doubling. If it doubles, the next step is to drop the call for moves SI already announced, or to drop
-    the feature.
+  - **Why automate it:** SI doesn't announce the seat belts by itself; the announcements in Dave's logs were ones he
+    triggered by hand in the SayIntentions app (Dave, 2026-11-30). BlockTime replaces that button.
   - **Logging:** every decision, request and answer is an `si_seatbelt` line with the trigger state (`docs/recorder.md`);
     the answer also shows on Live. The URL is logged with `api_key=<redacted>`; bodies and Qt's error text have both
     keys masked, raw and percent-encoded.

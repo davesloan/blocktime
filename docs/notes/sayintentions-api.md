@@ -182,8 +182,8 @@ in cruise.
 ## setVar (R13, D-277, D-296; built in 0.22.1, untried)
 
 The SAPI reference appears to list `setVar` with the variable `L:SIAI_SEATBELT_LIGHT` (0 off, 1 on), which plays the
-cabin crew's matching announcement. That part of the page couldn't be read verbatim, and SayIntentions already
-announces the seat belts on its own at times (flights A and C of 2026-11-29), so BlockTime could double it.
+cabin crew's matching announcement. That part of the page couldn't be read verbatim. (The seat-belt announcements on
+flights A and C of 2026-11-29 were Dave's, triggered by hand in the SayIntentions app: see below.)
 `tools/si-setvar.ps1` sends `GET https://apipri.sayintentions.ai/sapi/setVar?api_key=…&var=SIAI_SEATBELT_LIGHT&value=0&category=L`
 with the developer key in `X-Developer-Key`, as the other calls. Nothing in the app uses it until Dave has tried it in
 cruise and heard what one call does. Result: not yet tried (a call with the sim closed wasn't run either).
@@ -203,18 +203,10 @@ the end of the page could only be read as a summary, so these are unconfirmed:
 - SimAPI's `input_variables.txt` (what an adapter sends SI) has no seat-belt variable, and nothing says whether SI's
   own MSFS client reads the switch.
 
-**SI announces the seat belts on its own, sometimes (Dave's logs, 2026-11-27 to 29).** "Cabin Crew" on INTERCOM2:
-- 2026-11-29 KSAN–MMSD (737-800): OFF at 16:48:53 got "the captain has turned off the seatbelt sign" in the next poll
-  (16:49:28); ON at 17:52:25 got nothing.
-- 2026-11-29 KTPA–MMUN (777-300ER): OFF at 23:15:48 got "the captain has switched off the fasten seatbelt sign"
-  (23:16:12); ON at 00:00:30 got "the seatbelt sign is now on" (00:00:42).
-- 2026-11-29 KMEM–KTPA (777-300ER): ON → AUTO 20:45:59, OFF 20:46:09, nothing; back to ON 20:50:14, then the
-  co-pilot's PA "We're expecting some rough air ahead" at 20:52:02 (maybe its version).
-- 2026-11-27 KSFO–KSAN (BBJ2): OFF 01:19:22 and ON 01:41:06, nothing. 2026-11-28 KBFI–KPDX: AUTO all flight, ON on
-  approach, nothing.
-
-So SI reads the PMDG switch somehow (perhaps PMDG's 50/100 values), but misses some moves. Times are when BlockTime's
-30 s ATC poll saw the entry, not `stamp_zulu`.
+**SI doesn't announce the seat belts by itself (Dave, 2026-11-30).** The "Cabin Crew" seat-belt announcements in his
+logs ("the captain has turned off the seatbelt sign", 2026-11-29) came from Dave triggering them by hand in the
+SayIntentions app, which is what BlockTime's `setVar` call automates. So an `atc_exchange` with that text after a move
+proves nothing on a flight where Dave also pressed the button: for the test, he doesn't.
 
 **How BlockTime uses it (D-296, 0.22.1):** the prime at block out, then ON or OFF in the air once settled 3 s; every
 decision, request and answer an `si_seatbelt` line; the sim's `L:SIAI_SEATBELT_LIGHT` logged as

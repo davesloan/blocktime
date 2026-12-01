@@ -36,8 +36,9 @@ Newest entries at the top. Add an entry at the end of every working session.
   SayIntentions  (ok)".
 - Probe: the recorder reads the sim's `L:SIAI_SEATBELT_LIGHT` once a second on change and logs `si_seatbelt_lvar`
   (also a Live line, "SI SEAT BELT L:VAR  1").
-- Found in Dave's logs: SI already announced three of nine in-flight seat-belt moves on its own (see
-  `docs/notes/sayintentions-api.md`). The build assumes setting the light to the value SI already holds is silent.
+- The seat-belt announcements in Dave's earlier logs were ones he triggered by hand in the SayIntentions app (Dave,
+  2026-11-30): SI doesn't make them by itself, which is what this automates. (A first draft of this entry misread them
+  as SI's own.)
 - Specs: design.md §13.6b, recorder.md, roadmap, the SAPI notes. Version 0.22.1. No schema change; the money code and
   migration 16 untouched.
 
@@ -45,10 +46,10 @@ Newest entries at the top. Add an entry at the end of every working session.
 URL and redaction, the log lines, the feed text, four FlightWatcher tests with a fake planner). `--demo` can't send a
 call: its block out happens before FlightWatcher exists and it has no cockpit lines.
 
-**Unverified:** everything in the sim. Whether `setVar` answers 200, whether SI's cabin crew speak, whether it
-doubles SI's own announcement, whether `L:SIAI_SEATBELT_LIGHT` exists in the sim at all.
+**Unverified:** everything in the sim. Whether `setVar` answers 200, whether SI's cabin crew speak, whether `L:SIAI_SEATBELT_LIGHT` exists in the sim at all.
 
 **On Dave's next flight (0.22.1):**
+0. Don't trigger the seat-belt announcement in the SayIntentions app this flight, so anything heard is BlockTime's.
 1. At pushback, Live shows "SEAT BELT SIGN  ON sent to SayIntentions  (ok)" (the prime). No announcement expected on
    the ground.
 2. Seat belts OFF in the climb: within about 5 s Live shows "SEAT BELT SIGN  OFF sent to SayIntentions  (ok)", and the
@@ -57,8 +58,7 @@ doubles SI's own announcement, whether `L:SIAI_SEATBELT_LIGHT` exists in the sim
 4. Report: what was heard after each move and how many times; and the `si_seatbelt` and `si_seatbelt_lvar` lines
    (the flight's log file, or Claude reads them).
 
-**Next step:** read Dave's flight log after the test flight; then confirm or change D-296 (keep, drop the moves SI
-already announces, or remove).
+**Next step:** read Dave's flight log after the test flight; then confirm or change D-296.
 
 ## 2026-11-30 — Milestone 18 built: the money (0.22.0)
 

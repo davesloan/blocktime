@@ -7,8 +7,8 @@
 // calls.
 //
 // Assumptions, none confirmed in the sim yet (docs/notes/sayintentions-api.md):
-// - setting the variable in flight makes SI's cabin crew read the matching announcement, and setting it to the value it
-//   already holds makes none (so BlockTime can't double an announcement SI made from the switch on its own);
+// - setting the variable in flight makes SI's cabin crew read the matching announcement (SI makes none by itself:
+//   Dave used to trigger it by hand in the SayIntentions app);
 // - SI takes the first value it sees as the starting state, without an announcement: hence the prime at block out.
 
 #pragma once
