@@ -259,28 +259,41 @@ Item {
                         }
                     }
 
-                    // The bar split by family hours: 737 then 777; empty until the first flight.
+                    // The bar split by family hours: 737 then 777; empty until the first flight. clip ignores
+                    // radius, so each segment rounds its own outer corners (and its inner ones when it fills the bar).
                     Rectangle {
+                        id: splitBar
+                        readonly property real share737: page.fleet.logbookRows[0].share
+                        readonly property real share777: page.fleet.logbookRows[1].share
+                        readonly property real ends: height / 2
+
                         Layout.fillWidth: true
                         Layout.topMargin: Theme.gap4
                         implicitHeight: Theme.progressBarHeight
-                        radius: height / 2
+                        radius: ends
                         color: Theme.surfaceRaised
-                        clip: true
 
                         Row {
                             anchors.fill: parent
 
                             Rectangle {
-                                width: parent.width * page.fleet.logbookRows[0].share
+                                width: parent.width * splitBar.share737
                                 height: parent.height
                                 color: Theme.logbook737
+                                topLeftRadius: splitBar.ends
+                                bottomLeftRadius: splitBar.ends
+                                topRightRadius: splitBar.share777 > 0 ? 0 : splitBar.ends
+                                bottomRightRadius: splitBar.share777 > 0 ? 0 : splitBar.ends
                             }
 
                             Rectangle {
-                                width: parent.width * page.fleet.logbookRows[1].share
+                                width: parent.width * splitBar.share777
                                 height: parent.height
                                 color: Theme.logbook777
+                                topLeftRadius: splitBar.share737 > 0 ? 0 : splitBar.ends
+                                bottomLeftRadius: splitBar.share737 > 0 ? 0 : splitBar.ends
+                                topRightRadius: splitBar.ends
+                                bottomRightRadius: splitBar.ends
                             }
                         }
                     }

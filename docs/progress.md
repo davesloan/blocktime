@@ -42,9 +42,9 @@ Newest entries at the top. Add an entry at the end of every working session.
   reports only ReplayBar's old info line.
 - `--grab --page 2` on a scratch copy of Dave's airline: 13 / 18.4 / 1:25, 737 · 11.7 h, 777 · 6.7 h, Longest
   KSAN–KSLC 1:59, 777-300ER · N916SX (a returned airplane: its flights stay).
-- Code review (fresh reviewer): no Critical or Important findings. Deferred minors: the split bar has square ends
-  (`clip` ignores the radius); `logbookRows` is rebuilt on each QML read; tile values could overflow past about
-  1,000 hours.
+- Code review (fresh reviewer): no Critical or Important findings. Deferred minors: `logbookRows` is rebuilt on each
+  QML read; tile values could overflow past about 1,000 hours. The split bar's square ends (`clip` ignores the
+  radius) were fixed afterwards at Dave's request: each segment rounds its own outer corners.
 
 **Unverified:** nothing needs the sim (D-174). On 0.23.0 Dave should see:
 1. BlockTime shows v0.23.0. Fleet's character sheet has the LOGBOOK tiles and no "Hours flown" line.
