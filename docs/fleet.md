@@ -97,8 +97,19 @@ Fleet in the sidebar opens it; `FleetPage`'s table and `FleetTableModel` go. Lay
 shape of `1-slot-layouts.html` B:
 
 **Left: the airline.** Logo, name, ICAO code and callsign; slots open as "4 / 20"; a bar to the next slot with
-"23.4 / 30 h"; hours flown; cash (leases per month went in milestone 18). The airline's notices (a missing config
+"23.4 / 30 h"; the pilot logbook (milestone 18b, D-293, D-299); cash (leases per month went in milestone 18). The airline's notices (a missing config
 file, no airport data) stay on this screen, one line each, above the cards.
+
+**The pilot logbook** (milestone 18b, D-293, D-299; Dave picked the stat tiles of `docs/mockups/m18b-logbook.html`)
+replaces the "Hours flown" line. Under a LOGBOOK label: three small tiles, Flights, Hours and Avg block, in total; a
+thin bar split by each family's share of the hours (737 then 777, two greys) with "737 · 11.7 h" and "777 · 6.7 h"
+under it; then "Longest  KSAN–KSLC  1:59" with the airplane ("777-300ER · N916SX") under it, hidden until the first
+flight. It counts every `flight` row (each one Dave flew himself, flown deliveries included; instant deliveries make
+no row); a returned airplane's flights stay. Hours are tenths, averages and the longest h:mm (minutes rounded to the
+nearest), an average with no flights "—". The Total's block seconds are what `hoursFlown()` sums, so it always
+matches the Next slot bar. The longest is by block time and shows where it parked (a diversion shows where it went);
+a tie goes to the earlier flight. `readLogbook` (`src/logbook.h`) reads it; `FleetModel::logbookRows`,
+`longestRoute` and `longestAirplane` give the texts.
 
 **Right: the slots.**
 

@@ -287,7 +287,8 @@ its own plan in `docs/plans/` first.
 
    The flights-per-month setting is dropped (D-291). Version 0.22.0.
 
-   **Milestone 18b — the pilot logbook** (D-293, D-299; plan `docs/plans/2026-11-30-milestone-18b-logbook.md`). Flights, hours by family (737, 777), Avg Block Time and the longest flight, computed
+   **Milestone 18b — the pilot logbook** (D-293, D-299; plan `docs/plans/2026-11-30-milestone-18b-logbook.md`).
+   **Done**: built (0.23.0, 2026-11-30) as Dave's stat tiles (`docs/fleet.md`). Flights, hours by family (737, 777), Avg Block Time and the longest flight, computed
    from the flight table and shown on Fleet's character sheet. It starts with a brief brainstorm with mockups.
    Nothing is unlocked by it yet (slots by flights as well as hours is an option to weigh).
 7. **Fix step 4 — groundwork for Journeys.** Tracks in the database with a backfill (2.3), the `LiveFlight` object

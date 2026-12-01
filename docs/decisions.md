@@ -5016,7 +5016,9 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   - Claude: both family rows always show, 737 first, even at zero. The Total replaces Fleet's "Hours flown" line.
   - Claude: no per-airplane logbook (the aircraft screen already shows each plane's flights and hours).
   - Claude: the layout is Dave's pick from a mockup (`docs/mockups/m18b-logbook.html`: a table, family lines or stat
-    tiles). Version 0.23.0. Plan: `docs/plans/2026-11-30-milestone-18b-logbook.md`.
+    tiles). Version 0.23.0.
+  - Dave (2026-11-30, while building): **C, the stat tiles**: Flights, Hours and Avg block in total, a bar split by
+    family hours with each family's hours under it, then the longest flight. The family averages aren't shown. Plan: `docs/plans/2026-11-30-milestone-18b-logbook.md`.
 - Why: Dave: "The logbook should have every flight I've flown myself." The longest flight by block time is what a
   pilot's logbook would note; the Total from summed seconds keeps it equal to the hours that open slots.
 - Alternatives considered: deliveries left out; night hours; airports visited; the longest by distance; the Total

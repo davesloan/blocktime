@@ -163,7 +163,7 @@ The airline's name, ICAO code, callsign, founding date and preferred gates come 
 ### The Fleet screen (D-241)
 
 Fleet is the slots screen: the airline as a character sheet on the left (slots open, the bar to the next slot,
-hours, cash) and its slots on the right: a card per airplane in lease order, then the empty slots
+the pilot logbook, cash) and its slots on the right: a card per airplane in lease order, then the empty slots
 ("+ Add aircraft") and the locked ones with the hours that open them. A card leads with its layout, then the
 registration, where it is and its fuel, and its current leg. Its main button is Continue Flight, Fly Delivery,
 Continue Journey, Fly This Leg or Fly, first that applies; Manage opens the aircraft screen (New screenshot, Return
