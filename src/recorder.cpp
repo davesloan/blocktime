@@ -18,7 +18,7 @@
 
 #include "cockpit_monitor.h"
 #include "event_log.h"
-#include "event_outbox.h"
+#include "event_sink.h"
 #include "feed_text.h"
 #include "flight_tracker.h"
 #include "gsx_watcher.h"
@@ -103,20 +103,6 @@ private:
     bool hasLast_ = false;
 };
 
-// Writes a block event to the log through the outbox, then reports a short line for it. If the write fails, the
-// event is held and retried, and the line shows its data so it is never lost unseen (D-049).
-void logBlockEvent(EventOutbox& outbox, RecorderObserver& observer, const BlockEvent& event) {
-    const nlohmann::json data = toJson(event);
-    if (!outbox.send(std::string(eventType(event)), data)) {
-        observer.onLine("WARNING: " + std::string(eventType(event)) +
-                            " could not be written to the log; retrying every 5 s. " +
-                            data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
-                        false);
-    }
-    observer.onLine(utcTimestamp().substr(11, 8) + "  " + blockFeedText(event), false);
-    observer.onBlockEvent(event);
-}
-
 PhaseSample toPhaseSample(const TelemetrySample& s, TimePoint time, double activeS) {
     PhaseSample p;
     p.time = time;
@@ -133,30 +119,6 @@ PhaseSample toPhaseSample(const TelemetrySample& s, TimePoint time, double activ
     p.flapsOut = s.flapsTrailingPct > kFlapsOutPct;
     return p;
 }
-
-// A short feed line for the flight events worth seeing as they happen; "" for the rest.
-std::string flightLine(const LogEvent& e) {
-    const std::string text = feedText(e.type, e.data);
-    return text.empty() ? text : utcTimestamp().substr(11, 8) + "  " + text;
-}
-
-// Retries held block events at most every 5 s (D-049), so a failing disk isn't hammered every 100 ms.
-class HeldEventRetry {
-public:
-    HeldEventRetry(EventOutbox& outbox, RecorderObserver& observer) : outbox_(outbox), observer_(observer) {}
-    void tick() {
-        if (outbox_.pending() == 0) return;
-        const auto now = std::chrono::steady_clock::now();
-        if (now - lastTry_ < 5s) return;
-        lastTry_ = now;
-        if (outbox_.flush()) observer_.onLine("Held events written to the log.", false);
-    }
-
-private:
-    EventOutbox& outbox_;
-    RecorderObserver& observer_;
-    std::chrono::steady_clock::time_point lastTry_ = std::chrono::steady_clock::now();
-};
 
 }  // namespace
 
@@ -185,22 +147,10 @@ int Recorder::run(const std::atomic<bool>& stop) {
         if (stop) return 1;
     }
     observer.onProblem("");
-    EventOutbox outbox([&log](std::string_view type, const nlohmann::json& data) { return log.write(type, data); });
-    // Every event that's part of a flight's history goes through the outbox (review 1.7): settlement, the debrief
-    // and the landing rating read them back from the log. A failed write is held and retried with the block events.
-    const auto logHistory = [&outbox](const std::string& type, const nlohmann::json& data) {
-        outbox.send(type, data);
-    };
-    bool heldShown = false;
-    const auto reportHeld = [&] {
-        const bool held = outbox.pending() > 0;
-        if (held == heldShown) return;
-        heldShown = held;
-        observer.onProblem(held ? "Some events couldn't be written to the log. BlockTime holds them and tries again "
-                                  "every 5 s: keep it open until this message goes."
-                                : "");
-    };
-    HeldEventRetry retry(outbox, observer);
+    // The log first, then the app; a flight's history is held and retried on a failed write (EventSink, D-227).
+    EventSink sink([&log](std::string_view type, const nlohmann::json& data) { return log.write(type, data); },
+                   observer);
+    const auto logHistory = [&sink](const std::string& type, const nlohmann::json& data) { sink.history(type, data); };
     observer.onStarted(log.dir());
 
     // A recorder that was killed (or a power cut) left its open flight without an end; close it now (D-048).
@@ -209,7 +159,7 @@ int Recorder::run(const std::atomic<bool>& stop) {
         observer.onLine("Previous flight " + *id +
                             " was left open (the recorder didn't close cleanly); logged as interrupted.",
                         false);
-        logBlockEvent(outbox, observer, FlightInterrupted{*id, "recorder_crash"});  // the tracker has no flight yet
+        sink.blockEvent(FlightInterrupted{*id, "recorder_crash"});  // the tracker has no flight yet
     }
 
     TelemetryLogger telemetry(log, observer);
@@ -221,11 +171,7 @@ int Recorder::run(const std::atomic<bool>& stop) {
     // One flight's phases, runways, touchdown and altimeter (milestone 7). Its events are logged, then shown.
     FlightTracker tracker;
     const auto writeFlightEvents = [&](const std::vector<LogEvent>& events) {
-        for (const LogEvent& e : events) {
-            logHistory(e.type, e.data);
-            observer.onFlightEvent(e.type, e.data);
-            if (const std::string line = flightLine(e); !line.empty()) observer.onLine(line, false);
-        }
+        for (const LogEvent& e : events) sink.flightEvent(e);
     };
     // The cockpit state the debrief checks (D-159), written on change while connected; with the flight's id while one
     // is open. A new sim session starts it afresh.
@@ -266,7 +212,7 @@ int Recorder::run(const std::atomic<bool>& stop) {
                 observer.onLine(utcTimestamp().substr(11, 8) + "  " + feedText(marker->type, marker->data), false);
             }
         }
-        logBlockEvent(outbox, observer, e);
+        sink.blockEvent(e);
         if (const auto* out = std::get_if<BlockOut>(&e)) {
             writeFlightEvents(tracker.onBlockOut(*out, target.get(), s ? s->indicatedAltitudeFt : 0));
             // The cockpit state at block out, with the flight's id (debrief, D-159).
@@ -376,8 +322,7 @@ int Recorder::run(const std::atomic<bool>& stop) {
     bool announcedConnected = false;
 
     while (!stop) {
-        retry.tick();
-        reportHeld();
+        sink.retry(std::chrono::steady_clock::now());
         // The app's events (D-127): logged first, then told back, so Live sees e.g. the arrival gate (D-147). The
         // ATIS, ATC and gate are the flight's history too (the debrief's review reads them), so they're held on a
         // failed write like the rest.
@@ -448,14 +393,7 @@ int Recorder::run(const std::atomic<bool>& stop) {
     sim.close("recorder_exit");
     endSession("recorder_exit");
     for (const LogEvent& e : appEvents_.drain()) logHistory(e.type, e.data);
-    // Last chance for held events; anything still held is reported so it can be recovered by hand (D-049).
-    if (!outbox.flush()) {
-        for (const auto& [type, data] : outbox.held()) {
-            observer.onLine("LOST: " + type + " " +
-                                data.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace),
-                            true);
-        }
-    }
+    sink.finish();  // last chance for held events; anything still held is printed as LOST: (D-049)
     log.write("recorder_stopped");
     observer.onLine("Stopped.", false);
     return 0;
