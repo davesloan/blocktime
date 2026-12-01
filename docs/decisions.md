@@ -793,7 +793,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-060 — The Flights screen reads flights back from the event log
 - Date: 2026-11-22
-- Status: Accepted (confirmed by Dave, 2026-11-23)
+- Status: Accepted (confirmed by Dave, 2026-11-23); the tracks superseded by D-301 (stored in the database)
 - Decided by: Claude
 - Area: app
 - Decision: `loadFlightHistory` rebuilds flights and their tracks from the last 30 daily log files, read oldest to
@@ -1551,7 +1551,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-111 — The Flights screen lists the database's settled flights
 - Date: 2026-11-23
-- Status: Accepted (supersedes D-060 for the list; the tracks still come from the log)
+- Status: Accepted (supersedes D-060 for the list; the tracks still come from the log); the tracks superseded by D-301
 - Decided by: Dave
 - Area: app
 - Decision: Flights lists the settled flights from the `flight` table, newest first. Each opens the same summary

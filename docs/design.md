@@ -572,8 +572,9 @@ the cabin crew's matching announcement:
   landing and Claude's review, `docs/debrief.md`). A flight settled at startup (BlockTime was closed or
   crashed at block in) shows its summary the same way.
 - **Flights (D-111)** lists the settled flights from the database, newest first, and shows the same summary for the
-  one selected. The track comes from the flight's own log file (D-237); a flight with no file (the logs are never deleted, D-224,
-  so only one recorded before the event log existed) shows a straight line.
+  one selected. The track is stored with the flight when it settles, thinned by shape (D-301; flights settled before
+  0.24.0 got theirs from their log file at startup); a flight with no stored track (its log was never found) shows a
+  straight line.
 - Two buttons:
   - **At Gate Turnaround:** back to New Flight with the same aircraft at its new airport and gate.
   - **Done for now**: the aircraft stays parked; the app remembers the gate for the next

@@ -293,7 +293,8 @@ its own plan in `docs/plans/` first.
    Nothing is unlocked by it yet (slots by flights as well as hours is an option to weigh).
 7. **Fix step 4 — groundwork for Journeys.** Tracks in the database with a backfill (2.3), the `LiveFlight` object
    (3.3), the `Recorder::run` split with a re-record test (3.5). All three, decided by Dave before milestone 19 (D-300); tracks thinned by shape
-   (Douglas–Peucker) with 2,000 points as a cap.
+   (Douglas–Peucker) with 2,000 points as a cap. **Done** (0.24.0, 2026-12-01; plan
+   `docs/plans/2026-12-01-fix-step-4-journeys-groundwork.md`, D-301).
 8. **Milestone 19 — Journeys** (design.md §16), without the Flight Board. Journeys are loops built a leg at a time,
    on their own screen (D-298); the rest is for its brainstorm.
 9. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
