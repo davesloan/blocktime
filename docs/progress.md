@@ -22,6 +22,40 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-11-30 — Milestone 18b built: the pilot logbook (0.23.0)
+
+**Done** (plan `docs/plans/2026-11-30-milestone-18b-logbook.md`, D-293, D-299):
+- Mockup `docs/mockups/m18b-logbook.html` (table, family lines, stat tiles). **Dave picked C, the stat tiles**
+  (recorded in D-299).
+- Core: `src/logbook.h` (`readLogbook`, `emptyLogbook`, `logbookHours`, `logbookBlockTime`, `logbookAverage`). It
+  counts every `flight` row with the same block expression as `hoursFlown()`; the longest is by block time, shown where
+  it parked, a tie going to the earlier flight.
+- `AirlineSession::logbook()`, `FleetState::logbook`, `FleetModel::logbookRows` (with `share` and `splitText` for the
+  tiles' bar, added after Dave's pick), `longestRoute`, `longestAirplane`.
+- Fleet's character sheet: LOGBOOK tiles (Flights, Hours, Avg block), a bar split by family hours with each family's
+  hours under it, and the longest flight. It replaces "Hours flown". Version 0.23.0. Specs: fleet.md, design.md,
+  roadmap.md.
+
+**Working / verified:**
+- Tests: `Logbook.*` (8), `FleetModel.LogbookRows`, `FleetModel.LogbookEmpty`,
+  `AirlineSessionTest.LogbookFromTheDatabase`. All 1,344 pass on x64-debug and x64-release, no warnings, and qmllint
+  reports only ReplayBar's old info line.
+- `--grab --page 2` on a scratch copy of Dave's airline: 13 / 18.4 / 1:25, 737 · 11.7 h, 777 · 6.7 h, Longest
+  KSAN–KSLC 1:59, 777-300ER · N916SX (a returned airplane: its flights stay).
+- Code review (fresh reviewer): no Critical or Important findings. Deferred minors: the split bar has square ends
+  (`clip` ignores the radius); `logbookRows` is rebuilt on each QML read; tile values could overflow past about
+  1,000 hours.
+
+**Unverified:** nothing needs the sim (D-174). On 0.23.0 Dave should see:
+1. BlockTime shows v0.23.0. Fleet's character sheet has the LOGBOOK tiles and no "Hours flown" line.
+2. Flights 13, Hours 18.4, Avg block 1:25; the bar reads 737 · 11.7 h and 777 · 6.7 h; Longest KSAN–KSLC 1:59 with
+   777-300ER · N916SX under it.
+3. After his next settled flight: Flights goes up by one, Hours still matches the Next slot bar, the bar shifts toward
+   that family, and Longest changes if the flight ran longer than 1:59.
+
+**Next step:** decide fix step 4 (tracks table, `LiveFlight`, the `Recorder::run` split) before planning milestone 19,
+Journeys (D-298), in a new session (D-121).
+
 ## 2026-11-30 — Milestone 18b planned: the pilot logbook
 
 **Done:**
