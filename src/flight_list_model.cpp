@@ -83,12 +83,6 @@ FlightListModel::FlightListModel(blocktime::db::Database& db, std::filesystem::p
       airlineIcao_(std::move(airlineIcao)),
       reviews_(reviews) {}
 
-FlightListModel::~FlightListModel() {
-    // ~jthread requests a stop and joins; loadFlightHistory returns as soon as it sees the stop. A result already
-    // posted is dropped with this object.
-    worker_ = {};
-}
-
 void FlightListModel::readFlights() {
     const int before = count();
     beginResetModel();
@@ -128,55 +122,13 @@ void FlightListModel::readDebriefs() {
 }
 
 void FlightListModel::reload() {
-    if (loading_) {
-        reloadAgain_ = true;
-        return;
-    }
     readFlights();
-    setLoading(true);
-    // The previous load posted its result as its last step, so this join doesn't wait.
-    if (worker_.joinable()) worker_.join();
-    worker_ = std::jthread([this, dir = logDir_](std::stop_token stop) {
-        auto result = std::make_shared<std::vector<blocktime::FlightRecord>>(
-            blocktime::loadFlightHistory(dir, stop));
-        if (stop.stop_requested()) return;
-        QMetaObject::invokeMethod(
-            this,
-            [this, result] {
-                applyTracks(std::move(*result));
-                setLoading(false);
-                if (reloadAgain_) {
-                    reloadAgain_ = false;
-                    reload();
-                }
-            },
-            Qt::QueuedConnection);
-    });
-}
-
-void FlightListModel::reloadBlocking() {
-    readFlights();
-    applyTracks(blocktime::loadFlightHistory(logDir_));
-}
-
-void FlightListModel::applyTracks(std::vector<blocktime::FlightRecord> records) {
-    tracks_.clear();
-    for (blocktime::FlightRecord& r : records) {
-        if (r.end == blocktime::FlightEnd::BlockIn) tracks_[r.flightId] = std::move(r);
-    }
-    if (count() > 0) emit dataChanged(index(0), index(count() - 1), {DistanceNmRole, MaxAltFtRole});
     emit tracksChanged();
 }
 
-void FlightListModel::setLoading(bool loading) {
-    if (loading == loading_) return;
-    loading_ = loading;
-    emit loadingChanged();
-}
-
-const blocktime::FlightRecord* FlightListModel::recordOf(const blocktime::FlightView& f) const {
-    const auto it = tracks_.find(f.logFlightId);
-    return it == tracks_.end() ? nullptr : &it->second;
+std::vector<blocktime::TrackPoint> FlightListModel::trackOf(const blocktime::FlightView& f) const {
+    auto stored = blocktime::readFlightTrack(db_, f.logFlightId);
+    return stored ? std::move(stored->points) : std::vector<blocktime::TrackPoint>{};
 }
 
 int FlightListModel::rowCount(const QModelIndex& parent) const { return parent.isValid() ? 0 : count(); }
@@ -184,7 +136,6 @@ int FlightListModel::rowCount(const QModelIndex& parent) const { return parent.i
 QVariant FlightListModel::data(const QModelIndex& index, int role) const {
     if (!index.isValid() || index.row() < 0 || index.row() >= count()) return {};
     const blocktime::FlightView& f = flights_[static_cast<std::size_t>(index.row())];
-    const blocktime::FlightRecord* track = recordOf(f);
     switch (role) {
     case FlightIdRole: return q(f.logFlightId);
     case DateTextRole: return date(f.blockOutAt);
@@ -200,8 +151,8 @@ QVariant FlightListModel::data(const QModelIndex& index, int role) const {
     case FuelUsedLbRole: return f.fuelOutLb - f.fuelInLb;
     case TotalTextRole: return q(blocktime::formatMoneyShort(f.totalCents));
     case TotalCentsRole: return static_cast<qlonglong>(f.totalCents);
-    case DistanceNmRole: return track ? track->distanceNm : -1.0;
-    case MaxAltFtRole: return track ? track->maxAltFt : -1.0;
+    case DistanceNmRole: return f.distanceNm.value_or(-1.0);
+    case MaxAltFtRole: return f.maxAltFt.value_or(-1.0);
     default: return {};
     }
 }
@@ -218,9 +169,9 @@ QGeoPath FlightListModel::track(int row) const {
     if (row < 0 || row >= count()) return {};
     const blocktime::FlightView& f = flights_[static_cast<std::size_t>(row)];
     QList<QGeoCoordinate> points;
-    if (const blocktime::FlightRecord* r = recordOf(f); r && !r->track.empty()) {
-        points.reserve(static_cast<qsizetype>(r->track.size()));
-        for (const auto& p : r->track) points.append(QGeoCoordinate(p.lat, p.lon));
+    if (const auto stored = trackOf(f); !stored.empty()) {
+        points.reserve(static_cast<qsizetype>(stored.size()));
+        for (const auto& p : stored) points.append(QGeoCoordinate(p.lat, p.lon));
     } else {
         points = {QGeoCoordinate(f.originLat, f.originLon), QGeoCoordinate(f.arrivalLat, f.arrivalLon)};
     }
@@ -231,14 +182,14 @@ QVariantList FlightListModel::trackRuns(int row) const {
     if (row < 0 || row >= count()) return {};
     const blocktime::FlightView& f = flights_[static_cast<std::size_t>(row)];
     QVariantList out;
-    const blocktime::FlightRecord* r = recordOf(f);
-    if (!r || r->track.empty()) {
+    const auto stored = trackOf(f);
+    if (stored.empty()) {
         out << QVariantMap{{"band", QStringLiteral("ground")},
                            {"path", QVariantList{QVariant::fromValue(QGeoCoordinate(f.originLat, f.originLon)),
                                                  QVariant::fromValue(QGeoCoordinate(f.arrivalLat, f.arrivalLon))}}};
         return out;
     }
-    for (const blocktime::TrackRun& run : blocktime::altitudeRuns(r->track)) {
+    for (const blocktime::TrackRun& run : blocktime::altitudeRuns(stored)) {
         QVariantList path;
         path.reserve(static_cast<qsizetype>(run.points.size()));
         for (const auto& p : run.points) path << QVariant::fromValue(QGeoCoordinate(p.lat, p.lon));
@@ -422,11 +373,10 @@ QVariantMap FlightListModel::summary(int row) const {
     QString title = airlineIcao_ + q(f.flightNumber) + QString::fromUtf8(" · ") + q(f.origin) + arrow + q(f.arrival);
     if (f.arrival != f.plannedDestination) title += " (planned " + q(f.plannedDestination) + ")";
     // The readouts over the map (D-263).
-    const blocktime::FlightRecord* record = recordOf(f);
     const auto plan = blocktime::flightPlanFacts(db_, f.logFlightId);
     QVariantList readouts;
     for (const blocktime::Readout& r :
-         blocktime::summaryReadouts(f, plan, record ? std::optional(record->distanceNm) : std::nullopt)) {
+         blocktime::summaryReadouts(f, plan, f.distanceNm)) {
         readouts << QVariantMap{{"label", q(r.label)}, {"value", q(r.value)}, {"unit", q(r.unit)},
                                 {"sub", q(r.sub)}, {"over", r.over}};
     }

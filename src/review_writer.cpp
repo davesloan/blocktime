@@ -12,7 +12,6 @@
 #include "debrief_score.h"
 #include "debrief_store.h"
 #include "flight_events.h"
-#include "flight_history.h"
 
 using namespace blocktime;
 

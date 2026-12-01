@@ -53,6 +53,7 @@
 #include "aircraft_model.h"
 #include "fleet_model.h"
 #include "flight_list_model.h"
+#include "flight_track.h"
 #include "airline_db.h"
 #include "ledger_model.h"
 #include "dispatch_model.h"
@@ -563,11 +564,17 @@ int main(int argc, char* argv[]) {
         return s;
     };
     FleetModel fleet(fleetState());
-    // Settled flights from the database, tracks from the log (D-111); refreshed when a flight is settled.
+    // Settled flights and their tracks from the database (D-111, D-301); refreshed when a flight is settled.
     // Claude's review of each settled flight (D-161): one automatic try after settling, then Retry on the summary.
     // A scratch run (D-226) could settle a pending flight in its copy; it mustn't spend a Claude review on it.
     ClaudeReviewer claude(folders.scratch ? std::string() : settings.claudeApiKey);
     ReviewWriter reviews(planningDb, logDir, claude);
+    // Flights settled before 0.24.0 get their track from their log, before Flights first reads the rows (D-301).
+    {
+        std::string trackError;
+        blocktime::backfillFlightTracks(planningDb, logDir, &trackError);
+        if (!trackError.empty()) std::cerr << "Backfilling tracks: " << trackError << std::endl;  // errors.log
+    }
     FlightListModel flights(planningDb, logDir, airlineIcao, &reviews);
     flights.reload();
     // Add Aircraft (D-242): a SimBrief screenshot read by Claude with the same key as the debrief (none in a scratch run,

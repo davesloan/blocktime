@@ -127,8 +127,9 @@ std::vector<FlightView> listFlights(db::Database& db) {
                     "SELECT f.flight_id, f.log_flight_id, f.flight_number, a.registration, t.code, f.kind,"
                     " o.icao_code, d.icao_code, r.icao_code, o.latitude, o.longitude, r.latitude, r.longitude,"
                     " f.block_out_at, f.block_in_at, unixepoch(f.block_in_at) - unixepoch(f.block_out_at),"
-                    " f.fuel_out_lb, f.fuel_in_lb, COALESCE(f.arrival_parking, '')"
+                    " f.fuel_out_lb, f.fuel_in_lb, COALESCE(f.arrival_parking, ''), tr.distance_m, tr.max_alt_ft"
                     " FROM flight f JOIN airplane a USING (airplane_id) JOIN aircraft_type t USING (aircraft_type_id)"
+                    " LEFT JOIN flight_track tr ON tr.flight_id = f.flight_id"
                     " JOIN airport o ON o.airport_id = f.origin_airport_id"
                     " JOIN airport d ON d.airport_id = f.planned_destination_airport_id"
                     " JOIN airport r ON r.airport_id = f.arrival_airport_id"
@@ -156,6 +157,10 @@ std::vector<FlightView> listFlights(db::Database& db) {
         f.fuelOutLb = static_cast<int>(q.integer(16));
         f.fuelInLb = static_cast<int>(q.integer(17));
         f.arrivalParking = q.text(18);
+        if (!q.isNull(19)) {
+            f.distanceNm = static_cast<double>(q.integer(19)) / 1852.0;
+            f.maxAltFt = static_cast<double>(q.integer(20));
+        }
         lines.reset();
         lines.bind(1, q.integer(0));
         while (lines.next()) {

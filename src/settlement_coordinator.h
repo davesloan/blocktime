@@ -40,7 +40,6 @@ private:
     db::Database& db_;
     std::filesystem::path logDir_, ratesFile_;
     bool pending_ = false;
-    bool tracksBackfilled_ = false;  // the first check backfills tracks (D-301)
 };
 
 }  // namespace blocktime

@@ -778,7 +778,7 @@ fits). The block out and block in positions have altitude 0.
 
 - **Settling** reads the track from the flight's log lines (from its own `block_out` to its `block_in`) and writes
   both tables in the settling transaction.
-- **The backfill** (`backfillFlightTracks`, run by `SettlementCoordinator::check` at startup and on every block event)
-  gives every flight without a `flight_track` row one from its log, one transaction per flight. A flight whose log
-  isn't found is skipped and looked for again next time.
+- **The backfill** (`backfillFlightTracks`, run once at startup in `app_main.cpp`, before Flights first reads its
+  rows) gives every flight without a `flight_track` row one from its log, one transaction per flight. A flight whose
+  log isn't found is skipped and looked for again at the next start.
 - **Flights** reads a flight's points by its `log_flight_id` when its map is drawn.

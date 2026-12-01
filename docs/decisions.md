@@ -5067,6 +5067,9 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
     known ordering and durability gaps (pinned by tests as they are, not fixed).
   - `RecorderObserver` and `ConnectionState` move to core (`recorder_observer.h`); `EventSink` and `FlightSession`
     are in `blocktime-core`. The `LiveFlight` Qt test fixture is renamed `YourFlightRig`. Version 0.24.0.
+  - Claude, while building (Task 5): the backfill runs once at startup in `app_main.cpp`, just before Flights first
+    reads its rows, not in `SettlementCoordinator::check`: the list reads each flight's distance with its row, so the
+    tracks must be there first.
 - Why: the smallest designs that answer review 2.3, 3.3 and 3.5 without changing behaviour Dave sees, apart from
   the thinner tracks; a separate track row keeps "no track" distinct from "no points" without NULLs.
 - Alternatives considered: points only, with distance computed from the thinned points; the backfill as a migration

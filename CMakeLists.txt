@@ -81,7 +81,6 @@ add_library(blocktime-core STATIC
   src/airframe_read.cpp
   src/config_yaml.cpp
   src/csv.cpp
-  src/flight_history.cpp
   src/flight_track.cpp
   src/flight_match.cpp
   src/match_reporter.cpp
@@ -214,7 +213,6 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/error_log_test.cpp
     tests/event_log_test.cpp
     tests/event_outbox_test.cpp
-    tests/flight_history_test.cpp
     tests/flight_track_test.cpp
     tests/flight_match_test.cpp
     tests/flight_settlement_test.cpp

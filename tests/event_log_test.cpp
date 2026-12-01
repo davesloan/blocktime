@@ -148,7 +148,7 @@ TEST_F(EventLogFiles, KeysAreInTheOrderTheReadersExpect) {
     ASSERT_TRUE(log.write("block_in", {{"flight_id", "x"}}));
     const auto lines = fileLines();
     ASSERT_EQ(lines.size(), 1u);
-    // The readers' pre-filters match this text before parsing (open_flight, flight_settlement, flight_history).
+    // The readers' pre-filters match this text before parsing (open_flight, flight_settlement).
     EXPECT_EQ(lines[0].substr(0, 7), R"({"ts":")");
     EXPECT_NE(lines[0].find(R"(","type":"block_in","data":{)"), std::string::npos) << lines[0];
 }

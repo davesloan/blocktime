@@ -1129,14 +1129,14 @@ TEST_F(LiveFlight, DoneForNowClearsTheSummary) {
 
 // --- Flights from the database (D-111) ----------------------------------------------------------------------------
 
-TEST_F(LiveFlight, FlightListRowsFromDatabaseAndTrackFromLog) {
+TEST_F(LiveFlight, FlightListTrackFromTheDatabase) {
     write({liveOut(plannedId_), tel("2026-11-22T11:00:00.000Z", 45.0), tel("2026-11-22T12:00:00.000Z", 38.0),
            liveIn()});
     auto m = model();
     m->checkFlown();
     qtApp();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     ASSERT_EQ(list.count(), 1);
     const QModelIndex i = list.index(0);
     EXPECT_EQ(list.data(i, FlightListModel::FlightIdRole).toString(), kLiveOut);
@@ -1150,7 +1150,9 @@ TEST_F(LiveFlight, FlightListRowsFromDatabaseAndTrackFromLog) {
     EXPECT_EQ(list.data(i, FlightListModel::FuelUsedLbRole).toInt(), 10600);
     EXPECT_GT(list.data(i, FlightListModel::TotalCentsRole).toLongLong(), 0);
     EXPECT_TRUE(list.data(i, FlightListModel::TotalTextRole).toString().startsWith("$"));
-    EXPECT_GT(list.track(0).path().size(), 2);  // the logged telemetry, not just the two airports
+    EXPECT_GT(list.track(0).path().size(), 2);  // the stored track, not just the two airports
+    fs::remove_all(dir_);  // the log isn't read again: the track is in the database (D-301)
+    EXPECT_GT(list.track(0).path().size(), 2);
     EXPECT_GT(list.data(i, FlightListModel::DistanceNmRole).toDouble(), 0.0);
 
     const QVariantMap summary = list.summary(0);
@@ -1174,7 +1176,7 @@ TEST_F(LiveFlight, FlightListReplayNote) {
     auto m = model();
     m->checkFlown();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     ASSERT_EQ(list.count(), 1);
     EXPECT_EQ(list.summary(0)["replayNote"].toString(), "");
     fs::remove_all(blocktime::flightsDir(dir_));
@@ -1188,21 +1190,20 @@ TEST_F(LiveFlight, FlightListShowsADiversion) {
     auto m = model();
     m->checkFlown();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     ASSERT_EQ(list.count(), 1);
     EXPECT_EQ(list.data(list.index(0), FlightListModel::RouteTextRole).toString(),
               QString::fromUtf8("KBFI–KSAN, diverted to KSHT"));
     EXPECT_EQ(list.summary(0)["title"].toString(), QString::fromUtf8("XLY8 · KBFI → KSHT (planned KSAN)"));
 }
 
-TEST_F(LiveFlight, FlightListWithoutALogTrackShowsTheTwoAirports) {
+TEST_F(LiveFlight, FlightListWithoutATrackShowsTheTwoAirports) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
-    fs::remove_all(dir_);  // the log is gone (older than 30 days, say)
-    fs::create_directories(dir_);
+    ASSERT_TRUE(db_.exec("DELETE FROM flight_track"));  // a flight whose log was never found for the backfill
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     ASSERT_EQ(list.count(), 1);
     const QGeoPath track = list.track(0);
     ASSERT_EQ(track.path().size(), 2);
@@ -1214,11 +1215,11 @@ TEST_F(LiveFlight, FlightListWithoutALogTrackShowsTheTwoAirports) {
 TEST_F(LiveFlight, FlightListLeavesOutInterruptedFlights) {
     write({liveOut(plannedId_), interrupted(kLiveOut, "2026-11-22T10:40:00.000Z", "sim_stopped")});
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     EXPECT_EQ(list.count(), 0);
 }
 
-TEST_F(LiveFlight, FlightListReloadReadsRowsAtOnceAndTracksOnAWorker) {
+TEST_F(LiveFlight, FlightListReloadTellsTheMaps) {
     write({liveOut(plannedId_), tel("2026-11-22T11:00:00.000Z", 45.0), liveIn()});
     auto m = model();
     m->checkFlown();
@@ -1228,22 +1229,9 @@ TEST_F(LiveFlight, FlightListReloadReadsRowsAtOnceAndTracksOnAWorker) {
     int tracksChanges = 0;
     QObject::connect(&list, &FlightListModel::tracksChanged, [&] { ++tracksChanges; });
     list.reload();
-    EXPECT_EQ(list.count(), 1);  // rows come from the database straight away
-    EXPECT_TRUE(list.loading());
-    ASSERT_TRUE(processUntil([&] { return !list.loading(); }));
+    EXPECT_EQ(list.count(), 1);
     EXPECT_EQ(tracksChanges, 1);
     EXPECT_GT(list.track(0).path().size(), 2);
-}
-
-TEST_F(LiveFlight, DestroyingTheFlightListWhileLoadingDoesNotWait) {
-    write({liveOut(plannedId_), liveIn()});
-    qtApp();
-    {
-        FlightListModel list(db_, dir_, "XLY");
-        list.reload();
-    }  // stops and joins the worker; the posted result is dropped with the model
-    QCoreApplication::processEvents();
-    SUCCEED();
 }
 
 // --- Review fixes (milestone 6) -----------------------------------------------------------------------------------
@@ -1972,7 +1960,7 @@ TEST_F(LiveFlight, SummaryNamesTheParkedSpot) {
     auto m = model();
     m->checkFlown();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     ASSERT_EQ(list.count(), 1);
     EXPECT_EQ(list.summary(0)["parkedText"].toString(), "Parked at Gate 20");
 }
@@ -2136,7 +2124,7 @@ TEST_F(Debrief, UnmeasuredFlightHasNoState) {
 
 TEST_F(Debrief, SummaryHasDebrief) {
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     const int row = list.rowOf(kDebriefFlight);
     ASSERT_GE(row, 0);
     const QVariantMap d = list.summary(row)["debrief"].toMap();
@@ -2163,7 +2151,7 @@ TEST_F(Debrief, SummaryHasDebrief) {
 
 TEST_F(Debrief, AverageStripText) {
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     EXPECT_EQ(list.averageScoreText(), "Average score 62 (last 10: 62)");
     EXPECT_EQ(list.averageStarsText(), QString::fromUtf8("Landings ★★★☆☆ 3.0 (last 10: 3.0)"));
 }
@@ -2171,7 +2159,7 @@ TEST_F(Debrief, AverageStripText) {
 TEST_F(Debrief, OldFlightHasNoDebrief) {
     ASSERT_TRUE(db_.exec("DELETE FROM flight_debrief"));  // as a flight settled before 0.11.0
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     const QVariantMap d = list.summary(list.rowOf(kDebriefFlight))["debrief"].toMap();
     EXPECT_FALSE(d["measured"].toBool());
     EXPECT_EQ(list.averageScoreText(), "");
@@ -2182,10 +2170,10 @@ TEST_F(Debrief, SummaryShowsTheWrittenReview) {
     ReviewWriter w(db_, dir_, client_);
     FlightListModel list(db_, dir_, "XLY", &w);
     w.onSettled(kDebriefFlight);
-    list.reloadBlocking();
+    list.reload();
     EXPECT_EQ(list.summary(list.rowOf(kDebriefFlight))["debrief"].toMap()["reviewState"].toString(), "writing");
     client_.answer(200, kGoodAnswer);
-    list.reloadBlocking();
+    list.reload();
     const QVariantMap d = list.summary(list.rowOf(kDebriefFlight))["debrief"].toMap();
     EXPECT_EQ(d["reviewState"].toString(), "written");
     const QVariantMap r = d["review"].toMap();
@@ -4339,7 +4327,7 @@ TEST_F(LiveFlight, SummaryHasReadoutsProgressAndMilestones) {
     auto m = model();
     m->checkFlown();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     ASSERT_EQ(list.count(), 1);
     const QVariantMap s = list.summary(0);
     const QVariantList readouts = s["readouts"].toList();
@@ -4370,7 +4358,7 @@ TEST_F(LiveFlight, SummaryMoneyRowsCarryTags) {
     auto m = model();
     m->checkFlown();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     const QVariantMap money = list.summary(0)["money"].toMap();
     const QVariantList rows = money["rows"].toList();
     ASSERT_FALSE(rows.isEmpty());
@@ -4391,7 +4379,7 @@ TEST_F(LiveFlight, SummaryOldFlightNoTags) {
     auto m = model();
     m->checkFlown();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     const QVariantMap money = list.summary(0)["money"].toMap();
     for (const QVariant& r : money["rows"].toList()) EXPECT_EQ(r.toMap()["tag"].toString(), "");
     EXPECT_EQ(money["details"].toMap()["fuel"].toMap()["lines"].toStringList(),
@@ -4404,7 +4392,7 @@ TEST_F(LiveFlight, DebriefStagesHoldTheirChecks) {
     auto m = model();
     m->checkFlown();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     const QVariantMap d = list.summary(0)["debrief"].toMap();
     ASSERT_TRUE(d["measured"].toBool());
     const QVariantList stages = d["stages"].toList();
@@ -4446,7 +4434,7 @@ TEST_F(LiveFlight, DebriefLandingDrawing) {
     };
     rewrite();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     QVariantMap landing = list.summary(0)["debrief"].toMap()["landing"].toMap();
     QVariantMap drawing = landing["drawing"].toMap();
     EXPECT_FALSE(drawing["hasSpot"].toBool());
@@ -4483,7 +4471,7 @@ TEST_F(LiveFlight, TrackRunsByBand) {
     auto m = model();
     m->checkFlown();
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     const QVariantList runs = list.trackRuns(0);
     ASSERT_GE(runs.size(), 2);
     EXPECT_EQ(runs.back().toMap()["band"].toString(), "ground");  // the block in
@@ -4503,7 +4491,7 @@ TEST_F(LiveFlight, UnmeasuredFlightScoreCard) {
     std::string error;
     ASSERT_TRUE(db_.exec("DELETE FROM flight_debrief", &error)) << error;
     FlightListModel list(db_, dir_, "XLY");
-    list.reloadBlocking();
+    list.reload();
     const QVariantMap card = list.summary(0)["scoreCard"].toMap();
     EXPECT_FALSE(card["measured"].toBool());
 }
