@@ -295,9 +295,15 @@ its own plan in `docs/plans/` first.
    (3.3), the `Recorder::run` split with a re-record test (3.5). All three, decided by Dave before milestone 19 (D-300); tracks thinned by shape
    (Douglas–Peucker) with 2,000 points as a cap. **Done** (0.24.0, 2026-12-01; plan
    `docs/plans/2026-12-01-fix-step-4-journeys-groundwork.md`, D-301).
-8. **Milestone 19 — Journeys** (design.md §16), without the Flight Board. Journeys are loops built a leg at a time,
-   on their own screen (D-298); the rest is for its brainstorm.
-9. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
+8. **Milestone 18c — Ships** (`docs/ships.md`, D-304, D-305; plan `docs/plans/2026-12-01-milestone-18c-ships.md`).
+   One SimBrief profile and livery per layout, so SayIntentions never rewrites the sim's registration and PMDG keeps
+   its saved configuration; airplanes named "Ship N (layout)" by their id; no registrations or tail numbers; the
+   layout owns seats, holds, weights and limits; 737-800 Premium and Economy; the 737-600 removed. Version 0.25.0.
+9. **Milestone 19 — Journeys** (design.md §16), without the Flight Board. Planned in full before the first leg, then
+   flown a leg at a time, with the remaining legs editable (D-303, superseding D-298's legs added as you go); mainly a
+   template for rotations and a way to group flights (around the world). On their own screen (D-298); whether they
+   must be loops and the rest is for its brainstorm.
+10. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
    settings screen and the MCP server for Claude (D-186), timing open.
 
 **Fix step 5** (the docs, dead code, the shared windows and accessors, the rest of the review's §6 and §7) runs

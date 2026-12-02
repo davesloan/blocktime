@@ -22,6 +22,26 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-01 — Milestone 18c planned: ships (and Journeys rethought)
+
+**Done:**
+- Milestone 19's brainstorm started, and Dave rethought Journeys (D-303): planned in full first, then flown a leg at a
+  time, with the remaining legs editable; mainly a template for rotations and a way to group flights. Whether they
+  must be loops is open for its brainstorm.
+- Dave found a problem with airplane identity while making liveries: BlockTime needed one SimBrief profile per
+  airplane, and a plan registration that differs from the sim's makes SayIntentions rewrite it, which loses PMDG's
+  saved configuration (filed by registration). Designed with him: `docs/ships.md` (D-304, Dave; D-305, Claude's calls,
+  approved). One SimBrief profile and livery per layout; airplanes are "Ship N (layout)", N the `airplane_id`; no
+  registrations or tail numbers; the layout owns seats, holds, weights and limits (supersedes D-082's copy at lease
+  except the lease rate); 737-800 Premium and Economy; the 737-600 removed. A fresh reviewer read the design first;
+  its four questions went into it (one answered by Dave: the layout owns it all).
+- The plan: `docs/plans/2026-12-01-milestone-18c-ships.md` (7 tasks, migration 18, version 0.25.0). Roadmap: 18c
+  inserted before Journeys.
+
+**Dave's answers:** the design and D-305's calls approved (2026-12-01).
+
+**Next step:** a new session (D-121) builds 18c from the plan, then milestone 19's brainstorm continues from D-303.
+
 ## 2026-12-01 — 737-800 Two-class: 12 first, 148 economy, holds 7,846 / 9,799 lb (D-302)
 
 **Done:**

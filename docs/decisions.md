@@ -1111,7 +1111,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-082 — The catalog is a template; the database is the source of truth
 - Date: 2026-11-22
-- Status: Accepted (the identity exception is approved by Dave on 2026-11-28)
+- Status: Accepted (the identity exception is approved by Dave on 2026-11-28); the copy at lease superseded by D-304 for everything but the lease rate (the layout owns seats, holds, weights and limits)
 - Decided by: Dave (rule), Claude (details)
 - Area: data, app
 - Decision: When an airframe is leased (from `airline.yaml`, D-076), its type's and configuration's values from the
@@ -1182,7 +1182,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-087 — Registration and SimBrief airframe are entered per airframe
 - Date: 2026-11-22
-- Status: Partly superseded by D-242 (the registration and SimBrief ID come from a screenshot, not `airline.yaml`; one SimBrief airframe per airplane stands)
+- Status: Partly superseded by D-242 (the registration and SimBrief ID come from a screenshot, not `airline.yaml`), then superseded by D-304 (one SimBrief profile per layout, not per airplane)
 - Decided by: Dave
 - Area: data, app
 - Decision: Dave enters each airframe's registration in `airline.yaml` when leasing it, and sets the same
@@ -4982,7 +4982,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-298 — Journeys are loops built as you go, on their own screen
 - Date: 2026-11-30
-- Status: Accepted (Dave's answers while milestone 19's scope was asked about; the rest waits for its brainstorm)
+- Status: Accepted (Dave's answers while milestone 19's scope was asked about); "legs added as he goes" superseded by D-303
 - Decided by: Dave
 - Area: design
 - Decision: For milestone 19 (Journeys):
@@ -5104,3 +5104,52 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: `business: 12` (the US domestic "first" product is closer to business); a migration or a
   UI to re-seat airplanes; the same hold split for All-economy.
 
+## D-303 — Journeys are planned in full, then flown; the remaining legs can be edited
+- Date: 2026-12-01
+- Status: Accepted (the rest waits for milestone 19's brainstorm)
+- Decided by: Dave
+- Area: design
+- Decision: A journey is planned in full before its first leg, then flown a leg at a time. Its remaining legs can be
+  edited when a change is needed. Journeys are mainly a way to build a template for rotations, and to group a series of
+  flights (around the world, say). Supersedes D-298's "legs added as he goes". Whether a journey must be a loop
+  (D-298) is open for the brainstorm; D-298's own screen and Continue Journey stand.
+- Why: Dave rethought it on 2026-12-01: a planned journey is what a rotation can be built from.
+- Alternatives considered: D-298's legs added as you go.
+
+## D-304 — Ships: one SimBrief profile and livery per layout; airplanes named "Ship N (layout)"
+- Date: 2026-12-01
+- Status: Accepted
+- Decided by: Dave
+- Area: design, data
+- Decision: Milestone 18c (`docs/ships.md`), before Journeys. The registration belongs to the layout: one livery and
+  one SimBrief profile per layout, the profile's registration being the livery's default. Each airplane is
+  "Ship N (layout)", N its `airplane_id` (airline-wide, from 1, never reused, nothing stored). BlockTime neither shows
+  nor stores registrations. Layouts renamed 737-800 Premium (Two-class) and 737-800 Economy (All-economy); the 737-600
+  removed. Add Aircraft needs a screenshot only for a layout's first airplane; New screenshot updates the layout's
+  profile. Existing airplanes become Ships 1–7 by their ids. The layout owns the seats per cabin, the holds and
+  everything read from the SimBrief screenshot, so an aircraft file edit or a re-read changes every ship of the layout;
+  a ship keeps only its own state (location, fuel, delivery, free flight number, dates) and its lease rate.
+  Supersedes D-087's one SimBrief airframe per airplane, the registration parts of D-242, and D-082's copy at lease
+  for everything but the lease rate.
+- Why: Dave wants 3 liveries and 3 SimBrief profiles for 20 airplanes and never to use the sim's customize section. A
+  plan registration that differs from the sim's makes SayIntentions rewrite the sim's registration, and PMDG's saved
+  configuration is filed under the registration, so it would be lost.
+- Alternatives considered: a registration per airplane sent with SimBrief's `reg=` (SayIntentions rewrites it); one
+  livery per airplane (D-087's objection); cheaper per-airplane profiles; ship numbers per layout or a separate counter.
+
+## D-305 — Claude's calls in the ships design (milestone 18c)
+- Date: 2026-12-01
+- Status: Accepted (approved by Dave on 2026-12-01)
+- Decided by: Claude
+- Area: data, app
+- Decision: (`docs/ships.md`, "Claude's calls") A `layout` table written from the aircraft files with a SimBrief
+  profile row per layout, replacing `airplane_cabin`, `airplane_hold`, `airplane_limits` and `airplane_simbrief`; the
+  import check compares only the plan's Internal ID with the layout's profile; the app keys airplanes by `airplane_id`;
+  `flight_accepted` writes `airplane_id` instead of `registration` (nothing reads the old field back); the tail number
+  (Fin Number) dropped with the registration; a ship never changes layout (a screenshot whose seats don't match is
+  refused); the migration seeds profiles only from leased ships and drops the returned ships' rows (kept in the
+  backup); version 0.25.0.
+- Why: a shared profile is one row with a foreign key, not copies to keep in step (D-078); the rest follows from
+  D-304.
+- Alternatives considered: per-ship copies rewritten on each re-read; keeping the Fin Number per ship, typed by hand;
+  seeding the BBJ2's profile from returned Ship 5.
