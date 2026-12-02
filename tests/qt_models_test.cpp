@@ -905,6 +905,16 @@ TEST_F(NewJourneyRig, FirstLegCantConnect) {
     EXPECT_FALSE(row(0)["connecting"].toBool());
 }
 
+// A ticked leg names the airport its chain's passengers boarded at, under the tick (Dave, 2026-12-02).
+TEST_F(NewJourneyRig, ConnectingLegNamesWhereItsChainBoarded) {
+    typeMockup();  // KBOS–CYYR–BIKF–EIDW–LFPG–OMDB, legs 2 and 3 connecting
+    EXPECT_EQ(row(0)["connectingFrom"].toString(), "") << "not ticked";
+    EXPECT_EQ(row(1)["connectingFrom"].toString(), "KBOS");
+    EXPECT_EQ(row(2)["connectingFrom"].toString(), "KBOS") << "the chain's first origin, not the previous leg's";
+    EXPECT_EQ(row(3)["connectingFrom"].toString(), "");
+    EXPECT_EQ(row(5)["connectingFrom"].toString(), "") << "the add row";
+}
+
 TEST_F(NewJourneyRig, NumbersFollowSkips) {
     typeMockup();
     NewJourneyModel& m = *model_;

@@ -380,6 +380,19 @@ Item {
                                         checked: leg.modelData.connecting
                                         onToggled: page.model.setConnecting(leg.index, checked)
                                     }
+
+                                    // Where the chain's passengers boarded, so a tick on the wrong leg shows (D-319).
+                                    Text {
+                                        visible: leg.modelData.connectingFrom !== ""
+                                        anchors.top: connecting.bottom
+                                        anchors.topMargin: -Theme.gap6
+                                        anchors.left: connecting.left
+                                        anchors.leftMargin: connecting.leftPadding
+                                        text: "FROM " + leg.modelData.connectingFrom
+                                        color: Theme.journeyChain
+                                        font.family: Theme.monoFontFamily
+                                        font.pixelSize: Theme.fontSizeLabel
+                                    }
                                 }
 
                                 Text {

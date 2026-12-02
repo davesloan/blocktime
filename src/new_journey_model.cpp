@@ -154,6 +154,13 @@ QVariantList NewJourneyModel::rows() const {
     for (std::size_t i = 0; i < check_.legs.size(); ++i) {
         const blocktime::DraftLeg& l = check_.legs[i];
         const bool destinationKnown = !l.destinationName.empty();
+        // A ticked leg names where its chain's passengers boarded: the origin of the chain's first leg (D-319).
+        QString connectingFrom;
+        if (draft_.legs[i].connecting) {
+            std::size_t first = i;
+            while (first > 0 && draft_.legs[first].connecting) --first;
+            connectingFrom = qs(check_.legs[first].originIcao);
+        }
         out << QVariantMap{
             {"seq", static_cast<int>(i) + 1},
             {"from", qs(l.originIcao)},
@@ -162,6 +169,7 @@ QVariantList NewJourneyModel::rows() const {
             {"distance", l.known ? nm(l.distanceNm) + QStringLiteral(" nm") : QString()},
             {"number", qs(l.flightNumber)},
             {"connecting", draft_.legs[i].connecting},
+            {"connectingFrom", connectingFrom},
             {"canConnect", i > 0 && !l.locked},
             {"locked", l.locked},
             {"warning", destinationKnown ? qs(l.warning) : QString()},
@@ -177,6 +185,7 @@ QVariantList NewJourneyModel::rows() const {
                        {"distance", QString()},
                        {"number", QString()},
                        {"connecting", false},
+                       {"connectingFrom", QString()},
                        {"canConnect", false},
                        {"locked", false},
                        {"warning", QString()},

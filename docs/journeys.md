@@ -222,7 +222,8 @@ From the leg's flight, nothing stored again:
   - **to fly:** the preview, with no map: the load (from the chain's first leg for a connecting one), the estimated
     block time (distance and cruise speed, D-104), the ground time type, and the money preview at full load.
 - **New Journey / Edit legs:** name, layout, start and end (with the ships of that layout parked there); a row per
-  leg: #, From (the row above's To), To (typed), the airport's name, the distance, Connecting. "Close the loop → KBOS"
+  leg: #, From (the row above's To), To (typed), the airport's name, the distance, Connecting (a ticked box shows
+  "FROM KBOS" under it in amber: where the chain's passengers boarded, D-319). "Close the loop → KBOS"
   adds the last leg. A leg into an airport whose longest runway is under the layout's minimum gets a warning, not a
   block, and so does a leg longer than the type's **range fully loaded** (Dave; a new `max_range_nm` in each aircraft
   file: 737-800 airliner and BCF 2,900 nm, BBJ2 5,500, 777-300ER 7,350, 777F 4,900, 777-200ER 7,000). A

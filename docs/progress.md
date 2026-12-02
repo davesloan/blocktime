@@ -22,6 +22,24 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — A connecting tick says where its chain boarded (D-319)
+
+**Done:**
+- Dave reported Globetrotter Northeast's chains starting a leg too early. Not a bug: the tick means "keeps the previous
+  leg's load" (D-307), so ticks on KBOS→CYYR and CYYR→BIKF make KPIT→KBOS the chain's first leg. To make that visible,
+  a ticked box in New Journey and Edit legs now shows "FROM <ICAO>" in amber under it: the chain's first origin.
+- Test `NewJourneyRig.ConnectingLegNamesWhereItsChainBoarded`; checked with `--demo --new-journey --grab`.
+
+**Working / verified:** debug and release build with no warnings, qmllint clean, 1,560 tests pass.
+
+**Unverified:** nothing in the sim. Dave still has to re-tick his journey (see next step).
+
+**Next step:**
+- Dave: in Globetrotter Northeast's Edit legs, untick legs 6, 7, 25 and 26 and tick 7, 8, 26 and 27 (each should say
+  FROM KBOS and FROM RJTT).
+
+---
+
 ## 2026-12-02 — Milestone 19d built: journey fixes and conveniences (0.29.0)
 
 **Done** (plan `docs/plans/2026-12-02-milestone-19d-journey-fixes.md`, D-316, D-317, D-318):

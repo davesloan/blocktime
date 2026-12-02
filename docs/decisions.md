@@ -5452,3 +5452,18 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
     variable is `[[maybe_unused]]`.
 - Why: small calls needed to build the plan or to fix the review's findings; each is cheap to change.
 
+
+## D-319 — A connecting tick names where its chain boarded
+- Date: 2026-12-02
+- Status: Accepted
+- Decided by: Dave + Claude
+- Area: app
+- Decision: In New Journey and Edit legs, a ticked Connecting box shows "FROM <ICAO>" under it in small amber text
+  (`Theme.journeyChain`): the origin of the chain's first leg, where its passengers boarded, the same airport the
+  journey page's "Carried from" names. The tick keeps its meaning (D-307: the leg keeps the previous leg's load, so it
+  goes on the leg after the fuel stop). The row model gives `connectingFrom` ("" when not ticked).
+- Why: Dave ticked the legs into the fuel stops (KBOS→CYYR, CYYR→BIKF) meaning KBOS→EGCC, and the page showed the chain
+  starting a leg early, at KPIT. Seeing "FROM KPIT" under the tick shows the mistake where it's made.
+- Alternatives considered: changing the tick to mean "lands at a fuel stop" (a migration moving every stored tick);
+  the previous leg's origin under each tick (Dave's first idea: leg 7 would say KBOS while its passengers boarded at
+  KPIT); red text (red means danger in the app; chains are amber everywhere).
