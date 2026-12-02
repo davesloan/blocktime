@@ -5255,3 +5255,34 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: each is the smallest step that keeps to D-307–D-309; none changes stored history.
 - Alternatives considered: a diversion on the first leg leaving the ship on the journey; refuelling as a fixed
   per-type time when some legs have it; a demo built from Dave's own flights.
+
+## D-311 — Start, Resume, Pause, Delete and Edit legs' buttons wait for 19c
+- Date: 2026-12-02
+- Status: Accepted
+- Decided by: Dave
+- Area: app
+- Decision: milestone 19b adds no buttons for a journey's actions to the Journeys list's cards; they come with a
+  journey's page in 19c, as `docs/journeys.md` designs. 19b builds the list, New Journey, and Edit legs' core and
+  form mode (opened by 19c's page). Until 19c a journey can be created but not started or flown.
+- Why: Dave, asked while planning 19b: keep the design's screens rather than add stand-in buttons.
+- Alternatives considered: a button row on each card by state in 19b, moved to the journey's page in 19c.
+
+## D-312 — Milestone 19b's plan: one draft check, numbering in flying order when editing
+- Date: 2026-12-02
+- Status: Proposed
+- Decided by: Claude
+- Area: app, data
+- Decision: Plan `docs/plans/2026-12-02-milestone-19b-journeys-list-and-new-journey.md`. One core check
+  (`checkDraft`, `journey_draft.h`) behind the form's preview, `createJourney` and the new `updateJourney`.
+  **Editing:** flown and planned legs are locked; the unlocked legs are renumbered in loop order from the leg after
+  the locked run, wrapping past the last leg, each above the one before (so a journey started mid-loop rises in the
+  order it's flown). With nothing locked everything can change but the ship; once a leg is locked only the name and
+  the unlocked legs (layout, start, starting number and skipped digits fixed); with a ship on it and nothing flown,
+  the ship's airport must still start a non-connecting leg. **Journey names** are unique ignoring case (a code check,
+  no migration). **The card's mini map** draws the loop as lines with no map tiles, longitudes unwrapped leg by leg
+  across the antimeridian. No migration in 19b; version 0.27.0. `--new-journey` opens the form at startup (filled
+  with the mockup's draft under `--demo`) for checking it with `--grab`.
+- Why: one check can't disagree with itself between preview and save; renumbering "from the last flown leg" only
+  makes sense in flying order once a journey can start mid-loop.
+- Alternatives considered: renumbering by leg order (could leave no room between locked numbers); a schema
+  `COLLATE NOCASE` on `journey.name` (needs a table rebuild); tiles behind the mini maps (a tile fetch per card).

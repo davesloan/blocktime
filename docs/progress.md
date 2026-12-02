@@ -22,6 +22,22 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — Milestone 19b planned: the Journeys list, New Journey and Edit legs
+
+**Done:**
+- The plan: `docs/plans/2026-12-02-milestone-19b-journeys-list-and-new-journey.md` (7 tasks, no migration, version
+  0.27.0). One core check for drafts (`journey_draft.h`) behind the form, `createJourney` and a new `updateJourney`;
+  the list model and cards (leg bar, loop mini map, pills); `--demo` with a journey in every state; the New Journey
+  form's model and page; `--new-journey` for grabbing the form.
+- Dave: Start, Resume, Pause, Delete and Edit legs' buttons wait for 19c's journey page (D-311). Until 19c a journey
+  can be created and listed but not flown.
+- Claude's calls in the plan: D-312 (Proposed): editing renumbers unflown legs in flying order; what's fixed once a
+  leg is flown; names unique ignoring case; mini maps without tiles.
+
+**Waiting on Dave:** approve the plan and D-312.
+
+**Next step:** a new session (D-121) builds 19b from the plan.
+
 ## 2026-12-02 — Milestone 19a built: the journeys foundation (0.26.0)
 
 **Done** (plan `docs/plans/2026-12-01-milestone-19a-journeys-foundation.md`, D-307–D-310):
