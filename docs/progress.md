@@ -22,6 +22,74 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — Milestone 19d built: journey fixes and conveniences (0.29.0)
+
+**Done** (plan `docs/plans/2026-12-02-milestone-19d-journey-fixes.md`, D-316, D-317, D-318):
+- **Core:** a journey can start on a clicked leg. `canStartAtLeg`, `nextLegPlan(..., chosenLeg)`, planning accepts
+  it, and with nothing flown a planned leg is the next leg. `greatCirclePoints` for the maps.
+- **New Journey:** no add row once the loop is closed; Reverse Legs (chains kept); Clone This Journey on each card;
+  Save Airport on the add row.
+- **The sidebar's Journeys** always shows the list.
+- **A journey's page:**
+  - The whole journey and a leg to fly on the dark tiles: flown legs as lines, legs to fly as gray dots.
+  - Each leg to fly lists the ships parked at its origin. A clickable one starts or resumes the journey and opens
+    Your Flight's form for that leg.
+- **Red buttons:** every Cancel and Delete is red. `ConfirmDialog` and `DangerButton` replace the in-place Delete
+  question and WorkingCard's own dialog.
+- **Review** (fresh reviewer): no Critical. Two Important findings fixed with tests:
+  - A click while another flight was planned started the journey, then silently didn't open the form. It now refuses
+    first.
+  - After closing the form without dispatching, the clicked leg couldn't be clicked again.
+
+**Working / verified:**
+- Debug and release build with no warnings; 1559 tests pass in both; qmllint reports only ReplayBar's old info line.
+- Grabs (debug, and release at 0.29.0):
+  - The list with Clone This Journey.
+  - New Journey with Save Airport (disabled while empty).
+  - North Atlantic's next leg: dotted map, "Parked at BIKF:" with Ship 4 clickable.
+  - Demo West's whole loop in dots; Demo Pacific's flown loop as lines, fitted.
+  - Red Delete.
+
+**Unverified (needs clicks; `--grab` can't click). On your next run you should see** (no sim needed):
+1. On a journey's page or New Journey, click Journeys in the sidebar → the list. New Journey again → an empty form.
+2. Clone This Journey on a card → New Journey with its legs, a blank name, no add row and Reverse Legs (the card's
+   page doesn't open).
+3. Reverse Legs → the legs run the other way; a connecting chain is entered from its other end.
+4. Change the last leg's airport → the add row and Close the loop come back.
+5. Type a code in the add row, click Save Airport → exactly one leg added, the cursor in the next row.
+6. A planned journey with an idle ship at a chain start: click "Ship N" in the list or the panel → the journey starts
+   and Your Flight's form opens for that leg (on Mountain Loop-style loops, the clicked leg, not the first one from
+   that airport).
+7. Cancel that form, back on Journeys → the ship is still clickable on the same leg; click it → the form for that leg.
+8. With a free flight planned, click a ship → "Flight … is already planned: cancel it before flying a leg." and
+   nothing changes.
+9. Delete on a journey → a popup: Keep it (or Esc) changes nothing; Delete returns to the list without it. Cancel
+   flight on Your Flight uses the same popup.
+10. Every Cancel and Delete is red.
+11. Not tested by eye: a loop crossing the antimeridian (no demo journey crosses 180°). The map should fit across the
+    Pacific without a line around the world.
+
+**Deferred minors from the review:**
+- A stale page whose ship moved drops the chosen leg silently (the form's journey line shows which leg).
+- flyLeg's own refusal texts are asserted only as non-empty.
+- The map refits (undoing a pan or zoom) and rebuilds its dots on every page change.
+- The panel keeps two MapViews alive with a tile URL.
+- ConfirmDialog: `onAboutToShow` would be safer than `onOpened`; its scrim colour isn't in Theme (as CloseFlightDialog).
+- ReverseKeepsChains doesn't assert `canSave`.
+- `cloneFrom` picks layout 0 silently if the journey's layout is gone.
+
+**Decisions for Dave:** D-318 (Proposed), Claude's calls while building:
+- A paused journey's connecting next leg lists idle ships.
+- The two review fixes above.
+- The leg index and "Parked at" text come from C++.
+- Ship links don't select the row, and rows with ships are taller.
+- The map fit across the antimeridian.
+- Esc in a popup keeps it.
+- A release-only test warning fixed.
+
+**Next step:** Dave runs 0.29.0 and the checks above, and confirms D-318; then the first real journey flight (19a–19c's
+sim checks), then rotations.
+
 ## 2026-12-02 — Milestone 19d planned: journey fixes and conveniences
 
 **Done:**

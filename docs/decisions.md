@@ -5424,3 +5424,31 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: each is the smallest change that does what D-316 asks without a migration.
 - Alternatives considered: a stored start leg (a migration); a dashed `MapPolyline` (Qt Location has no dashes);
   projecting a `Shape` over the map (breaks at the antimeridian); Save Airport on every row.
+
+## D-318 — Claude's calls while building milestone 19d
+- Date: 2026-12-02
+- Status: Proposed
+- Decided by: Claude
+- Area: app, tests
+- Decision:
+  - **A paused journey whose next leg is connecting** lists the idle ships parked there (clickable). The plan lists
+    only the journey's own ship on a connecting leg, but a paused journey has none, and Resume accepts any idle ship
+    at the next leg.
+  - **A flying journey started on a clicked leg** keeps that ship clickable on any chain start at its airport while
+    nothing is flown or planned (`canStartAtLeg`). Closing the form without dispatching and clicking again works.
+    Found in review.
+  - **A click refuses before it writes** while another flight is planned: "Flight XLY 77 KSAN–KBFI is already planned:
+    cancel it before flying a leg." Without this, the journey started and the form silently didn't open. Found in
+    review; the page's `Actions` gained `plannedFlight`.
+  - **The panel's line and leg index come from C++:** a leg to fly's detail has `leg` and `shipsText` ("Parked at
+    KBOI:", "" with no ships).
+  - **The list's ship links** use a `MouseArea` so a click doesn't also select the row. A leg row that lists ships is
+    taller (`journeyLegShipsRowHeight`, 70).
+  - **`RouteMap` fits a journey with a `QGeoRectangle`** over longitudes unwrapped along the loop, not
+    `QtPositioning.path`, so a loop across the antimeridian is framed across it.
+  - **`ConfirmDialog`:** any close other than the red button (Keep it, Esc) is keeping it. Journey page opens and
+    closes it from `confirmingDelete`.
+  - **The release build's `tests/no_crash_dialogs.cpp`** warned (C4189: the CRT calls vanish in release); its loop
+    variable is `[[maybe_unused]]`.
+- Why: small calls needed to build the plan or to fix the review's findings; each is cheap to change.
+

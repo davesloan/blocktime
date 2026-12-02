@@ -340,6 +340,32 @@ asked and kept.
 - **Red buttons:** every Cancel and Delete, and Return airplane, in `Theme.bad`. Delete asks in a popup ("Delete Around
   the World?" with what stays), its buttons Keep it and a red Delete; Cancel flight's question uses the same popup.
 
+## As built in 19d (0.29.0, D-316, D-317, D-318)
+
+- **Starting on a chosen leg** (`journey_store.*`): `canStartAtLeg(j, i, icao)` is true while nothing is flown or
+  planned, for a leg that starts a chain at the ship's airport. `nextLegPlan(..., chosenLeg)` plans that leg instead
+  of the derived one, and planning (`journeyLegRefusal`) accepts it under the same rule. With nothing flown, a planned
+  leg is the journey's next leg (`deriveState`), so the form's reopen check and Live's line follow it.
+- **Great circles** (`geo.h`, `greatCirclePoints`): points by spherical interpolation, longitudes in [−180, 180].
+- **New Journey** (`NewJourneyModel`): `loopClosed` hides the add row; `reverseLegs()` (while `canReverse`: closed and
+  nothing locked); `cloneFrom(id)` starts from `clear()` (blank name, offered starting number) and copies the layout,
+  start, legs, connecting flags and skipped digits. Save Airport (the add row only, takes no focus) and Reverse Legs
+  (beside the totals) on the form; Clone This Journey under each card's pill.
+- **A journey's page** (`JourneyPageModel`): each leg to fly's `ships` ({airplaneId, text, clickable}), in the list
+  as links under its sub line (rows with ships are taller) and in its panel as "Parked at KBOI:" with a button per
+  ship (filled when clickable). `flyLeg(leg, ship)` starts (planned) or resumes (paused) with that ship, or does
+  nothing (flying), then `flyRequested` opens `DispatchModel::openForJourneyLeg(ship, leg)`. It refuses before
+  writing while another flight is planned. A flying journey's own ship stays clickable on any chain start at its
+  airport while nothing is flown or planned, so closing the form and clicking again works; a paused journey's
+  connecting next leg lists idle ships too (D-318). `routeLegs` gives
+  `RouteMap` the legs on the tiles: flown legs a line (a point per 50 nm), legs to fly gray dots (about 300 for the
+  whole loop, 41 for one leg). `RouteMap` fits them with longitudes unwrapped along the loop, so a loop across the
+  antimeridian is framed across it.
+- **The sidebar** emits `navClicked` on every click; Journeys calls `JourneysPage.showList()`.
+- **Red:** `SecondaryButton`'s `tone: Theme.bad` on every Cancel and Delete; `DangerButton.qml` (filled red) and
+  `ConfirmDialog.qml` (question, detail, Keep it, the red button; Esc keeps) for Delete on a journey's page and
+  Cancel flight on Your Flight.
+
 ## Left to the builder
 
 Table and column names, the migration, the models' shapes, the exact fold rule for flown legs, the mini maps'
