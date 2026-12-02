@@ -202,4 +202,6 @@ TEST_F(AirlineSessionTest, JourneysFromTheDatabase) {  // D-307
         " SELECT 'Around the World', layout_id, 1, 1200, '2026-12-01T10:00:00Z' FROM layout LIMIT 1"));
     ASSERT_EQ(session.journeys().size(), 1u);
     EXPECT_EQ(session.journeys()[0].name, "Around the World");
+    EXPECT_TRUE(session.journeyMeasurements(session.journeys()[0].id).empty()) << "nothing flown";
+    EXPECT_TRUE(session.journeyMeasurements(999).empty()) << "no such journey";
 }

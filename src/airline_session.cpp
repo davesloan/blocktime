@@ -100,6 +100,14 @@ Logbook AirlineSession::logbook() {
 
 std::vector<JourneyView> AirlineSession::journeys() { return db_ ? listJourneys(*db_) : std::vector<JourneyView>{}; }
 
+std::vector<LegMeasurement> AirlineSession::journeyMeasurements(std::int64_t journeyId) {
+    if (!db_) return {};
+    const auto journey = loadJourney(*db_, journeyId);
+    if (!journey) return {};
+    const CatalogType* type = catalog().type(journey->typeCode);
+    return measureJourney(*db_, *journey, type ? type->groundMin : GroundMinutes{});
+}
+
 std::string AirlineSession::airlineName() const { return config_ ? config_->identity.name : std::string(); }
 
 std::string AirlineSession::airlineIcao() const { return config_ ? config_->identity.icaoCode : std::string(); }
