@@ -300,7 +300,8 @@ its own plan in `docs/plans/` first.
    its saved configuration; airplanes named "Ship N (layout)" by their id; no registrations or tail numbers; the
    layout owns seats, holds, weights and limits; 737-800 Premium and Economy; the 737-600 removed. **Done** (0.25.0,
    2026-12-01).
-9. **Milestone 19 — Journeys** (`docs/journeys.md`, D-307, D-308), without the Flight Board. A journey is a rotation in
+9. **Milestone 19 — Journeys** (`docs/journeys.md`, D-307, D-308), without the Flight Board. **Built and closed**
+   (0.28.0, 2026-12-02). A journey is a rotation in
    the making: a loop in one layout, planned in full, flown by Dave at full load so every leg is measured, then
    (later) assignable as a rotation. Connecting legs for fuel stops, generated flight numbers. Three milestones, one
    after another, each in its own session:

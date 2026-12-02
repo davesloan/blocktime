@@ -65,7 +65,9 @@ and Live's journey line.
 - A flown leg's money Profit row sits just below the panel's fold at 1080 p (it scrolls); a 170 px map lost the track.
 - `%LOCALAPPDATA%` holds ~80 old `BlockTime-scratch-*` folders from earlier runs.
 
-**Decisions for Dave:** D-315 (Proposed), Claude's calls while building: reuse the planned flight's journey fields for
+**Dave's answers (2026-12-02):** D-315 approved; milestone 19c (and with it milestone 19) closed.
+
+**Decisions confirmed:** D-315, Claude's calls while building: reuse the planned flight's journey fields for
 Live's line; a connecting leg's preview looks up its chain for the flown load; buttons on a row under the tiles; the
 fold row unfolds on click; a flown leg's date is local block in; the page re-reads on settle, save and when Journeys
 is shown; the demo prefers a ship with a SimBrief profile; page-model tests in their own file; the no-dialog test file.
