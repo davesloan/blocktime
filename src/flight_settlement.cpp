@@ -24,6 +24,7 @@
 #include "flight_logs.h"
 #include "flight_track.h"
 #include "gsx_timeline.h"
+#include "journey_store.h"
 #include "telemetry_json.h"
 
 namespace blocktime {
@@ -310,6 +311,11 @@ std::optional<SettledFlight> settleFlight(db::Database& db, const PlannedFlightV
     move.bind(2, static_cast<std::int64_t>(flown.fuelInLb));
     move.bind(3, airplaneId);
     if (!move.run()) return fail(move.error());
+    // A journey leg (D-307): linked to its leg, or the journey paused by a diversion. Before the planned flight's
+    // deletion takes its planned_flight_journey_leg row with it.
+    if (!linkSettledLeg(db, planned.id, flightId, settled.arrivalIcao, settled.diverted, &settled.journeyNote, &message)) {
+        return fail(message);
+    }
     if (!db.exec("DELETE FROM planned_flight WHERE planned_flight_id = " + std::to_string(planned.id), &message)) {
         return fail(message);
     }

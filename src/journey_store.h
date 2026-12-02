@@ -99,4 +99,11 @@ std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane
 // "1205 is a journey leg's flight number (Around the World)."
 std::string journeyNumberClash(db::Database& db, std::string_view flightNumber);
 
+// Settling a planned flight (in settleFlight's transaction, before the planned flight is deleted). A journey leg's
+// flight is linked to its leg, and the ship is released when that was the last leg; a diverted one links nothing and
+// pauses the journey (D-307). `note` gets the settle notice's line, "" when the flight wasn't a journey leg. False
+// (with `error`) if a write failed: the caller rolls back.
+bool linkSettledLeg(db::Database& db, std::int64_t plannedFlightId, std::int64_t flightId, std::string_view arrivalIcao,
+                    bool diverted, std::string* note, std::string* error);
+
 }  // namespace blocktime

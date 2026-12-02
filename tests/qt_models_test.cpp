@@ -937,6 +937,25 @@ TEST_F(YourFlightRig, SettlesOnBlockIn) {
     EXPECT_EQ(m->notice(), "");
 }
 
+// D-307: settling a journey leg says so where settle notices go, until the next block out.
+TEST_F(YourFlightRig, SettledJourneyLegNotice) {
+    const std::int64_t journey = test::createTestJourney(db_);
+    const std::int64_t leg = loadJourney(db_, journey)->legs[0].id;  // KBFI–KSAN, like the rig's planned flight
+    ASSERT_TRUE(db_.exec(std::format("UPDATE journey SET airplane_id = 1 WHERE journey_id = {}", journey)));
+    ASSERT_TRUE(db_.exec(std::format("INSERT INTO planned_flight_journey_leg VALUES ({}, {})", plannedId_, leg)));
+    auto m = model();
+    write({liveOut(plannedId_)});
+    BlockOut out;
+    out.flightId = kLiveOut;
+    bridge_.applyBlockEvent(out);
+    write({liveIn()}, true);
+    BlockIn in;
+    in.flightId = kLiveOut;
+    bridge_.applyBlockEvent(in);
+    EXPECT_EQ(m->stageText(), "summary");
+    EXPECT_EQ(m->notice(), "Around the World: leg 1 of 4 flown.");
+}
+
 TEST_F(YourFlightRig, SettlesAtStartup) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();

@@ -61,6 +61,8 @@ struct SettledFlight {
     Preview money;          // the posted lines and their total
     // Why the flight settled without its debrief measurements ("" if it has them, or had no lines): for errors.log.
     std::string debriefError;
+    // A journey leg's line for the settle notice (D-307): "J: leg N of M flown.", "J is complete." or why it paused.
+    std::string journeyNote;
 };
 
 // One transaction: the flight with its cabins, plan, phases and services; its debrief measurements (D-160, measured

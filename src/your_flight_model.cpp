@@ -105,6 +105,7 @@ void YourFlightModel::settle(bool blockInSeen) {
     summaryPlannedFlightId_ = flight_ ? flight_->id : 0;
     reload();
     summaryFlightId_ = q(outcome.settled->logFlightId);  // after reload(), which clears it only while a flight is planned
+    notice_ = q(outcome.settled->journeyNote);  // a journey leg's line (D-307), until the next block out
     emit changed();
     emit settled(summaryFlightId_);
 }

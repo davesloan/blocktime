@@ -511,6 +511,56 @@ std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane
     return plan;
 }
 
+bool linkSettledLeg(db::Database& db, std::int64_t plannedFlightId, std::int64_t flightId, std::string_view arrivalIcao,
+                    bool diverted, std::string* note, std::string* error) {
+    if (note) note->clear();
+    db::Statement find(db, "SELECT l.journey_leg_id, l.journey_id FROM planned_flight_journey_leg p"
+                           " JOIN journey_leg l ON l.journey_leg_id = p.journey_leg_id WHERE p.planned_flight_id = ?");
+    find.bind(1, plannedFlightId);
+    if (!find.next()) return true;  // a free flight
+    const std::int64_t legId = find.integer(0), journeyId = find.integer(1);
+    const auto fail = [&](std::string message) {
+        if (error) *error = std::move(message);
+        return false;
+    };
+    const auto release = [&] {
+        db::Statement q(db, "UPDATE journey SET airplane_id = NULL WHERE journey_id = ?");
+        q.bind(1, journeyId);
+        return q.run() ? std::string() : q.error();
+    };
+    if (diverted) {
+        if (const std::string e = release(); !e.empty()) return fail(e);
+        const auto j = loadJourney(db, journeyId);
+        if (!j) return fail("the journey wasn't found");
+        std::string from;
+        for (const JourneyLegView& leg : j->legs) {
+            if (leg.id == legId) from = leg.originIcao;
+        }
+        if (note) {
+            *note = std::format("{} is paused: the flight diverted to {}. Fly a {} to {} to resume.", j->name,
+                                arrivalIcao, j->layoutName, from);
+        }
+        return true;
+    }
+    db::Statement link(db, "INSERT INTO journey_leg_flight (journey_leg_id, flight_id) VALUES (?, ?)");
+    link.bind(1, legId);
+    link.bind(2, flightId);
+    if (!link.run()) return fail(link.error());
+    const auto j = loadJourney(db, journeyId);
+    if (!j) return fail("the journey wasn't found");
+    if (j->legsFlown() == static_cast<int>(j->legs.size())) {
+        if (const std::string e = release(); !e.empty()) return fail(e);
+        if (note) *note = j->name + " is complete.";
+        return true;
+    }
+    if (note) {
+        for (const JourneyLegView& leg : j->legs) {
+            if (leg.id == legId) *note = std::format("{}: leg {} of {} flown.", j->name, leg.seq, j->legs.size());
+        }
+    }
+    return true;
+}
+
 std::string journeyNumberClash(db::Database& db, std::string_view flightNumber) {
     db::Statement q(db, "SELECT j.name FROM journey_leg l JOIN journey j USING (journey_id) WHERE l.flight_number = ?");
     q.bind(1, flightNumber);
