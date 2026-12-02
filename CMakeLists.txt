@@ -373,6 +373,8 @@ set(BLOCKTIME_QML_FILES
   qml/TextInputField.qml
   qml/MoneyLines.qml
   qml/CloseFlightDialog.qml
+  qml/ConfirmDialog.qml
+  qml/DangerButton.qml
   qml/NotRecordingBanner.qml
   qml/FlightSummary.qml
   qml/ReplayWindow.qml

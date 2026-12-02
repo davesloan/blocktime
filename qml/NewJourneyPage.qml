@@ -66,6 +66,7 @@ Item {
 
                 SecondaryButton {
                     text: "Cancel"
+                    tone: Theme.bad
                     onClicked: page.back()
                 }
             }

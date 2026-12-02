@@ -333,6 +333,7 @@ Item {
 
                         SecondaryButton {
                             text: "Cancel"
+                            tone: Theme.bad
                             onClicked: {
                                 page.model.cancelReread();
                                 page.panel = 0;

@@ -32,6 +32,22 @@ Item {
         target: page.model
 
         function onFlyRequested(airplaneId, legIndex) { page.flyLeg(airplaneId, legIndex); }
+
+        // Delete asks in a popup (D-316).
+        function onChanged() {
+            if (page.model.confirmingDelete && !deleteDialog.opened) deleteDialog.open();
+            else if (!page.model.confirmingDelete && deleteDialog.opened) deleteDialog.close();
+        }
+    }
+
+    ConfirmDialog {
+        id: deleteDialog
+
+        question: page.model.deleteQuestion
+        detail: page.model.deleteText
+        confirmText: "Delete"
+        onConfirmed: page.model.confirmDelete()
+        onKept: page.model.cancelDelete()
     }
 
     readonly property string journeyState: page.model.journeyState
@@ -196,6 +212,7 @@ Item {
             SecondaryButton {
                 visible: !page.model.choosing && !page.model.confirmingDelete && page.model.canDelete
                 text: "Delete"
+                tone: Theme.bad
                 onClicked: page.model.askDelete()
             }
 
@@ -230,41 +247,10 @@ Item {
             SecondaryButton {
                 visible: page.model.choosing
                 text: "Cancel"
+                tone: Theme.bad
                 onClicked: page.model.cancelChoice()
             }
 
-            // Delete asks first.
-            ColumnLayout {
-                visible: page.model.confirmingDelete
-                spacing: Theme.gap2
-
-                Text {
-                    text: page.model.deleteQuestion
-                    color: Theme.textPrimary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeBody
-                    font.weight: Font.DemiBold
-                }
-
-                Text {
-                    text: page.model.deleteText
-                    color: Theme.textSecondary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeFeed
-                }
-            }
-
-            SecondaryButton {
-                visible: page.model.confirmingDelete
-                text: "Cancel"
-                onClicked: page.model.cancelDelete()
-            }
-
-            PrimaryButton {
-                visible: page.model.confirmingDelete
-                text: "Delete"
-                onClicked: page.model.confirmDelete()
-            }
         }
 
         Text {

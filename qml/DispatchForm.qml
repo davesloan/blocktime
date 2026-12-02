@@ -241,6 +241,7 @@ Rectangle {
 
                 SecondaryButton {
                     text: "Cancel"
+                    tone: Theme.bad
                     onClicked: form.model.closeForm()
                 }
 
