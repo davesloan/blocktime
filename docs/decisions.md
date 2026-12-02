@@ -5269,7 +5269,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-312 — Milestone 19b's plan: one draft check, numbering in flying order when editing
 - Date: 2026-12-02
-- Status: Proposed
+- Status: Accepted (approved by Dave, 2026-12-02)
 - Decided by: Claude
 - Area: app, data
 - Decision: Plan `docs/plans/2026-12-02-milestone-19b-journeys-list-and-new-journey.md`. One core check

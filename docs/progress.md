@@ -34,7 +34,7 @@ Newest entries at the top. Add an entry at the end of every working session.
 - Claude's calls in the plan: D-312 (Proposed): editing renumbers unflown legs in flying order; what's fixed once a
   leg is flown; names unique ignoring case; mini maps without tiles.
 
-**Waiting on Dave:** approve the plan and D-312.
+**Dave's answers:** the plan and D-312 approved (2026-12-02).
 
 **Next step:** a new session (D-121) builds 19b from the plan.
 
