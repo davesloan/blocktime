@@ -45,7 +45,9 @@ Newest entries at the top. Add an entry at the end of every working session.
   - A shared ConfirmDialog with "Keep it" and a red button.
   - Return airplane keeps its in-place question.
 
-**Next step:** Dave reviews D-317. Then a new session (D-121) builds 19d from the plan.
+**Dave's answers (2026-12-02):** D-317 approved.
+
+**Next step:** a new session (D-121) builds 19d from the plan.
 
 ## 2026-12-02 — Milestone 19c built: a journey's page (0.28.0)
 

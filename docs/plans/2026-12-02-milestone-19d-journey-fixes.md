@@ -19,9 +19,9 @@ only displays. Every rule is in C++ with a test.
 (CARTO Dark Matter tiles, D-059).
 
 **Spec:** `docs/journeys.md` ("Milestone 19d", and "Lifecycle" for the rules it keeps); D-316 (Dave's), D-317
-(Claude's calls in this plan, Proposed), D-307 to D-315 in `docs/decisions.md`.
+(Claude's calls in this plan, approved by Dave), D-307 to D-315 in `docs/decisions.md`.
 
-## Findings and Claude's calls (D-317, Proposed)
+## Findings and Claude's calls (D-317, approved by Dave on 2026-12-02)
 
 **Dave's answers (2026-12-02):** free flights are never journey legs, and legs are flown in loop order (both stand).
 Return airplane is red too. Every proposal from the brainstorm was approved: the sidebar, Clone, Save Airport, the

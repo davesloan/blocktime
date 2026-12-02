@@ -5394,7 +5394,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-317 — Milestone 19d's plan: Claude's calls
 - Date: 2026-12-02
-- Status: Proposed
+- Status: Accepted (approved by Dave, 2026-12-02)
 - Decided by: Claude
 - Area: app, data
 - Decision: Plan `docs/plans/2026-12-02-milestone-19d-journey-fixes.md`. No migration; version 0.29.0.
