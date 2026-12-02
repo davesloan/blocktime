@@ -8,7 +8,12 @@
 #include <format>
 #include <optional>
 
+#include "flight_settlement.h"
 #include "journey_store.h"
+#include "loads.h"
+#include "planned_flight.h"
+#include "pricing.h"
+#include "rates.h"
 
 namespace blocktime {
 
@@ -27,33 +32,110 @@ std::optional<std::int64_t> create(db::Database& db, NewJourney j, std::string* 
     return std::nullopt;
 }
 
-// A settled flight of the leg, as settling writes its main row (demo only: no cabins, phases or money). Its id.
+using Clock = std::chrono::system_clock;
+
+bool run(db::Statement& q, std::string* error) {
+    if (q.run()) return true;
+    if (error) *error = q.error();
+    return false;
+}
+
+// A made-up settled flight of the leg (demo only), as settling writes it: the row at full load with its cabins, the
+// phases from taxi out to arrived, the GSX services before block out (catering left out with `noCatering`) and the
+// deboarding after block in, and the money priced at full load with the fuel added and posted at block in. Its id.
 std::optional<std::int64_t> insertFlight(db::Database& db, std::int64_t airplaneId, const JourneyLegView& leg,
-                                         const std::string& blockOut, const std::string& blockIn, std::string* error) {
+                                         Clock::time_point out, Clock::time_point in, std::string* error,
+                                         bool noCatering = false) {
+    using std::chrono::minutes;
+    const auto airplane = loadFlightAirplane(db, airplaneId);
+    const LoadRoll loads = airplane ? fullLoads(airplane->cabins, airplane->holds, airplane->limits,
+                                                FlightKind::Passenger)
+                                    : LoadRoll{};
+    const int fuelOut = 20000, fuelIn = 9400, fuelAdded = fuelOut - 9400;
     db::Statement q(db, "INSERT INTO flight (log_flight_id, airplane_id, flight_number, kind, origin_airport_id,"
                         " planned_destination_airport_id, arrival_airport_id, cargo_lb, fuel_price_cents_per_100lb,"
                         " planned_at, block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb)"
-                        " SELECT ?, ?, ?, 'passenger', o.airport_id, d.airport_id, d.airport_id, 6000, 4100, ?, ?, ?, 0,"
-                        " 20000, 9400 FROM airport o, airport d WHERE o.icao_code = ? AND d.icao_code = ?");
+                        " SELECT ?, ?, ?, 'passenger', o.airport_id, d.airport_id, d.airport_id, ?, 4100, ?, ?, ?, ?,"
+                        " ?, ? FROM airport o, airport d WHERE o.icao_code = ? AND d.icao_code = ?");
     q.bind(1, "demo-journey-" + leg.flightNumber);
     q.bind(2, airplaneId);
     q.bind(3, leg.flightNumber);
-    q.bind(4, blockOut);
-    q.bind(5, blockOut);
-    q.bind(6, blockIn);
-    q.bind(7, leg.originIcao);
-    q.bind(8, leg.destinationIcao);
-    if (!q.run()) {
-        if (error) *error = q.error();
-        return std::nullopt;
-    }
+    q.bind(4, static_cast<std::int64_t>(loads.cargoLb));
+    q.bind(5, instant(out - minutes(90)));
+    q.bind(6, instant(out));
+    q.bind(7, instant(in));
+    q.bind(8, static_cast<std::int64_t>(fuelIn));
+    q.bind(9, static_cast<std::int64_t>(fuelOut));
+    q.bind(10, static_cast<std::int64_t>(fuelIn));
+    q.bind(11, leg.originIcao);
+    q.bind(12, leg.destinationIcao);
+    if (!run(q, error)) return std::nullopt;
     const std::int64_t id = db.lastInsertRowId();
     db::Statement link(db, "INSERT INTO journey_leg_flight (journey_leg_id, flight_id) VALUES (?, ?)");
     link.bind(1, leg.id);
     link.bind(2, id);
-    if (!link.run()) {
-        if (error) *error = link.error();
-        return std::nullopt;
+    if (!run(link, error)) return std::nullopt;
+
+    db::Statement cabin(db, "INSERT INTO flight_cabin (flight_id, cabin_class, passengers) VALUES (?, ?, ?)");
+    for (const CabinLoad& c : loads.cabins) {
+        cabin.reset();
+        cabin.bind(1, id);
+        cabin.bind(2, c.cabinClass);
+        cabin.bind(3, static_cast<std::int64_t>(c.passengers));
+        if (!run(cabin, error)) return std::nullopt;
+    }
+
+    const struct {
+        const char* phase;
+        Clock::time_point at;
+    } phases[] = {{"taxi_out", out + minutes(4)}, {"takeoff", out + minutes(18)}, {"landing", in - minutes(14)},
+                  {"taxi_in", in - minutes(13)}, {"arrived", in}};
+    db::Statement phase(db, "INSERT INTO flight_phase (flight_id, seq, phase, started_at) VALUES (?, ?, ?, ?)");
+    int seq = 0;
+    for (const auto& p : phases) {
+        phase.reset();
+        phase.bind(1, id);
+        phase.bind(2, static_cast<std::int64_t>(seq++));
+        phase.bind(3, p.phase);
+        phase.bind(4, instant(p.at));
+        if (!run(phase, error)) return std::nullopt;
+    }
+
+    const struct {
+        const char* service;
+        Clock::time_point from, to;
+    } services[] = {{"catering", out - minutes(50), out - minutes(31)},
+                    {"refuelling", out - minutes(45), out - minutes(24)},
+                    {"boarding", out - minutes(35), out - minutes(8)},
+                    {"deboarding", in + minutes(3), in + minutes(17)}};
+    db::Statement service(db, "INSERT INTO flight_service (flight_id, service, started_at, ended_at)"
+                              " VALUES (?, ?, ?, ?)");
+    for (const auto& sv : services) {
+        if (noCatering && std::string_view(sv.service) == "catering") continue;
+        service.reset();
+        service.bind(1, id);
+        service.bind(2, sv.service);
+        service.bind(3, instant(sv.from));
+        service.bind(4, instant(sv.to));
+        if (!run(service, error)) return std::nullopt;
+    }
+
+    if (airplane) {
+        PriceInput price;
+        price.kind = FlightKind::Passenger;
+        price.family = airplane->family;
+        price.role = airplane->role;
+        for (const Cabin& c : airplane->cabins) price.seatsInstalled += c.seats;
+        price.cabins = loads.cabins;
+        price.cargoLb = loads.cargoLb;
+        price.distanceNm = leg.distanceNm;
+        price.cruiseSpeedKt = airplane->cruiseSpeedKt;
+        price.actualBlockHours = std::chrono::duration<double, std::ratio<3600>>(in - out).count();
+        price.mlwLb = airplane->limits.mlwLb;
+        price.fuelAddedLb = fuelAdded;
+        price.fuelPriceCentsPer100Lb = Rates{}.fuelPer100Lb;
+        price.leaseCentsPerHour = airplane->hourlyLeaseCents;
+        if (!postFlightLines(db, id, instant(in), pricePreview(price, Rates{}), error)) return std::nullopt;
     }
     return id;
 }
@@ -90,8 +172,9 @@ bool seedDemoJourneys(db::Database& db, std::string* error) {
     const auto journey = loadJourney(db, *atlanticId);
     if (!journey) return fail("the demo journey wasn't found");
     using std::chrono::hours;
-    if (!insertFlight(db, airplaneId, journey->legs[0], instant(now - hours(30)), instant(now - hours(24)), error) ||
-        !insertFlight(db, airplaneId, journey->legs[1], instant(now - hours(22)), instant(now - hours(18)), error)) {
+    // Leg 2's catering wasn't recorded, so the page shows it ESTIMATED.
+    if (!insertFlight(db, airplaneId, journey->legs[0], now - hours(30), now - hours(24), error) ||
+        !insertFlight(db, airplaneId, journey->legs[1], now - hours(22), now - hours(18), error, true)) {
         return false;
     }
     db::Statement move(db, "UPDATE airplane SET fuel_on_board_lb = 9400, location_airport_id = (SELECT airport_id FROM"
@@ -118,7 +201,7 @@ bool seedDemoJourneys(db::Database& db, std::string* error) {
     if (!rockiesId) return false;
     const auto paused = loadJourney(db, *rockiesId);
     if (!paused) return fail("the demo journey wasn't found");
-    if (!insertFlight(db, airplaneId, paused->legs[0], instant(now - hours(100)), instant(now - hours(98)), error)) {
+    if (!insertFlight(db, airplaneId, paused->legs[0], now - hours(100), now - hours(98), error)) {
         return false;
     }
 
@@ -136,7 +219,7 @@ bool seedDemoJourneys(db::Database& db, std::string* error) {
     for (std::size_t i = 0; i < complete->legs.size(); ++i) {
         const auto out = now - hours(230 - 20 * static_cast<int>(i));
         const auto in = out + std::chrono::minutes(static_cast<int>(complete->legs[i].distanceNm / 7.3) + 30);
-        if (!insertFlight(db, airplaneId, complete->legs[i], instant(out), instant(in), error)) return false;
+        if (!insertFlight(db, airplaneId, complete->legs[i], out, in, error)) return false;
     }
     return true;
 }

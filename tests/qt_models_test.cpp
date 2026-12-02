@@ -40,6 +40,8 @@
 #include "aircraft_model.h"
 #include "fleet_model.h"
 #include "demo_journeys.h"
+#include "journey_page.h"
+#include "catalog.h"
 #include "journey_draft.h"
 #include "journey_list_model.h"
 #include "new_journey_model.h"
@@ -532,6 +534,37 @@ TEST(JourneyListModel, EmptyAndCount) {
     EXPECT_GE(m.count(), 2);
     EXPECT_EQ(m.emptyText(), "");
     EXPECT_EQ(m.rowCount(), m.count());
+}
+
+// 19c (D-314): the demo's flown legs have phases, services and money, so --demo shows a real journey page.
+TEST(DemoJourneys, FlownLegsMeasured) {
+    db::Database db = test::testAirline();
+    test::addJourneyAirports(db);
+    std::string error;
+    ASSERT_TRUE(seedDemoJourneys(db, &error)) << error;
+    std::optional<std::int64_t> atlantic;
+    for (const JourneyView& j : listJourneys(db)) {
+        if (j.name == "Demo North Atlantic") atlantic = j.id;
+    }
+    ASSERT_TRUE(atlantic.has_value());
+    const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
+    const auto f = journeyPageFacts(db, catalog, Rates{}, *atlantic);
+    ASSERT_TRUE(f.has_value());
+    ASSERT_TRUE(f->flown[0].has_value());
+    ASSERT_TRUE(f->flown[1].has_value());
+    const LegMeasurement& one = f->flown[0]->measured;
+    EXPECT_GT(one.blockS, 0);
+    EXPECT_GT(one.taxiOutS, 0);
+    EXPECT_GT(one.airborneS, 0);
+    EXPECT_NE(f->flown[0]->flight.totalCents, 0);
+    EXPECT_FALSE(f->flown[0]->flight.income.empty());
+    for (const auto* lines : {&f->flown[0]->flight.income, &f->flown[0]->flight.costs}) {
+        for (const MoneyLine& l : *lines) EXPECT_EQ(l.cents % 500, 0) << l.category;
+    }
+    const LegMeasurement& two = f->flown[1]->measured;
+    EXPECT_TRUE(two.catering.estimated);
+    EXPECT_FALSE(two.refuelling.estimated);
+    EXPECT_FALSE(one.catering.estimated);
 }
 
 namespace {
