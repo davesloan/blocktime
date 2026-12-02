@@ -234,6 +234,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/journey_edit_test.cpp
     tests/journey_measure_test.cpp
     tests/journey_page_test.cpp
+    tests/no_crash_dialogs.cpp
     tests/journey_rules_test.cpp
     tests/journey_settle_test.cpp
     tests/journey_store_test.cpp
@@ -487,6 +488,7 @@ add_dependencies(blocktime-airframe blocktime-app)
 if(BLOCKTIME_BUILD_TESTS)
   qt_add_executable(blocktime-qt-tests
     tests/journey_page_model_test.cpp
+    tests/no_crash_dialogs.cpp
     tests/qt_models_test.cpp
     src/event_feed_model.h src/event_feed_model.cpp
     src/recorder_bridge.h src/recorder_bridge.cpp
