@@ -300,8 +300,8 @@ its own plan in `docs/plans/` first.
    its saved configuration; airplanes named "Ship N (layout)" by their id; no registrations or tail numbers; the
    layout owns seats, holds, weights and limits; 737-800 Premium and Economy; the 737-600 removed. **Done** (0.25.0,
    2026-12-01).
-9. **Milestone 19 — Journeys** (`docs/journeys.md`, D-307, D-308), without the Flight Board. **Built and closed**
-   (0.28.0, 2026-12-02). A journey is a rotation in
+9. **Milestone 19 — Journeys** (`docs/journeys.md`, D-307, D-308), without the Flight Board. **19a–19c built and closed**
+   (0.28.0, 2026-12-02); 19d planned. A journey is a rotation in
    the making: a loop in one layout, planned in full, flown by Dave at full load so every leg is measured, then
    (later) assignable as a rotation. Connecting legs for fuel stops, generated flight numbers. Three milestones, one
    after another, each in its own session:
@@ -314,6 +314,11 @@ its own plan in `docs/plans/` first.
    - **19c — A journey's page** (plan `docs/plans/2026-12-02-milestone-19c-journey-page.md`, D-314). **Done**
      (0.28.0, 2026-12-02, D-315): the page from a card, its buttons, the leg list and panel, and the journey line in
      Live's header. Milestone 19 is built; its first real journey flight is still to fly.
+   - **19d — Fixes and conveniences** (`docs/journeys.md` "Milestone 19d", D-316, D-317; plan
+     `docs/plans/2026-12-02-milestone-19d-journey-fixes.md`, version 0.29.0): Journeys in the sidebar always shows the
+     list; Clone This Journey; Save Airport, a closed loop without the add row, Reverse Legs; the whole journey and a
+     leg to fly on the dark tiles; the ships parked at each leg's origin, clickable to fly it; red Cancel and Delete
+     buttons and a Delete popup. Free flights stay free and legs stay in order (D-316). **Planned.**
 10. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
    settings screen and the MCP server for Claude (D-186), timing open.
 

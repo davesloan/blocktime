@@ -5318,7 +5318,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-314 — Milestone 19c's plan: a journey's page
 - Date: 2026-12-02
-- Status: Accepted (Dave, 2026-12-02, with two changes: gates at both ends; a journey line in Live's header)
+- Status: Accepted (Dave, 2026-12-02, with two changes: gates at both ends; a journey line in Live's header); its in-place Delete question superseded by D-316
 - Decided by: Claude, changed and approved by Dave
 - Area: app
 - Decision: Plan `docs/plans/2026-12-02-milestone-19c-journey-page.md`. A core read (`journey_page.h`) gathers a
@@ -5363,3 +5363,64 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   - **Both test programs link `tests/no_crash_dialogs.cpp`** (Dave asked): a failed assert in a debug test prints to
     stderr and fails, instead of the debug runtime's Abort / Retry / Ignore dialog blocking ctest.
 - Why: small calls needed to build the plan; each is cheap to change.
+
+## D-316 — Milestone 19d: journey fixes and conveniences; free flights stay free, legs in order
+- Date: 2026-12-02
+- Status: Accepted
+- Decided by: Dave (Claude's proposals approved in conversation)
+- Area: design, app
+- Decision: Milestone 19d (`docs/journeys.md`, "Milestone 19d"). **Free flights are never journey legs**, and **legs
+  are flown in loop order** (D-307, D-309 stand; Dave asked for Claude's opinion and kept them). The changes:
+  - Clicking **Journeys** in the sidebar always shows the list (closing a journey's page or the form; an unsaved form
+    is dropped, as Cancel drops it).
+  - **Clone This Journey** on each card opens New Journey with the journey's layout, start, legs, connecting legs and
+    skipped digits; the name is blank and the starting number is the one New Journey offers (numbers are unique).
+    The loop is already closed.
+  - New Journey: a **Save Airport** button beside the next airport's field (Enter still works); once the loop is
+    closed the add-a-leg row and Close the Loop are hidden, and they come back when the last leg no longer ends at
+    the start; **Reverse Legs** (loop closed) flies the loop the other way from the same start, connecting chains kept
+    (KBOS → CYYR → BIKF → EIDW becomes EIDW → BIKF → CYYR → KBOS).
+  - A journey's page: the **whole journey's map on the dark tiles**; an **unflown leg shows a map** with a dotted gray
+    great-circle line on the tiles; each unflown leg lists the **eligible ships** parked at its origin, in the list
+    and in its panel, and a ship that can fly that leg now is clickable: it starts (or resumes, or continues) the
+    journey and opens Your Flight's form for that leg.
+  - **Cancel and Delete buttons are red** everywhere, Return airplane too; **Delete asks in a popup**. Supersedes
+    D-314's in-place Delete question.
+- Why: Dave, after using 19c: fewer steps from a journey to a flight, cloning a loop instead of retyping it, and
+  destructive buttons that look it. Counting free flights would rarely work (free flights are rarely full and fly
+  under the ship's own number) and out-of-order legs would undo the one-ship, next-leg model for little gain.
+- Alternatives considered: free flights counted as legs ("Apply Free Flights to Journey"); legs flown in any order
+  (a journey as a checklist, ships attached per leg); tiles behind the list cards' mini maps (D-312 stands).
+
+## D-317 — Milestone 19d's plan: Claude's calls
+- Date: 2026-12-02
+- Status: Proposed
+- Decided by: Claude
+- Area: app, data
+- Decision: Plan `docs/plans/2026-12-02-milestone-19d-journey-fixes.md`. No migration; version 0.29.0.
+  - **Starting on a clicked leg:** with nothing flown, a planned leg is the journey's next leg; Continue Journey's
+    plan (`nextLegPlan`) and planning (`createPlannedFlight`) accept a chosen leg that starts a chain at the ship's
+    airport while nothing is flown or planned. So clicking a ship on leg 4 of KSAN–KSLC–KABQ–KSLC–KSAN starts at leg
+    4, not leg 2. If the form is closed without dispatching, the ship stays on the journey and its next leg falls back
+    to the first chain start at its airport (as Start does today).
+  - **Which ships a leg lists:** ships of the layout in the fleet, delivered, parked at the leg's origin, either on no
+    journey with no planned flight, or the journey's own ship; a connecting leg lists only the journey's own ship;
+    flown legs list none. **Clickable:** planned journey, any leg that isn't connecting, idle ships; paused, the next
+    leg, idle ships; flying, the next leg, its own ship, while the leg isn't planned. Others show dimmed.
+  - **A click does it all:** start / resume / continue, then the dispatch form for that leg. The Start and Resume
+    buttons keep attaching only (D-314).
+  - **Maps:** `RouteMap` gains journey legs: flown legs a solid line in the journey colour, unflown legs dots in
+    gray, along great circles worked out in C++ (`greatCirclePoints`, `geo.h`). With no CARTO key the whole journey
+    keeps the LoopMap and an unflown leg shows the no-key line. Card mini maps stay tile-less (D-312).
+  - **Reverse Legs** is offered only when no leg is locked (nothing flown or planned). Reversed leg k (k ≥ 2) is
+    connecting when old leg n − k + 2 was.
+  - **Save Airport** sits on the add-a-leg row only (the other rows apply on leaving the field) and takes no focus, so
+    a click can't apply the code twice.
+  - **Red:** `SecondaryButton`'s `tone: Theme.bad` for every Cancel and Delete; a new `DangerButton` (filled
+    `Theme.bad`) for the confirming button in a popup; one `ConfirmDialog.qml` for Delete and Cancel flight; the
+    other popup button reads "Keep it" (not a red Cancel next to a red Delete). Return airplane keeps its in-place
+    question (it's not a Delete), already red.
+  - **The sidebar** emits `navClicked(index)` on every click, even on the page already shown.
+- Why: each is the smallest change that does what D-316 asks without a migration.
+- Alternatives considered: a stored start leg (a migration); a dashed `MapPolyline` (Qt Location has no dashes);
+  projecting a `Shape` over the map (breaks at the antimeridian); Save Airport on every row.

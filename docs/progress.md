@@ -22,6 +22,31 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — Milestone 19d planned: journey fixes and conveniences
+
+**Done:**
+- Brainstormed Dave's requests after using 19c. D-316 records Dave's decisions. **Free flights are never journey
+  legs, and legs stay in loop order.**
+- Spec: `docs/journeys.md` "Milestone 19d"; the roadmap entry.
+- The plan: `docs/plans/2026-12-02-milestone-19d-journey-fixes.md` (7 tasks, no migration, version 0.29.0):
+  - Journeys in the sidebar always shows the list.
+  - Clone This Journey on each card.
+  - Save Airport; a closed loop without the add row; Reverse Legs.
+  - Maps on the dark tiles, including a dotted map for a leg to fly.
+  - The ships parked at each unflown leg's origin, clickable to start, resume or continue on that leg.
+  - Red Cancel and Delete buttons, and a Delete popup.
+- Claude's calls in D-317 (Proposed):
+  - A clicked ship can start on a chosen leg, with nothing flown, without a migration (a planned leg is the next
+    leg).
+  - Which ships are listed and which are clickable.
+  - Maps draw legs to fly as dots at great-circle points (Qt Location has no dashed lines).
+  - Reverse Legs only when nothing is flown or planned.
+  - Save Airport on the add row only.
+  - A shared ConfirmDialog with "Keep it" and a red button.
+  - Return airplane keeps its in-place question.
+
+**Next step:** Dave reviews D-317. Then a new session (D-121) builds 19d from the plan.
+
 ## 2026-12-02 — Milestone 19c built: a journey's page (0.28.0)
 
 **Done** (plan `docs/plans/2026-12-02-milestone-19c-journey-page.md`, D-314, D-315):

@@ -304,6 +304,42 @@ From the leg's flight, nothing stored again:
   money, on a ship whose layout has a SimBrief profile when there is one. **`--journey <name>`** and **`--leg <n>`**
   open a journey's page at startup.
 
+## Milestone 19d — fixes and conveniences (D-316, D-317)
+
+Dave, after using 19c. **Free flights are never journey legs and legs are flown in loop order** (D-316): both were
+asked and kept.
+
+- **Sidebar:** clicking Journeys always shows the list, closing a journey's page or the form (an unsaved form is
+  dropped, as Cancel drops it).
+- **Clone This Journey** (a button on each card, any state): New Journey filled from the journey: layout, start, legs,
+  connecting legs, skipped digits. The name is blank; the starting number is the one New Journey offers, since numbers
+  are unique. The loop is already closed.
+- **New Journey / Edit legs:**
+  - **Save Airport**, a button to the right of the add-a-leg row's field, does what Enter does.
+  - **A closed loop** (the last leg ends at the start) has no add-a-leg row and no Close the Loop. Changing the last
+    leg's airport (or removing it) opens the loop again and both come back. Edit legs on a closed loop adds legs the
+    same way: change the last leg first.
+  - **Reverse Legs** (loop closed, no leg flown or planned): the same stops the other way round from the same start.
+    KSAN → KSLC → KOAK → KPHX → KSAN becomes KSAN → KPHX → KOAK → KSLC → KSAN. A connecting chain stays one chain,
+    entered from its other end: KBOS → CYYR → BIKF → EIDW becomes EIDW → BIKF → CYYR → KBOS (reversed leg k, k ≥ 2,
+    is connecting when old leg n − k + 2 was). Flight numbers follow the new directions.
+- **A journey's page:**
+  - **Maps on the dark tiles:** Whole journey draws the loop on the Flights map's tiles, flown legs a solid line in the
+    journey colour, legs to fly gray dots, along great circles. **A leg to fly** gets a map too: its great circle in
+    gray dots. With no CARTO key the whole journey keeps the tile-less loop map. The list cards' mini maps are
+    unchanged (D-312).
+  - **Ships at a leg's origin:** each unflown leg lists, in the list under its line and in its panel, the ships of the
+    layout parked at its origin that are on no journey and have no planned flight, plus the journey's own ship when
+    it's there (a connecting leg: only the journey's own ship). A ship is **clickable** when it can fly that leg now:
+    a planned journey, any leg that isn't connecting; a paused one, its next leg; a flying one, its next leg with its
+    own ship, while that leg isn't planned. Clicking starts (or resumes) the journey with that ship on that leg and
+    opens Your Flight's form for it. The others are shown dimmed.
+  - **Starting on a chosen leg:** with nothing flown, a planned leg is the next leg, so a ship clicked on leg 4 starts
+    there even when leg 2 leaves from the same airport. Closing the form without dispatching leaves the ship on the
+    journey, its next leg the first chain start at its airport (as Start).
+- **Red buttons:** every Cancel and Delete, and Return airplane, in `Theme.bad`. Delete asks in a popup ("Delete Around
+  the World?" with what stays), its buttons Keep it and a red Delete; Cancel flight's question uses the same popup.
+
 ## Left to the builder
 
 Table and column names, the migration, the models' shapes, the exact fold rule for flown legs, the mini maps'
@@ -316,6 +352,8 @@ rendering (the SummaryMap's), how Live shows that a flight is a journey leg (a l
   the Fleet card; a bare Journeys sidebar entry and empty page so the screens have a home.
 - **19b — The Journeys list and New Journey / Edit legs.**
 - **19c — A journey's page.**
+- **19d — Fixes and conveniences** (D-316): the sidebar, Clone, the form's buttons, maps on tiles, ships per leg,
+  red buttons and the Delete popup.
 
 One after another, each in its own session (D-121), on `main` (D-038): 19b and 19c share the build, the app's
 wiring and the test run, so running them in parallel would need worktrees (Dave, 2026-12-01).
