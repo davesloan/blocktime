@@ -58,7 +58,7 @@ fields; a SimBrief passenger cut the "SimBrief offloaded N passengers…" line; 
 keep Pause reachable); journey names are unique case-sensitively; a diversion on a connecting leg deserves a test
 once journeys can be created.
 
-**Waiting on Dave:** D-310 (Proposed), Claude's calls while building: a diversion on the first leg makes the journey
+**Closed (2026-12-02):** Dave approved D-310, Claude's calls while building: a diversion on the first leg makes the journey
 Planned again; refuelling gaps as minutes per lb; a leg with no fuel added needs no refuelling; Journeys is
 `--page 3` and Money moves to 4; `--demo` seeds journeys with made-up flights.
 
