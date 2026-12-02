@@ -19,6 +19,8 @@ ApplicationWindow {
     required property AircraftModel aircraft
     required property LedgerModel ledger
     required property JourneyListModel journeys
+    required property NewJourneyModel newJourney
+    property bool newJourneyOpen: false  // --new-journey: Journeys opens on its form
     required property DispatchModel dispatch
     required property YourFlightModel plannedFlight
     required property DashboardHeader dashboard
@@ -184,6 +186,8 @@ ApplicationWindow {
 
                 JourneysPage {
                     journeys: window.journeys
+                    newJourney: window.newJourney
+                    formOpen: window.newJourneyOpen
                 }
 
                 MoneyPage {

@@ -247,6 +247,9 @@ Fleet in the sidebar, so `--page 3` is now Journeys and Money is `--page 4`.
   `%TEMP%`, deleted at exit (D-226).
 - `--fly <ship number>` (e.g. `--fly 4`) opens the dispatch form for that ship at startup, as Fleet's Fly does: with `--grab`, a
   picture of the form.
+- `--new-journey` opens Journeys on New Journey at startup. With `--demo` the form is filled in part-way (five legs from
+  KBOS, the loop not closed yet), so `BlockTime.exe --demo --new-journey --grab %TEMP%
+j.png` is a picture of it.
 - `--dev` is developer mode (D-211): Your Flight also shows the old flight tiles (raw sim values) and the event feed under
   the panels. Without it they're hidden. It works with `--demo` and `--replay` too.
 - `--demo` shows made-up live values and a made-up departure in Flight progress, and records nothing, to look at the

@@ -13,6 +13,8 @@
 //                       works on a scratch copy of the data that is deleted at exit (D-226)
 //   --dev               developer mode (D-211): Your Flight also shows the flight tiles and the event feed
 //   --fly <ship>         open the dispatch form for that ship (its number) at startup, as Fleet's Fly does
+//   --new-journey        open Journeys on New Journey at startup; with --demo it's filled in part-way (the mockup's
+//                       draft), to look at with --grab
 //   --replay <flight>   play a settled flight (its log id, or "last") in a read-only window (D-175), with
 //                       --speed <n>, --at <phase | block_out | block_in | H:MM> and --grab <png>
 
@@ -58,6 +60,7 @@
 #include "airline_db.h"
 #include "demo_journeys.h"
 #include "journey_list_model.h"
+#include "new_journey_model.h"
 #include "ledger_model.h"
 #include "dispatch_model.h"
 #include "your_flight_model.h"
@@ -427,6 +430,7 @@ int main(int argc, char* argv[]) {
     QString grabFile;   // --grab <png>: a developer check of the screens; saves the window after 6 s and quits
     int startPage = 0;  // --page <n>: the page shown first (0 Your Flight, 1 Flights, 2 Fleet, 3 Journeys, 4 Money)
     int flyShip = 0;  // --fly <ship number>: opens the dispatch form at startup, as Fleet's Fly does
+    bool newJourneyAtStart = false;  // --new-journey: Journeys opens on New Journey
     blocktime::RecorderOptions recorderOptions;  // --probe (D-116)
     ReplayOptions replay;                        // --replay (D-175)
     for (qsizetype i = 1; i < args.size(); ++i) {
@@ -444,6 +448,9 @@ int main(int argc, char* argv[]) {
             startPage = args[++i].toInt();
         } else if (args[i] == "--fly" && i + 1 < args.size()) {
             flyShip = args[++i].toInt();
+        } else if (args[i] == "--new-journey") {
+            newJourneyAtStart = true;
+            startPage = 3;
         } else if (args[i] == "--probe") {
             recorderOptions.probe = true;
         } else if (args[i] == "--replay" && i + 1 < args.size()) {
@@ -624,6 +631,30 @@ int main(int argc, char* argv[]) {
     DispatchModel dispatch(planningDb, airlineIcao, blocktime::defaultRatesFile(), planner, bridge, appEvents,
                            plannedFlight);
     if (flyShip != 0) dispatch.openForAirplane(flyShip);
+
+    // New Journey and Edit legs (D-307, D-312): created and saved through the session; a save refreshes Journeys and
+    // Fleet.
+    NewJourneyModel newJourney(
+        planningDb, airline.catalog(),
+        [&airline](const blocktime::JourneyDraft& d, std::string* error) { return airline.createJourney(d, error); },
+        [&airline](std::int64_t id, const blocktime::JourneyDraft& d, std::string* error) {
+            return airline.updateJourney(id, d, error);
+        });
+    QObject::connect(&newJourney, &NewJourneyModel::saved, [&] {
+        resetJourneys(journeys);
+        fleet.reset(fleetState());
+    });
+    if (newJourneyAtStart && demo) {  // the mockup's part-way draft, for --grab
+        newJourney.setName(QStringLiteral("Around the World"));
+        const auto premium = newJourney.layouts().indexOf(QStringLiteral("737-800 Premium"));
+        if (premium >= 0) newJourney.setLayoutIndex(static_cast<int>(premium));
+        newJourney.setStartIcao(QStringLiteral("KBOS"));
+        for (const char* to : {"CYYR", "BIKF", "EIDW", "LFPG", "OMDB"}) {
+            newJourney.setLegDestination(static_cast<int>(newJourney.rows().size()) - 1, QString::fromLatin1(to));
+        }
+        newJourney.setConnecting(1, true);
+        newJourney.setConnecting(2, true);
+    }
     beforeStop = [&plannedFlight] { plannedFlight.appClosing(); };
     // The dashboard header (D-151, D-180): the planned flight, kept once settled; a summary already showing at startup
     // comes from the database. --demo shows its own.
@@ -709,6 +740,8 @@ int main(int argc, char* argv[]) {
                             {"aircraft", QVariant::fromValue(&aircraft)},
                             {"ledger", QVariant::fromValue(&ledger)},
                             {"journeys", QVariant::fromValue(&journeys)},
+                            {"newJourney", QVariant::fromValue(&newJourney)},
+                            {"newJourneyOpen", newJourneyAtStart},
                             {"dispatch", QVariant::fromValue(&dispatch)},
                             {"plannedFlight", QVariant::fromValue(&plannedFlight)},
                             {"dashboard", QVariant::fromValue(header)},

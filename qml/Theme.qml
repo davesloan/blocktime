@@ -286,6 +286,18 @@ QtObject {
     readonly property int fontSizeJourneyName: 17
     readonly property int fontSizePill: 11
     readonly property real pillLetterSpacing: 0.7
+    // New Journey (mockup m19 v4 screen 3)
+    readonly property int journeyNameWidth: 240
+    readonly property int journeyLayoutWidth: 220
+    readonly property int icaoFieldWidth: 84
+    readonly property int digitToggleSize: 30
+    readonly property int legSeqWidth: 30
+    readonly property int legFromWidth: 70
+    readonly property int legArrowWidth: 22
+    readonly property int legDistanceWidth: 90
+    readonly property int legNumberWidth: 60
+    readonly property int legConnectingWidth: 100
+    readonly property int legRemoveWidth: 28
     readonly property color slotLockedBg: "#12161C"
     readonly property color slotLockedBorder: "#1D232B"
     readonly property color slotEmptyBorder: "#3A4656"
