@@ -144,7 +144,7 @@ number instead.
 
 ## As built (0.25.0)
 
-- **`airplane` keeps no type either** (Proposed, D-306): its type is its layout's, so `aircraft_type_id` went with
+- **`airplane` keeps no type either** (D-306): its type is its layout's, so `aircraft_type_id` went with
   `airframe_name` in migration 18 (third normal form; the plan had kept it).
 - **The schema:** `layout`, `layout_cabin` (seats), `layout_hold` (`share_lb`, `ratio`) and `simbrief_profile` (one
   row per layout, the Internal ID unique), in `database.md`'s milestone 18c section. `layouts.h` reads and writes them.
