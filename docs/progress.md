@@ -22,6 +22,25 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — Hovering a leg lights it up on the journey's map (D-320)
+
+**Done:**
+- With Whole journey selected, hovering a leg row (or a chain's heading) draws that leg, or its whole connecting
+  chain, in white on the map: thicker line for flown legs, bigger dots for legs to fly. Rows carry `group`, routeLegs
+  entries `leg`. `--leg 0` opens `--journey` on Whole journey.
+- Test `JourneyPageModel.RowsNameTheLegsTheyLightUp`; checked with `--demo --journey "Demo North Atlantic" --leg 0
+  --grab` and a row forced as hovered (a chain of flown legs, and a leg to fly).
+
+**Working / verified:** debug and release build with no warnings, 1,561 tests pass. qmllint reports one Info that was
+already there (an unused import in `ReplayBar.qml`, untouched).
+
+**Unverified:** a real mouse hover (the grabs forced the hovered row). Nothing needs the sim.
+
+**Next step:**
+- Dave: on Globetrotter Northeast's Whole journey, hover a few legs and the KBOS → EGCC chain.
+
+---
+
 ## 2026-12-02 — A connecting tick says where its chain boarded (D-319)
 
 **Done:**

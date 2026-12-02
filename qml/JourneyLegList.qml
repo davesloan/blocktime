@@ -18,6 +18,10 @@ Rectangle {
     id: list
 
     required property JourneyPageModel model
+    // The row under the mouse, and the legs it lights up on the whole journey's map: its chain's if it's in one (D-320).
+    property int hoveredRow: -1
+    readonly property var hoveredLegs: hoveredRow >= 0 && hoveredRow < view.count
+                                       ? (model.rows[hoveredRow].group ?? []) : []
 
     color: Theme.surface
     radius: Theme.radius
@@ -64,6 +68,11 @@ Rectangle {
 
             HoverHandler {
                 id: hover
+
+                onHoveredChanged: {
+                    if (hovered) list.hoveredRow = row.index;
+                    else if (list.hoveredRow === row.index) list.hoveredRow = -1;
+                }
             }
 
             TapHandler {

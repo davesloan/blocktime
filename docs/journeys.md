@@ -292,7 +292,8 @@ From the leg's flight, nothing stored again:
   under them; Start and Resume replace the buttons with one per ship that can ("Ship 4 at KBOS") or the reason none
   can; Delete asks in place ("Delete Around the World?" / "Its 13 flown legs stay in Flights and Money. Ship 4 stays
   parked at RCTP."). The leg list: Whole journey, then legs, a connecting chain under an amber CONNECTING heading
-  with an amber line, the next leg in the journey colour, the selected one with the accent edge. The fold: the run of
+  with an amber line, the next leg in the journey colour, the selected one with the accent edge. Hovering a row
+  lights its legs up in white on the whole journey's map, a chain's every leg (D-320). The fold: the run of
   all-flown groups before the next leg's group folds all but its last 2 when it has more than 3 ("▸ Legs 1–11 flown
   · show"; clicking it unfolds). The panel: the loop's map and progress; a flown leg's track (the Flights map),
   "LEG 12 OF 32 · FLOWN 26 NOV · SHIP 4" (block in, local date), "XLY 1205 · WSSS → VHHH · 1,390 nm · FL370 · Gate 23

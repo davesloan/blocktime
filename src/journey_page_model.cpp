@@ -209,6 +209,9 @@ void JourneyPageModel::build() {
         }
         const Group& group = groups[g];
         const bool chain = group.last > group.first;
+        // The legs a hover over this group's rows lights up on the whole journey's map (D-320).
+        QVariantList groupLegs;
+        for (std::size_t i = group.first; i <= group.last; ++i) groupLegs << static_cast<int>(i);
         if (chain) {
             QStringList via;
             for (std::size_t i = group.first; i < group.last; ++i) via << text(j.legs[i].destinationIcao);
@@ -216,7 +219,8 @@ void JourneyPageModel::build() {
                                  {QStringLiteral("text"), QStringLiteral("CONNECTING · %1 → %2 via %3")
                                                               .arg(text(j.legs[group.first].originIcao),
                                                                    text(j.legs[group.last].destinationIcao),
-                                                                   via.join(QStringLiteral(", ")))}};
+                                                                   via.join(QStringLiteral(", ")))},
+                                 {QStringLiteral("group"), groupLegs}};
         }
         for (std::size_t i = group.first; i <= group.last; ++i) {
             const blocktime::JourneyLegView& leg = j.legs[i];
@@ -226,7 +230,8 @@ void JourneyPageModel::build() {
                           {QStringLiteral("route"), QStringLiteral("%1 → %2").arg(text(leg.originIcao),
                                                                                     text(leg.destinationIcao))},
                           {QStringLiteral("connecting"), leg.connecting},
-                          {QStringLiteral("inChain"), chain}};
+                          {QStringLiteral("inChain"), chain},
+                          {QStringLiteral("group"), groupLegs}};
             const QString distance = nm(leg.distanceNm) + QStringLiteral(" nm");
             if (leg.flightId) {
                 const auto& f = facts_->flown[i];
@@ -331,7 +336,9 @@ QVariantList JourneyPageModel::routeLegs(std::optional<std::size_t> onlyLeg) con
             const int segments = dotSpacing > 0 ? std::max(1, static_cast<int>(std::lround(l.distanceNm / dotSpacing))) : 1;
             dots = coordinates(blocktime::greatCirclePoints(l.originLat, l.originLon, l.destLat, l.destLon, segments));
         }
-        out << QVariantMap{{QStringLiteral("line"), line}, {QStringLiteral("dots"), dots}};
+        out << QVariantMap{{QStringLiteral("leg"), static_cast<int>(i)},
+                           {QStringLiteral("line"), line},
+                           {QStringLiteral("dots"), dots}};
     }
     return out;
 }

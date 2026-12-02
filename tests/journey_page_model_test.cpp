@@ -885,3 +885,16 @@ TEST(JourneyPageModel, FlyingChosenLegClickableAgain) {
     ASSERT_EQ(fly.count(), 1);
     EXPECT_EQ(fly.calls[0], (std::pair<qint64, int>{4, 3}));
 }
+
+// Hovering a row lights up its legs on the whole journey's map: a chain's every leg (D-320).
+TEST(JourneyPageModel, RowsNameTheLegsTheyLightUp) {
+    const auto m = pageOf(handMadeFacts(handMadeJourney("Loop", kRockies, 0, JourneyState::Planned, {}, {3})));
+    EXPECT_EQ(rowOf(*m, "leg 1")["group"].toList(), (QVariantList{0}));
+    EXPECT_EQ(rowOf(*m, "leg 2")["group"].toList(), (QVariantList{1, 2}));
+    EXPECT_EQ(rowOf(*m, "leg 3")["group"].toList(), (QVariantList{1, 2}));
+    EXPECT_EQ(m->rows()[2].toMap()["group"].toList(), (QVariantList{1, 2})) << "the chain's heading";
+    EXPECT_TRUE(m->rows()[0].toMap()["group"].toList().isEmpty()) << "whole journey";
+    const QVariantList route = detailOf(*m, "whole")["routeLegs"].toList();
+    ASSERT_EQ(route.size(), 4);
+    EXPECT_EQ(route[3].toMap()["leg"].toInt(), 3);
+}

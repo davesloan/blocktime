@@ -268,6 +268,8 @@ Item {
             spacing: Theme.spacing
 
             JourneyLegList {
+                id: legList
+
                 Layout.preferredWidth: Theme.journeyLegListWidth
                 Layout.fillHeight: true
                 model: page.model
@@ -277,6 +279,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 detail: page.model.detail
+                highlightLegs: legList.hoveredLegs
                 flights: page.flights
                 mapTileUrl: page.mapTileUrl
                 mapCacheDir: page.mapCacheDir

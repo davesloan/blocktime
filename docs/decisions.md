@@ -5467,3 +5467,17 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: changing the tick to mean "lands at a fuel stop" (a migration moving every stored tick);
   the previous leg's origin under each tick (Dave's first idea: leg 7 would say KBOS while its passengers boarded at
   KPIT); red text (red means danger in the app; chains are amber everywhere).
+
+## D-320 — Hovering a leg lights it up on the whole journey's map
+- Date: 2026-12-02
+- Status: Accepted
+- Decided by: Dave + Claude
+- Area: app
+- Decision: On a journey's page, with Whole journey selected, hovering a row in the leg list draws its legs on the map
+  in `Theme.journeyHighlight` (white): flown legs as a thicker line (5 px), legs to fly as larger dots (6 px). A leg in
+  a connecting chain, or the chain's heading, lights up the whole chain. Each row carries `group` (its 0-based legs)
+  and each `routeLegs` entry its `leg`; the hover state stays in QML. A selected single leg's map shows only that leg,
+  so nothing changes there; the no-key LoopMap isn't lit. `--leg 0` opens `--journey` on Whole journey, for `--grab`.
+- Why: Dave asked, to see where a leg or chain is on a long loop.
+- Alternatives considered: the accent blue (it already marks the selected row); lighting the LoopMap too (Dave has a
+  map key).

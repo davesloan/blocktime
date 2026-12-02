@@ -9,7 +9,7 @@
 // (the app prunes the cache at startup); no bulk download (prefetching is limited to one neighbouring zoom level).
 //
 // A journey's legs (D-317) are drawn on the tiles only: flown legs as lines in the journey colour, legs to fly as gray
-// dots along their great circles. Without a track the map fits them.
+// dots along their great circles. Without a track the map fits them. The hovered row's legs are lit (D-320).
 
 pragma ComponentBehavior: Bound
 
@@ -30,8 +30,10 @@ Rectangle {
     property var track
     // The track in altitude bands (FlightListModel.trackRuns, D-263): [{band, path}]. Empty: one line in the accent.
     property var runs: []
-    // JourneyPageModel's routeLegs: [{line, dots}] of QGeoCoordinates.
+    // JourneyPageModel's routeLegs: [{leg, line, dots}] of QGeoCoordinates.
     property var legs: []
+    // The 0-based legs to light up: the hovered row's in the journey's leg list (D-320).
+    property var highlight: []
 
     readonly property bool hasRuns: (runs ?? []).length > 0
     readonly property bool hasTiles: tileUrl !== ""
@@ -40,8 +42,10 @@ Rectangle {
     readonly property Map map: mapLoader.item ? (mapLoader.item as MapView).map : null
 
     readonly property real maxFitZoom: 14  // about 2 km across: an airport and its surroundings
-    // Every leg's dots in one list, for one MapItemView.
-    readonly property var legDots: (legs ?? []).reduce((all, l) => all.concat(l.dots), [])
+    // Every leg's dots in one list, for one MapItemView: {c, leg}.
+    readonly property var legDots: (legs ?? []).reduce((all, l) => all.concat(l.dots.map(c => ({c: c, leg: l.leg}))), [])
+
+    function lit(leg: int): bool { return (highlight ?? []).indexOf(leg) >= 0 }
 
     // Frames the whole track. A track that never left the gate is shown at maxFitZoom around its middle rather than
     // zoomed in past the tiles' detail. fitViewportToGeoShape applies after this returns, so the cap for larger
@@ -168,8 +172,10 @@ Rectangle {
                 delegate: MapPolyline {
                     required property var modelData
 
-                    line.width: Theme.routeLineWidth
-                    line.color: Theme.journey
+                    readonly property bool lit: root.lit(modelData.leg)
+
+                    line.width: lit ? Theme.journeyHighlightLineWidth : Theme.routeLineWidth
+                    line.color: lit ? Theme.journeyHighlight : Theme.journey
                     path: modelData.line
                 }
             }
@@ -180,16 +186,20 @@ Rectangle {
                 model: root.legDots
 
                 delegate: MapQuickItem {
+                    id: dot
+
                     required property var modelData
 
-                    coordinate: modelData
-                    anchorPoint.x: Theme.journeyDotSize / 2
-                    anchorPoint.y: Theme.journeyDotSize / 2
+                    readonly property real size: root.lit(modelData.leg) ? Theme.journeyHighlightDotSize : Theme.journeyDotSize
+
+                    coordinate: modelData.c
+                    anchorPoint.x: dot.size / 2
+                    anchorPoint.y: dot.size / 2
                     sourceItem: Rectangle {
-                        width: Theme.journeyDotSize
-                        height: Theme.journeyDotSize
-                        radius: Theme.journeyDotSize / 2
-                        color: Theme.journeyDotColour
+                        width: dot.size
+                        height: dot.size
+                        radius: dot.size / 2
+                        color: root.lit(dot.modelData.leg) ? Theme.journeyHighlight : Theme.journeyDotColour
                     }
                 }
             }

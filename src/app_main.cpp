@@ -16,7 +16,8 @@
 //   --new-journey        open Journeys on New Journey at startup; with --demo it's filled in part-way (the mockup's
 //                       draft), to look at with --grab
 //   --journey <name>     open Journeys on that journey's page at startup (its name, ignoring case), with --leg <n> to
-//                       select leg n instead of where the page opens (D-314); to look at with --grab
+//                       select leg n instead of where the page opens (D-314), 0 for the whole journey; to look at
+//                       with --grab
 //   --replay <flight>   play a settled flight (its log id, or "last") in a read-only window (D-175), with
 //                       --speed <n>, --at <phase | block_out | block_in | H:MM> and --grab <png>
 
@@ -438,7 +439,7 @@ int main(int argc, char* argv[]) {
     int flyShip = 0;  // --fly <ship number>: opens the dispatch form at startup, as Fleet's Fly does
     bool newJourneyAtStart = false;  // --new-journey: Journeys opens on New Journey
     QString journeyAtStart;          // --journey <name>: Journeys opens on that journey's page
-    int legAtStart = 0;              // --leg <n>: with --journey, leg n selected
+    int legAtStart = -1;             // --leg <n>: with --journey, leg n selected (0: the whole journey)
     blocktime::RecorderOptions recorderOptions;  // --probe (D-116)
     ReplayOptions replay;                        // --replay (D-175)
     for (qsizetype i = 1; i < args.size(); ++i) {
@@ -723,6 +724,7 @@ int main(int argc, char* argv[]) {
             if (QString::fromStdString(j.name).compare(journeyAtStart, Qt::CaseInsensitive) != 0) continue;
             journeyOpenAtStart = journeyPage.open(j.id);
             if (journeyOpenAtStart && legAtStart > 0) journeyPage.selectLeg(legAtStart - 1);
+            if (journeyOpenAtStart && legAtStart == 0) journeyPage.select(0);  // the Whole journey row
         }
         if (!journeyOpenAtStart) std::cerr << "--journey: no journey named " << journeyAtStart.toStdString() << std::endl;
     }

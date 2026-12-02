@@ -22,6 +22,8 @@ Rectangle {
     required property string mapTileUrl
     required property string mapCacheDir
     required property string mapUserAgent
+    // The legs of the row hovered in the leg list, lit on the whole journey's map (D-320).
+    property var highlightLegs: []
 
     signal openFlight(string logFlightId)
     signal flyLeg(int legIndex, int airplaneId)  // a parked ship clicked (D-317)
@@ -140,6 +142,7 @@ Rectangle {
             border.color: Theme.border
             border.width: Theme.borderWidth
             legs: panel.kind === "whole" ? (panel.detail.routeLegs ?? []) : []
+            highlight: panel.highlightLegs
             tileUrl: panel.mapTileUrl
             cacheDir: panel.mapCacheDir
             userAgent: panel.mapUserAgent

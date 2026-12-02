@@ -292,6 +292,9 @@ QtObject {
     readonly property int journeyLegShipsRowHeight: 70  // a leg's row with the ships parked at its origin (D-317)
     readonly property int journeyDotSize: 4             // a leg to fly's dots on the tiles (D-317)
     readonly property color journeyDotColour: textSecondary
+    readonly property color journeyHighlight: textPrimary   // the legs of the hovered row, on the whole journey's map (D-320)
+    readonly property int journeyHighlightDotSize: 6
+    readonly property int journeyHighlightLineWidth: 5
     readonly property int journeyHeadingRowHeight: 30   // the whole-journey, fold and chain rows
     readonly property int journeyRowEdgeWidth: 3        // the next or selected leg's left edge
     readonly property int journeyChainLineWidth: 2      // the amber line down a connecting chain

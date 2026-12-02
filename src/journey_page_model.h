@@ -101,9 +101,10 @@ public:
     QString blockText() const;   // the flown legs' block, "27:40"
     QString profitText() const;  // the flown legs' total, "$84.2k"
     bool profitNegative() const;
-    // In display order: {kind: "whole"}, {kind: "fold", text}, {kind: "chain", text} before a chain's legs, and
-    // {kind: "leg", leg (0-based), seq, route, connecting, inChain, state: "flown"|"next"|"todo", sub, money,
+    // In display order: {kind: "whole"}, {kind: "fold", text}, {kind: "chain", text, group} before a chain's legs, and
+    // {kind: "leg", leg (0-based), group, seq, route, connecting, inChain, state: "flown"|"next"|"todo", sub, money,
     // moneyNegative, ships: [{airplaneId, text: "Ship 4", clickable}]} (ships parked at a leg to fly's origin, D-317).
+    // group: the 0-based legs a hover over the row lights up on the map, its whole chain if it's in one (D-320).
     QVariantList rows() const { return rows_; }
     int selectedRow() const { return selectedRow_; }
     // The selected row's panel, by kind:
@@ -112,7 +113,7 @@ public:
     //         money: [{k, v, negative, bold}]};
     // toFly: {kind, eyebrow, title, sub, loadHeading, load: [{k, v}], loadNote, block, ground, moneyHeading, money,
     //         moneyNote, leg (0-based), ships, shipsText ("Parked at KBOI:", "" with no ships), routeLegs}.
-    // routeLegs (D-317), for RouteMap on the tiles: [{line: [QGeoCoordinate], dots: [QGeoCoordinate]}] per leg shown,
+    // routeLegs (D-317), for RouteMap on the tiles: [{leg, line: [QGeoCoordinate], dots: [QGeoCoordinate]}] per leg shown,
     // along great circles. A flown leg has a line (a point per 50 nm, at least 2), a leg to fly dots: the whole loop
     // about 300 in all, a leg to fly alone 41.
     QVariantMap detail() const;
