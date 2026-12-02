@@ -20,7 +20,11 @@ switches between the list, a journey's page and the New Journey / Edit legs form
 D-307, D-308, D-310, D-311, D-313 in `docs/decisions.md`, and the mockup `docs/mockups/m19-journeys.html` (v4,
 screen 2).
 
-## Findings and Claude's calls (D-314, Proposed: Dave to confirm)
+## Findings and Claude's calls (D-314; Dave approved them on 2026-12-02 with two changes)
+
+**Dave's answers (2026-12-02):** every call below approved, except: **gates at both ends** on a flown leg's line
+(the departure spot is stored after all: `flight.origin_parking`, D-148), and **a journey line in Live's header**
+(Task 6).
 
 - **19a and 19b built everything the actions need** (`startJourney`, `pauseJourney`, `resumeJourney`, `deleteJourney`,
   `shipsThatCanFly`, `updateJourney`, `journeyMeasurements`, `JourneysPage.editLegs(id)`). 19c adds the page and the
@@ -42,8 +46,9 @@ screen 2).
   more than 3 groups. Planned and complete journeys don't fold. "show" unfolds until the page is opened again. (The
   mockup's "incl. Boston → Dublin via …" in the fold row is left out.)
 - **The page opens on** the next leg (flying, paused); "Whole journey" when planned or complete.
-- **A flown leg's sub line**: "XLY 1205 · WSSS → VHHH · 1,390 nm · FL370 · Gate N12": the cruise level only when the
-  flight has a plan row, the arrival gate only when one was named; the departure gate isn't stored, so it's left out.
+- **A flown leg's sub line** (Dave: gates at both ends): "XLY 1205 · WSSS → VHHH · 1,390 nm · FL370 · Gate 23 → Gate
+  N12": the cruise level only when the flight has a plan row; the spots from `origin_parking` and `arrival_parking`,
+  "from Gate 23" or "to Gate N12" when only one was named, nothing when neither was.
   The map is the Flights page's `RouteMap` with the leg's flight's altitude runs (`FlightListModel.trackRuns`), with
   tiles when there's a CARTO key, as on Flights.
 - **A flown leg's money** is the settled ledger lines grouped as the mockup groups them: fares ("Fares (160
@@ -58,9 +63,9 @@ screen 2).
 - **The demo's flown legs get phases, GSX services (one left out, so ESTIMATED shows) and money lines** in its scratch
   copy, so `--demo --grab` shows a real panel (D-310's demo flights had none). Never Dave's airline (D-226).
 - **`--journey <name>`** opens that journey's page at startup (with `--grab`, to check it by eye), like `--new-journey`.
-- **Not in 19c:** a journey line in Live's header (`docs/journeys.md` "Left to the builder"; 19a showed the journey only
-  on the dispatch form and in the settle notice). Asked of Dave with this plan; if he wants it in 19c it becomes a task
-  before Task 6.
+- **A journey line in Live's header** (Dave; `docs/journeys.md` left the form to the builder: "a line in the header
+  is enough"): "Around the World · leg 14 of 32" in `Theme.journey` under the cities, while the planned or flying
+  flight is a journey leg, and in a replay of a flown leg. Nothing when it's a free flight.
 
 ## Global Constraints
 
@@ -94,8 +99,8 @@ screen 2).
    (`JourneyPageModel.WrappedStartDoesNotFold`).
 3. **The next leg planned:** Pause and Delete hidden, the main button "Your flight"; a stale click on Pause shows the
    store's refusal in `message`, nothing changes. Test in Task 4 (`JourneyPageModel.PlannedLegHidesPauseAndDelete`).
-4. **A flown leg with nothing extra stored** (no plan row, no gate, no track, no money lines: older or demo flights):
-   the sub line leaves FL and the gate out, the money shows only "Profit $0", nothing throws. Test in Task 4
+4. **A flown leg with nothing extra stored** (no plan row, no gates, no track, no money lines: older or demo flights):
+   the sub line leaves FL and the gates out, the money shows only "Profit $0", nothing throws. Test in Task 4
    (`JourneyPageModel.BareFlownLeg`).
 5. **Start with no ship that can:** the choice row explains each ship of the layout ("Ship 4 is at KSEA", "Ship 6 is
    on Demo North Atlantic", "Ship 7 has a planned flight", "Ship 8 is awaiting delivery"), or "No 737-800 Premium in
@@ -127,7 +132,9 @@ screen 2).
   std::optional<FlightAirplane> layoutFlightAirplane(db::Database& db, std::string_view layoutName,
                                                      Cents hourlyLeaseCents);
 
-  // airline_queries.h: one settled flight as listFlights reads it; nullopt if there's none.
+  // airline_queries.h: FlightView gains
+  std::string originParking;  // "Gate 23"; "" when none was named (D-148), as arrivalParking
+  // and one settled flight as listFlights reads it; nullopt if there's none.
   std::optional<FlightView> flightByLogId(db::Database& db, std::string_view logFlightId);
 
   // journey_store.h: a leg's load as Continue Journey fills it in (factored out of nextLegPlan, which now calls it).
@@ -177,8 +184,10 @@ screen 2).
 
 - [ ] **Step 1: Write the failing tests** in `journey_page_test.cpp` (test airline with `addJourneyAirports`, a
   737-800 Premium with a profile; flown legs made with the settle helpers from `journey_settle_test.cpp`):
-  - `JourneyPage.FlownLegHasItsFlight`: a 4-leg journey with legs 1–2 flown → `flown[0]` and `flown[1]` set with
-    `flight.logFlightId` equal to the legs' `logFlightId` and `measured.blockS` the flight's; `flown[2]`, `flown[3]`
+  - `JourneyPage.FlownLegHasItsFlight`: a 4-leg journey with legs 1–2 flown (leg 1 settled with origin parking "Gate
+    23" and arrival parking "Gate N12") → `flown[0]` and `flown[1]` set with `flight.logFlightId` equal to the legs'
+    `logFlightId`, `measured.blockS` the flight's, `flown[0]->flight.originParking == "Gate 23"` and
+    `arrivalParking == "Gate N12"`; `flown[2]`, `flown[3]`
     unset; `toFly[2]`, `toFly[3]` set; `toFly[0]` unset.
   - `JourneyPage.PreviewAtFullLoad`: a planned journey → `toFly[0]->loads` equals `fullLoads` of the layout;
     `estimatedBlockHours == estimatedBlockHours(leg distance, cruise speed)`; `money` has a fares line and no fuel
@@ -278,7 +287,7 @@ screen 2).
   - `detail` (`QVariantMap`, `NOTIFY changed`), by the selected row's kind:
     - `whole`: `{kind: "whole", mapLegs, progress: "13 of 32 legs · 11,770 of 22,125 nm", where}`.
     - flown: `{kind: "flown", eyebrow: "LEG 12 OF 32 · FLOWN 26 NOV · SHIP 4", title: "Singapore → Hong Kong", sub:
-      "XLY 1205 · WSSS → VHHH · 1,390 nm · FL370 · Gate N12", logFlightId, times: [{k, v}] (Block, Taxi out / in "14
+      "XLY 1205 · WSSS → VHHH · 1,390 nm · FL370 · Gate 23 → Gate N12", logFlightId, times: [{k, v}] (Block, Taxi out / in "14
       / 9 min", Airborne, Fuel used "15,840 lb"), ground: [{k, v, estimated}] ("Deboarding (leg 11)", Catering,
       Refuelling, Boarding; only Catering and Refuelling on a connecting leg; "21 min"), money: [{k, v, negative,
       bold}] (the groups in Findings, Profit last and bold)}`.
@@ -301,10 +310,11 @@ screen 2).
     that wrote, so the app refreshes the list and Fleet) and `deleted()`.
 
 - [ ] **Step 1: Write the failing tests:**
-  - `JourneyPageModel.FlownLegDetail`: select a flown leg with a plan (FL370), gate "Gate N12", a missing catering →
-    `sub` ends "· FL370 · Gate N12"; `ground` has "Deboarding (leg 11)" first and Catering `estimated`; `money` ends
+  - `JourneyPageModel.FlownLegDetail`: select a flown leg with a plan (FL370), gates "Gate 23" and "Gate N12", a
+    missing catering → `sub` ends "· FL370 · Gate 23 → Gate N12"; with only the arrival gate it ends "· FL370 · to
+    Gate N12", with only the departure gate "· FL370 · from Gate 23"; `ground` has "Deboarding (leg 11)" first and Catering `estimated`; `money` ends
     with `{k: "Profit", bold: true}`; fares grouped as "Fares (160 passengers)".
-  - `JourneyPageModel.BareFlownLeg`: no plan, no gate, no money lines → `sub == "XLY 1201 · KBOS → CYYR · 790 nm"`;
+  - `JourneyPageModel.BareFlownLeg`: no plan, no gates, no money lines → `sub == "XLY 1201 · KBOS → CYYR · 790 nm"`;
     `money == [{Profit, "$0"}]`.
   - `JourneyPageModel.ConnectingLegDetail`: a connecting leg to fly whose chain start is flown → `loadNote ==
     "Carried from KBOS: leg 1's load as flown"`, `ground == "Connecting stop: catering and refuelling only"`; a flown
@@ -368,7 +378,47 @@ screen 2).
 - [ ] **Step 4: Commit** "A journey's page: legs, the selected leg, and Start, Continue, Pause, Resume, Edit legs and
   Delete (D-307, D-314)".
 
-### Task 6: Docs, version, review and release build
+### Task 6: The journey line in Live's header
+
+**Files:**
+- Modify: `src/planned_flight.h`, `src/planned_flight.cpp` (`currentPlannedFlight`, `flownFlightView`),
+  `src/dashboard_header.h`, `src/dashboard_header.cpp`, `qml/FlightHeader.qml`, `src/app_main.cpp` (`--demo`'s
+  made-up flight), `tests/journey_page_test.cpp`, `tests/qt_models_test.cpp`
+
+**Interfaces:**
+- Consumes: `planned_flight_journey_leg` (a planned flight's leg) and `journey_leg_flight` (a flown flight's leg), from
+  19a.
+- Produces:
+  ```cpp
+  // planned_flight.h
+  struct JourneyLegRef {
+      std::string journeyName;
+      int legNumber = 0, legCount = 0;
+  };
+  // PlannedFlightView gains (set by currentPlannedFlight from its planned leg, by flownFlightView from its flown leg):
+  std::optional<JourneyLegRef> journeyLeg;
+  // DashboardHeader
+  Q_PROPERTY(QString journeyText READ journeyText NOTIFY changed)  // "Around the World · leg 14 of 32"; "" otherwise
+  ```
+
+- [ ] **Step 1: Write the failing tests:**
+  - `JourneyPage.PlannedFlightKnowsItsLeg` (`journey_page_test.cpp`): a journey leg planned through `nextLegPlan` and
+    `createPlannedFlight` → `currentPlannedFlight(db)->journeyLeg` is `{name, 3, 4}`; a free planned flight →
+    nullopt.
+  - `JourneyPage.FlownFlightKnowsItsLeg`: the leg settled → `flownFlightView(db, logFlightId)->journeyLeg` the same; a
+    free flight's → nullopt; a deleted journey's flight → nullopt (its flight stays).
+  - `DashboardHeader.JourneyText` (`qt_models_test.cpp`): a flight source whose view has `journeyLeg {"Around the
+    World", 14, 32}` → `journeyText == "Around the World · leg 14 of 32"`; none → `""`.
+- [ ] **Step 2: Run** `ctest --preset x64-debug -R "FlightKnowsItsLeg|JourneyText"` → fail.
+- [ ] **Step 3: Implement:** the two loaders read the link with the journey's name, the leg's `seq` and the journey's
+  leg count; `DashboardHeader::journeyText` from `live().flight()`; in `FlightHeader.qml` a line under the cities in
+  `Theme.journey`, visible when not empty (in the collapsed header too, if it fits; else only expanded). `--demo`'s
+  made-up planned flight gets `journeyLeg {"Demo North Atlantic", 3, 4}` so the line can be looked at.
+- [ ] **Step 4: Run** `ctest --preset x64-debug` → all pass; `BlockTime.exe --demo --grab %TEMP%\live.png` → the line
+  under the cities, checked by eye.
+- [ ] **Step 5: Commit** "Live's header names the journey leg being flown (D-307, D-314)".
+
+### Task 7: Docs, version, review and release build
 
 **Files:**
 - Modify: `CMakeLists.txt` (0.28.0), `docs/journeys.md` ("As built in 19c"), `docs/roadmap.md` (19c and milestone 19
@@ -381,7 +431,8 @@ screen 2).
   both; qmllint only ReplayBar's info line; release `--demo --grab` of the three journey pages checked by eye.
 - [ ] **Step 4:** Progress entry with "on your next flight you should see": open a journey from its card; Start with a
   ship at a leg's origin; Continue Journey opens the form with the leg fixed (19a); after block in, the page shows the
-  leg flown with its map, times, ground services and money, and opens on the next leg; Pause, Resume and Delete do
+  leg flown with its map, gates at both ends, times, ground services and money, and opens on the next leg; Live's
+  header shows "<journey> · leg N of M" from planning to block in; Pause, Resume and Delete do
   what they say. This is the first real journey flight, so 19a's unverified items (Fleet card border and Continue
   Journey, the form's journey line, a SimBrief passenger cut's line, Live's "leg N of M flown" notice) go in the same
   list.

@@ -25,14 +25,16 @@ Newest entries at the top. Add an entry at the end of every working session.
 ## 2026-12-02 — Milestone 19c planned: a journey's page
 
 **Done:**
-- The plan: `docs/plans/2026-12-02-milestone-19c-journey-page.md` (6 tasks, no migration, version 0.28.0). A core
+- The plan: `docs/plans/2026-12-02-milestone-19c-journey-page.md` (7 tasks, no migration, version 0.28.0). A core
   read of a journey's page facts (`journey_page.h`), a `JourneyPageModel` with every text and the actions (Start,
   Continue Journey, Pause, Resume, Edit legs, Delete), the page per mockup v4 screen 2, a richer demo, and
   `--journey <name>` / `--leg <n>` for checking it with `--grab`.
 - Claude's calls in D-314 (Proposed): buttons by state (Edit legs hidden on a complete journey), Start/Resume pick
   the ship on the page and only attach it, the fold rule, preview pricing for a journey with no ship, money grouping.
 
-**Waiting on Dave:** approve the plan and D-314; say whether Live's header should show a journey line in 19c.
+**Dave's answers (2026-12-02):** D-314 approved, with two changes now in the plan: a flown leg shows the gates at
+both ends (the departure spot is stored in `flight.origin_parking`, D-148), and Live's header gets a journey line
+("Around the World · leg 14 of 32", Task 6). The plan has 7 tasks.
 
 **Next step:** a new session (D-121) builds 19c from the plan.
 
