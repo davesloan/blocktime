@@ -82,6 +82,10 @@ public:
     Q_INVOKABLE void askDelete();
     Q_INVOKABLE void cancelDelete();
     Q_INVOKABLE bool confirmDelete();
+    // A parked ship clicked on a leg (D-316, D-317): starts (planned) or resumes (paused) the journey with it, or
+    // nothing (flying, its own ship), then asks for the dispatch form for that leg. Refused, with `message`, when the
+    // ship isn't clickable there or the store refuses.
+    Q_INVOKABLE bool flyLeg(int legIndex, qint64 airplaneId);
 
     qint64 journeyId() const;
     QString name() const;
@@ -96,15 +100,18 @@ public:
     bool profitNegative() const;
     // In display order: {kind: "whole"}, {kind: "fold", text}, {kind: "chain", text} before a chain's legs, and
     // {kind: "leg", leg (0-based), seq, route, connecting, inChain, state: "flown"|"next"|"todo", sub, money,
-    // moneyNegative}.
+    // moneyNegative, ships: [{airplaneId, text: "Ship 4", clickable}]} (ships parked at a leg to fly's origin, D-317).
     QVariantList rows() const { return rows_; }
     int selectedRow() const { return selectedRow_; }
     // The selected row's panel, by kind:
-    // whole: {kind, mapLegs, progress, where};
+    // whole: {kind, mapLegs, progress, where, routeLegs};
     // flown: {kind, eyebrow, title, sub, logFlightId, times: [{k, v}], ground: [{k, v, estimated}],
     //         money: [{k, v, negative, bold}]};
     // toFly: {kind, eyebrow, title, sub, loadHeading, load: [{k, v}], loadNote, block, ground, moneyHeading, money,
-    //         moneyNote}.
+    //         moneyNote, ships, routeLegs}.
+    // routeLegs (D-317), for RouteMap on the tiles: [{line: [QGeoCoordinate], dots: [QGeoCoordinate]}] per leg shown,
+    // along great circles. A flown leg has a line (a point per 50 nm, at least 2), a leg to fly dots: the whole loop
+    // about 300 in all, a leg to fly alone 41.
     QVariantMap detail() const;
 
     qint64 airplaneId() const;  // the ship on the journey, 0 with none
@@ -126,11 +133,14 @@ signals:
     void changed();
     void journeyChanged();  // an action wrote: the app refreshes the list and Fleet
     void deleted();
+    void flyRequested(qint64 airplaneId, int legIndex);  // open Your Flight's form for this leg
 
 private:
     void build();
     int rowOfLeg(std::size_t leg) const;  // -1 when folded away
     std::optional<std::size_t> selectedLeg() const;
+    QVariantList legShips(std::size_t leg) const;
+    QVariantList routeLegs(std::optional<std::size_t> onlyLeg) const;
 
     Load load_;
     Actions actions_;

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <QCoreApplication>
+#include <QGeoCoordinate>
 #include <QStringList>
 #include <QVariantMap>
 
@@ -644,4 +645,205 @@ TEST(JourneyPageModel, HeadingsFromTheLoad) {
     m = pageOf(s);
     m->chooseShip();
     EXPECT_EQ(m->choiceText(), m->noShipText());
+}
+
+namespace {
+
+const std::vector<Stop> kFive{{"KDEN", 39.86, -104.67}, {"KSLC", 40.79, -111.98}, {"KBOI", 43.56, -116.22},
+                              {"KSEA", 47.45, -122.31}, {"KPDX", 45.59, -122.60}};
+
+// {airplaneId, text, clickable} per ship as "4 Ship 4 1".
+QStringList shipsOf(const QVariant& list) {
+    QStringList out;
+    for (const QVariant& v : list.toList()) {
+        const QVariantMap s = v.toMap();
+        out << QStringLiteral("%1 %2 %3")
+                   .arg(s["airplaneId"].toLongLong())
+                   .arg(s["text"].toString())
+                   .arg(s["clickable"].toBool() ? 1 : 0);
+    }
+    return out;
+}
+
+// flyRequested's arguments, and how often journeyChanged fired.
+struct FlySpy {
+    explicit FlySpy(JourneyPageModel* m) {
+        QObject::connect(m, &JourneyPageModel::flyRequested, [this](qint64 ship, int leg) { calls.emplace_back(ship, leg); });
+        QObject::connect(m, &JourneyPageModel::journeyChanged, [this] { ++wrote; });
+    }
+    int count() const { return static_cast<int>(calls.size()); }
+    std::vector<std::pair<qint64, int>> calls;
+    int wrote = 0;
+};
+
+LayoutShip idleAt(std::int64_t id, const char* icao) { return {id, "Ship " + std::to_string(id), icao, "", false, false}; }
+
+}  // namespace
+
+// D-317: which ships a leg lists, and which are clickable.
+TEST(JourneyPageModel, ShipsOnPlannedLegs) {
+    JourneyPageFacts f = handMadeFacts(handMadeJourney("Loop", kFive, 0, JourneyState::Planned));
+    f.layoutShips = {idleAt(4, "KDEN"), idleAt(6, "KBOI"), {7, "Ship 7", "KBOI", "Other", false, false}};
+    auto m = pageOf(f);
+    EXPECT_EQ(shipsOf(rowOf(*m, "leg 1")["ships"]), QStringList{"4 Ship 4 1"});
+    EXPECT_EQ(shipsOf(rowOf(*m, "leg 3")["ships"]), QStringList{"6 Ship 6 1"});
+    EXPECT_TRUE(shipsOf(rowOf(*m, "leg 2")["ships"]).isEmpty());
+    EXPECT_EQ(shipsOf(detailOf(*m, "leg 3")["ships"]), QStringList{"6 Ship 6 1"});
+}
+
+TEST(JourneyPageModel, ConnectingLegListsOnlyItsShip) {
+    JourneyView j = handMadeJourney("Loop", kFive, 1, JourneyState::Flying, 1, {2});
+    j.airplaneId = 4;
+    JourneyPageFacts f = handMadeFacts(j);
+    f.layoutShips = {{4, "Ship 4", "KSLC", "Loop", false, false}, idleAt(6, "KSLC")};
+    auto m = pageOf(f);
+    EXPECT_EQ(shipsOf(rowOf(*m, "leg 2")["ships"]), QStringList{"4 Ship 4 1"});
+}
+
+TEST(JourneyPageModel, PausedOnlyNextLegClickable) {
+    JourneyPageFacts f = handMadeFacts(handMadeJourney("Loop", kFive, 2, JourneyState::Paused, 2));
+    f.layoutShips = {idleAt(6, "KBOI"), idleAt(8, "KPDX")};
+    auto m = pageOf(f);
+    EXPECT_EQ(shipsOf(rowOf(*m, "leg 3")["ships"]), QStringList{"6 Ship 6 1"});
+    EXPECT_EQ(shipsOf(rowOf(*m, "leg 5")["ships"]), QStringList{"8 Ship 8 0"});
+}
+
+TEST(JourneyPageModel, FlyingOtherShipsDimmed) {
+    JourneyView j = handMadeJourney("Loop", kFive, 2, JourneyState::Flying, 2);
+    j.airplaneId = 4;
+    JourneyPageFacts f = handMadeFacts(j);
+    f.layoutShips = {{4, "Ship 4", "KBOI", "Loop", false, false}, idleAt(6, "KBOI")};
+    auto m = pageOf(f);
+    EXPECT_EQ(shipsOf(rowOf(*m, "leg 3")["ships"]), (QStringList{"4 Ship 4 1", "6 Ship 6 0"}));
+}
+
+TEST(JourneyPageModel, FlownLegsListNoShips) {
+    JourneyView j = handMadeJourney("Loop", kFive, 2, JourneyState::Flying, 2);
+    j.airplaneId = 4;
+    JourneyPageFacts f = handMadeFacts(j);
+    f.layoutShips = {{4, "Ship 4", "KBOI", "Loop", false, false}, idleAt(6, "KDEN"), idleAt(8, "KSLC")};
+    auto m = pageOf(f);
+    EXPECT_TRUE(shipsOf(rowOf(*m, "leg 1")["ships"]).isEmpty());
+    EXPECT_TRUE(shipsOf(rowOf(*m, "leg 2")["ships"]).isEmpty());
+
+    JourneyPageFacts c = handMadeFacts(handMadeJourney("Loop", kFive, 5, JourneyState::Complete));
+    c.layoutShips = {idleAt(6, "KDEN")};
+    m = pageOf(c);
+    for (const QVariant& r : m->rows()) {
+        if (r.toMap()["kind"].toString() == "leg") EXPECT_TRUE(r.toMap()["ships"].toList().isEmpty());
+    }
+}
+
+TEST(JourneyPageModel, FlyLegStartsThenRequests) {
+    auto facts = std::make_shared<JourneyPageFacts>(
+        handMadeFacts(handMadeJourney("Loop", kFive, 0, JourneyState::Planned)));
+    facts->layoutShips = {idleAt(6, "KBOI")};
+    std::vector<std::pair<std::int64_t, std::int64_t>> started;
+    bool refuse = false;
+    JourneyPageModel::Actions a;
+    a.start = [&](std::int64_t journey, std::int64_t ship, std::string* error) {
+        if (refuse) {
+            *error = "nope";
+            return false;
+        }
+        started.emplace_back(journey, ship);
+        return true;
+    };
+    a.resume = [&](std::int64_t, std::int64_t, std::string*) {
+        ADD_FAILURE() << "resume on a planned journey";
+        return false;
+    };
+    JourneyPageModel m([facts](std::int64_t) { return std::optional(*facts); }, a, "XLY");
+    ASSERT_TRUE(m.open(7));
+    FlySpy fly(&m);
+    EXPECT_TRUE(m.flyLeg(2, 6));
+    EXPECT_EQ(started, (std::vector<std::pair<std::int64_t, std::int64_t>>{{7, 6}}));
+    ASSERT_EQ(fly.count(), 1);
+    EXPECT_EQ(fly.calls[0], (std::pair<qint64, int>{6, 2}));
+    EXPECT_EQ(fly.wrote, 1);
+
+    refuse = true;
+    EXPECT_FALSE(m.flyLeg(2, 6));
+    EXPECT_EQ(m.message(), "nope");
+    EXPECT_EQ(fly.count(), 1);
+}
+
+TEST(JourneyPageModel, FlyLegResumes) {
+    JourneyPageFacts f = handMadeFacts(handMadeJourney("Loop", kFive, 2, JourneyState::Paused, 2));
+    f.layoutShips = {idleAt(6, "KBOI")};
+    int starts = 0, resumes = 0;
+    JourneyPageModel::Actions a;
+    a.start = [&](std::int64_t, std::int64_t, std::string*) { return ++starts > 0; };
+    a.resume = [&](std::int64_t, std::int64_t, std::string*) { return ++resumes > 0; };
+    auto m = pageOf(f, a);
+    FlySpy fly(m.get());
+    EXPECT_TRUE(m->flyLeg(2, 6));
+    EXPECT_EQ(resumes, 1);
+    EXPECT_EQ(starts, 0);
+    EXPECT_EQ(fly.count(), 1);
+}
+
+// Review Focus 5.
+TEST(JourneyPageModel, PlannedNextLegNotClickable) {
+    JourneyView j = handMadeJourney("Loop", kFive, 2, JourneyState::Flying, 2);
+    j.airplaneId = 4;
+    j.legs[2].planned = true;
+    JourneyPageFacts f = handMadeFacts(j);
+    f.layoutShips = {{4, "Ship 4", "KBOI", "Loop", true, false}};
+    int calls = 0;
+    JourneyPageModel::Actions a;
+    a.start = a.resume = [&](std::int64_t, std::int64_t, std::string*) { return ++calls > 0; };
+    auto m = pageOf(f, a);
+    EXPECT_EQ(shipsOf(rowOf(*m, "leg 3")["ships"]), QStringList{"4 Ship 4 0"});
+    FlySpy fly(m.get());
+    EXPECT_FALSE(m->flyLeg(2, 4));
+    EXPECT_FALSE(m->message().isEmpty());
+    EXPECT_EQ(fly.count(), 0);
+    EXPECT_EQ(calls, 0);
+}
+
+TEST(JourneyPageModel, FlyingFlyLegContinuesWithoutAnAction) {
+    JourneyView j = handMadeJourney("Loop", kFive, 2, JourneyState::Flying, 2);
+    j.airplaneId = 4;
+    JourneyPageFacts f = handMadeFacts(j);
+    f.layoutShips = {{4, "Ship 4", "KBOI", "Loop", false, false}};
+    int calls = 0;
+    JourneyPageModel::Actions a;
+    a.start = a.resume = [&](std::int64_t, std::int64_t, std::string*) { return ++calls > 0; };
+    auto m = pageOf(f, a);
+    FlySpy fly(m.get());
+    EXPECT_TRUE(m->flyLeg(2, 4));
+    EXPECT_EQ(calls, 0);
+    EXPECT_EQ(fly.count(), 1);
+    EXPECT_EQ(fly.wrote, 0);
+}
+
+TEST(JourneyPageModel, RouteLegs) {
+    JourneyView j = handMadeJourney("Loop", kFive, 2, JourneyState::Flying, 2);
+    j.airplaneId = 4;
+    auto m = pageOf(handMadeFacts(j));
+    const QVariantList whole = detailOf(*m, "whole")["routeLegs"].toList();
+    ASSERT_EQ(whole.size(), 5);
+    std::size_t dots = 0;
+    for (int i = 0; i < 5; ++i) {
+        const QVariantMap leg = whole[i].toMap();
+        const QVariantList line = leg["line"].toList(), legDots = leg["dots"].toList();
+        if (i < 2) {
+            EXPECT_GE(line.size(), 2) << i;
+            EXPECT_TRUE(legDots.isEmpty()) << i;
+        } else {
+            EXPECT_TRUE(line.isEmpty()) << i;
+            ASSERT_FALSE(legDots.isEmpty()) << i;
+            const QGeoCoordinate first = legDots.front().value<QGeoCoordinate>();
+            EXPECT_NEAR(first.latitude(), kFive[static_cast<std::size_t>(i)].lat, 1e-6);
+            EXPECT_NEAR(first.longitude(), kFive[static_cast<std::size_t>(i)].lon, 1e-6);
+            dots += static_cast<std::size_t>(legDots.size());
+        }
+    }
+    EXPECT_GT(dots, 100u);
+    EXPECT_LT(dots, 320u);
+    const QVariantList leg = detailOf(*m, "leg 4")["routeLegs"].toList();
+    ASSERT_EQ(leg.size(), 1);
+    EXPECT_EQ(leg[0].toMap()["dots"].toList().size(), 41);
+    EXPECT_TRUE(leg[0].toMap()["line"].toList().isEmpty());
 }

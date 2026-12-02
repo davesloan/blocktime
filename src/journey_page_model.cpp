@@ -9,12 +9,15 @@
 #include <cmath>
 
 #include <QDateTime>
+#include <QGeoCoordinate>
 #include <QLocale>
 #include <QStringList>
 
+#include "geo.h"
 #include "header_text.h"
 #include "journey_list_model.h"
 #include "money.h"
+#include "ship_name.h"
 
 namespace {
 
@@ -233,6 +236,7 @@ void JourneyPageModel::build() {
                 const blocktime::Cents total = f ? f->flight.totalCents : 0;
                 r[QStringLiteral("money")] = signedMoney(total);
                 r[QStringLiteral("moneyNegative")] = total < 0;
+                r[QStringLiteral("ships")] = QVariantList();
             } else {
                 const auto& t = facts_->toFly[i];
                 const QString block = estimate(t ? t->estimatedBlockHours : 0);
@@ -247,6 +251,7 @@ void JourneyPageModel::build() {
                 }
                 r[QStringLiteral("money")] = QString();
                 r[QStringLiteral("moneyNegative")] = false;
+                r[QStringLiteral("ships")] = legShips(i);
             }
             rows_ << r;
         }
@@ -261,6 +266,69 @@ int JourneyPageModel::rowOfLeg(std::size_t leg) const {
         }
     }
     return -1;
+}
+
+// The ships parked at a leg to fly's origin (D-317): delivered ships of the layout in the fleet, either idle (on no
+// journey, no planned flight) or the journey's own; a connecting leg lists only its own ship, except a paused
+// journey's next leg, where any idle ship can resume. Clickable: planned, a leg starting a chain, idle ships; paused,
+// the next leg, idle ships; flying, the next leg, its own ship, while that leg isn't planned.
+QVariantList JourneyPageModel::legShips(std::size_t i) const {
+    QVariantList out;
+    if (!facts_ || i >= facts_->journey.legs.size()) return out;
+    const blocktime::JourneyView& j = facts_->journey;
+    const blocktime::JourneyLegView& leg = j.legs[i];
+    if (leg.flightId || j.state == JourneyState::Complete) return out;
+    const bool next = j.nextLeg == i;
+    for (const blocktime::LayoutShip& s : facts_->layoutShips) {
+        if (s.awaitingDelivery || s.airportIcao != leg.originIcao) continue;
+        const bool own = j.airplaneId == s.airplaneId;
+        const bool idle = s.journeyName.empty() && !s.plannedFlight;
+        if (!own && !idle) continue;
+        if (leg.connecting && !own && !(j.state == JourneyState::Paused && next)) continue;
+        bool clickable = false;
+        switch (j.state) {
+            case JourneyState::Planned: clickable = idle && !leg.connecting; break;
+            case JourneyState::Paused: clickable = idle && next; break;
+            case JourneyState::Flying: clickable = own && next && !leg.planned; break;
+            case JourneyState::Complete: break;
+        }
+        out << QVariantMap{{QStringLiteral("airplaneId"), static_cast<qint64>(s.airplaneId)},
+                           {QStringLiteral("text"), text(s.label)},
+                           {QStringLiteral("clickable"), clickable}};
+    }
+    return out;
+}
+
+namespace {
+
+QVariantList coordinates(const std::vector<blocktime::LatLon>& points) {
+    QVariantList out;
+    for (const blocktime::LatLon& p : points) out << QVariant::fromValue(QGeoCoordinate(p.lat, p.lon));
+    return out;
+}
+
+}  // namespace
+
+// Every leg (the whole journey) or one leg to fly, as RouteMap draws them on the tiles (D-317).
+QVariantList JourneyPageModel::routeLegs(std::optional<std::size_t> onlyLeg) const {
+    QVariantList out;
+    if (!facts_) return out;
+    const blocktime::JourneyView& j = facts_->journey;
+    const double dotSpacing = onlyLeg ? j.legs[*onlyLeg].distanceNm / 40 : j.totalNm() / 300;
+    for (std::size_t i = 0; i < j.legs.size(); ++i) {
+        if (onlyLeg && i != *onlyLeg) continue;
+        const blocktime::JourneyLegView& l = j.legs[i];
+        QVariantList line, dots;
+        if (l.flightId) {
+            const int segments = std::max(1, static_cast<int>(std::ceil(l.distanceNm / 50)));
+            line = coordinates(blocktime::greatCirclePoints(l.originLat, l.originLon, l.destLat, l.destLon, segments));
+        } else {
+            const int segments = dotSpacing > 0 ? std::max(1, static_cast<int>(std::lround(l.distanceNm / dotSpacing))) : 1;
+            dots = coordinates(blocktime::greatCirclePoints(l.originLat, l.originLon, l.destLat, l.destLon, segments));
+        }
+        out << QVariantMap{{QStringLiteral("line"), line}, {QStringLiteral("dots"), dots}};
+    }
+    return out;
 }
 
 std::optional<std::size_t> JourneyPageModel::selectedLeg() const {
@@ -359,7 +427,8 @@ QVariantMap JourneyPageModel::detail() const {
         return {{QStringLiteral("kind"), QStringLiteral("whole")},
                 {QStringLiteral("mapLegs"), JourneyListModel::mapLegs(j)},
                 {QStringLiteral("progress"), progress},
-                {QStringLiteral("where"), JourneyListModel::whereText(j)}};
+                {QStringLiteral("where"), JourneyListModel::whereText(j)},
+                {QStringLiteral("routeLegs"), routeLegs(std::nullopt)}};
     }
     const std::size_t i = *legIndex;
     const std::size_t n = j.legs.size();
@@ -463,6 +532,8 @@ QVariantMap JourneyPageModel::detail() const {
     d[QStringLiteral("block")] = block;
     d[QStringLiteral("money")] = moneyList;
     d[QStringLiteral("moneyNote")] = moneyNote;
+    d[QStringLiteral("ships")] = legShips(i);
+    d[QStringLiteral("routeLegs")] = routeLegs(i);
     return d;
 }
 
@@ -614,6 +685,40 @@ bool JourneyPageModel::pause() {
     }
     reload();
     emit journeyChanged();
+    return true;
+}
+
+bool JourneyPageModel::flyLeg(int legIndex, qint64 airplaneId) {
+    if (!facts_ || legIndex < 0 || static_cast<std::size_t>(legIndex) >= facts_->journey.legs.size()) return false;
+    message_.clear();
+    const blocktime::JourneyView& j = facts_->journey;
+    const blocktime::JourneyLegView& leg = j.legs[static_cast<std::size_t>(legIndex)];
+    bool clickable = false;
+    for (const QVariant& v : legShips(static_cast<std::size_t>(legIndex))) {
+        const QVariantMap s = v.toMap();
+        if (s[QStringLiteral("airplaneId")].toLongLong() == airplaneId) clickable = s[QStringLiteral("clickable")].toBool();
+    }
+    if (!clickable) {
+        message_ = leg.planned ? QStringLiteral("Leg %1 is planned: open Your flight.").arg(leg.seq)
+                               : QStringLiteral("%1 can't fly leg %2 now.").arg(text(blocktime::shipLabel(airplaneId))).arg(leg.seq);
+        emit changed();
+        return false;
+    }
+    const std::int64_t journeyId = j.id;
+    const JourneyState state = j.state;
+    if (state == JourneyState::Planned || state == JourneyState::Paused) {
+        const auto& act = state == JourneyState::Paused ? actions_.resume : actions_.start;
+        std::string error;
+        if (!act || !act(journeyId, airplaneId, &error)) {
+            message_ = text(error);
+            emit changed();
+            return false;
+        }
+        choosing_ = false;
+        reload();
+        emit journeyChanged();
+    }
+    emit flyRequested(airplaneId, legIndex);
     return true;
 }
 
