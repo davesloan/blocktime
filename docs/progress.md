@@ -87,7 +87,9 @@ Newest entries at the top. Add an entry at the end of every working session.
 - Esc in a popup keeps it.
 - A release-only test warning fixed.
 
-**Next step:** Dave runs 0.29.0 and the checks above, and confirms D-318; then the first real journey flight (19a–19c's
+**Dave's answers (2026-12-02):** D-318 approved.
+
+**Next step:** Dave runs 0.29.0 and the checks above; then the first real journey flight (19a–19c's
 sim checks), then rotations.
 
 ## 2026-12-02 — Milestone 19d planned: journey fixes and conveniences

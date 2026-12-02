@@ -5427,7 +5427,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-318 — Claude's calls while building milestone 19d
 - Date: 2026-12-02
-- Status: Proposed
+- Status: Accepted (approved by Dave, 2026-12-02)
 - Decided by: Claude
 - Area: app, tests
 - Decision:
