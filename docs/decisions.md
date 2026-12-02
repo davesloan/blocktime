@@ -5315,3 +5315,25 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: small calls needed to build the plan; each is cheap to change.
 - Alternatives considered: per-keystroke codes (a half-typed "K" would become a leg); a separate refusal line under the
   footer (the same text twice).
+
+## D-314 — Milestone 19c's plan: a journey's page
+- Date: 2026-12-02
+- Status: Proposed
+- Decided by: Claude
+- Area: app
+- Decision: Plan `docs/plans/2026-12-02-milestone-19c-journey-page.md`. A core read (`journey_page.h`) gathers a
+  journey's flown legs' flights and measurements, each leg to fly's load and money preview at full load (the ship on
+  it, else the layout at the type's lease rate), and the ships that could fly it; `JourneyPageModel` makes the texts
+  and runs the store's actions. **Buttons by state:** planned Edit legs, Delete, Start; flying Edit legs, Pause,
+  Delete, Continue Journey (Your flight, with Pause and Delete hidden, while its next leg is planned); paused Edit
+  legs, Delete, Resume; complete Delete only (**Edit legs hidden on a complete journey**). Start and Resume pick the
+  ship in a row on the page and only attach it; with none, the row says where each ship of the layout is or why it
+  can't. Delete asks first in place. **The fold:** the run of all-flown leg groups (a chain counts as one) right
+  before the next leg's folds all but its last 2 groups when it has more than 3; planned and complete journeys don't
+  fold. The page opens on the next leg, or on Whole journey. A flown leg's line leaves out the departure gate (not
+  stored), and the cruise level without a plan row. Money grouped as the mockup groups it. The demo's flown legs get
+  phases, services and money lines in the scratch copy. `--journey <name>` and `--leg <n>` for checking with `--grab`.
+  No migration; version 0.28.0. A journey line in Live's header is not in 19c unless Dave asks for it.
+- Why: the smallest page that does everything `docs/journeys.md` puts on it, with every text testable in C++.
+- Alternatives considered: Start opening the dispatch form at once; Edit legs on a complete journey (appending legs);
+  a modal dialog for Delete; folding by a fixed count from leg 1 (breaks for a journey started mid-loop).

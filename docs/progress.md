@@ -22,6 +22,20 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — Milestone 19c planned: a journey's page
+
+**Done:**
+- The plan: `docs/plans/2026-12-02-milestone-19c-journey-page.md` (6 tasks, no migration, version 0.28.0). A core
+  read of a journey's page facts (`journey_page.h`), a `JourneyPageModel` with every text and the actions (Start,
+  Continue Journey, Pause, Resume, Edit legs, Delete), the page per mockup v4 screen 2, a richer demo, and
+  `--journey <name>` / `--leg <n>` for checking it with `--grab`.
+- Claude's calls in D-314 (Proposed): buttons by state (Edit legs hidden on a complete journey), Start/Resume pick
+  the ship on the page and only attach it, the fold rule, preview pricing for a journey with no ship, money grouping.
+
+**Waiting on Dave:** approve the plan and D-314; say whether Live's header should show a journey line in 19c.
+
+**Next step:** a new session (D-121) builds 19c from the plan.
+
 ## 2026-12-02 — Milestone 19b built: the Journeys list and New Journey (0.27.0)
 
 **Done** (plan `docs/plans/2026-12-02-milestone-19b-journeys-list-and-new-journey.md`, D-311–D-313):
