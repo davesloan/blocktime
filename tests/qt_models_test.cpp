@@ -3641,8 +3641,8 @@ TEST(AddAircraft, ReadFillsFormAndPreselects) {
     EXPECT_EQ(m.layouts()[m.layoutIndex()].toMap()["name"].toString(), "737-800 Two-class");
     const QVariantList holds = m.holds();
     ASSERT_EQ(holds.size(), 2);
-    EXPECT_EQ(holds[0].toMap()["lb"].toString(), "7,941");
-    EXPECT_EQ(holds[1].toMap()["lb"].toString(), "10,059");
+    EXPECT_EQ(holds[0].toMap()["lb"].toString(), "8,003");  // 18,000 lb split 7,846 : 9,799 (D-302)
+    EXPECT_EQ(holds[1].toMap()["lb"].toString(), "9,997");
     EXPECT_EQ(m.refusal(), "");
 }
 

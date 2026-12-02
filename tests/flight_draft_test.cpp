@@ -206,8 +206,8 @@ TEST(FlightDraft, FullyLoadedKeepsTheRandomRoll) {
     d.setFullyLoaded(true);
     EXPECT_TRUE(d.fullyLoaded());
     EXPECT_FALSE(d.bellyCargoAvailable());  // fully loaded always carries cargo
-    EXPECT_EQ(d.loads().cabins.at(0).passengers, 16);
-    EXPECT_EQ(d.loads().cabins.at(1).passengers, 144);
+    EXPECT_EQ(d.loads().cabins.at(0).passengers, 12);
+    EXPECT_EQ(d.loads().cabins.at(1).passengers, 148);
     d.setFullyLoaded(false);
     EXPECT_EQ(d.loads().cabins.at(1).passengers, random.cabins.at(1).passengers);
     EXPECT_EQ(d.loads().cargoLb, random.cargoLb);

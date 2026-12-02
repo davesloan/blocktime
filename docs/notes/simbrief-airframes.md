@@ -56,3 +56,9 @@ From Dave's SimBrief airframe, 2026-11-22. Dave checked every number in the sim'
 - PMDG's load page holds are 40,074 / 34,131 / 7,813 lb (82,018 lb), against SimBrief's 82,020 lb max cargo split
   10:8:2 in the catalog. Dave: the totals matching is enough. Cap the layout's holds to PMDG's only if PMDG ever
   refuses a full load.
+
+## The 737-800 Two-class (2026-12-01, D-302)
+
+- Dave's layout: 12 first, 148 economy (160). Max cargo 17,645 lb, which PMDG splits 7,846 forward / 9,799 aft; the
+  shipped Two-class layout uses those as its hold shares. N800CR, leased before, keeps its own seats and holds until
+  the one-off SQL in the 2026-12-01 progress entry is run.

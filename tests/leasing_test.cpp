@@ -116,10 +116,10 @@ TEST_F(Leasing, LeaseFromReadingWritesEverything) {
     EXPECT_EQ(a.fuelOnBoardLb, 0);
     EXPECT_TRUE(a.awaitingDelivery);
     EXPECT_EQ(count("SELECT simbrief_airframe_id = '1_1' FROM airplane"), 1);
-    EXPECT_EQ(count("SELECT seats FROM airplane_cabin WHERE cabin_class = 'business'"), 16);
-    EXPECT_EQ(count("SELECT seats FROM airplane_cabin WHERE cabin_class = 'economy'"), 144);
-    EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'forward'"), 7941);
-    EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'aft'"), 10059);
+    EXPECT_EQ(count("SELECT seats FROM airplane_cabin WHERE cabin_class = 'first'"), 12);
+    EXPECT_EQ(count("SELECT seats FROM airplane_cabin WHERE cabin_class = 'economy'"), 148);
+    EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'forward'"), 8003);
+    EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'aft'"), 9997);
     EXPECT_EQ(count("SELECT ratio FROM airplane_hold WHERE hold = 'aft'"), 5);
     const auto limits = airplaneLimits(db_, id);
     ASSERT_TRUE(limits.has_value());
@@ -348,11 +348,11 @@ TEST_F(Leasing, RereadShowsOnlyChanges) {
     EXPECT_EQ(plan.refusal, "");
     EXPECT_EQ(changeLines(plan), (std::vector<std::string>{"Bag weight: 55 lb → 80 lb",
                                                            "Max cargo: 18,000 lb → 20,000 lb",
-                                                           "Forward hold: 7,941 lb → 8,823 lb",
-                                                           "Aft hold: 10,059 lb → 11,177 lb"}));
+                                                           "Forward hold: 8,003 lb → 8,893 lb",
+                                                           "Aft hold: 9,997 lb → 11,107 lb"}));
     EXPECT_EQ(applyReread(db_, catalog_, id, r, catalog_.airframe("737-800 Two-class"), "2026-11-27T10:00:00Z"), "");
     EXPECT_EQ(airplaneLimits(db_, id)->bagWeightLb, 80);
-    EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'aft'"), 11177);
+    EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'aft'"), 11107);
     EXPECT_EQ(count("SELECT max_cargo_lb FROM airplane_simbrief"), 20000);
     EXPECT_TRUE(planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Two-class")).changes.empty());
 }
@@ -379,7 +379,9 @@ TEST_F(Leasing, RereadLayoutChangeReplacesCabins) {
     const RereadPlan plan = planReread(db_, catalog_, id, r, catalog_.airframe("737-800 All-economy"));
     EXPECT_EQ(plan.refusal, "");
     EXPECT_EQ(changeLines(plan), (std::vector<std::string>{"Max passengers: 160 → 184",
-                                                           "Layout: 737-800 Two-class → 737-800 All-economy"}));
+                                                           "Layout: 737-800 Two-class → 737-800 All-economy",
+                                                           "Forward hold: 8,003 lb → 7,941 lb",
+                                                           "Aft hold: 9,997 lb → 10,059 lb"}));
     EXPECT_EQ(applyReread(db_, catalog_, id, r, catalog_.airframe("737-800 All-economy"), "2026-11-27T10:00:00Z"), "");
     EXPECT_EQ(count("SELECT COUNT(*) FROM airplane_cabin"), 1);
     EXPECT_EQ(count("SELECT seats FROM airplane_cabin WHERE cabin_class = 'economy'"), 184);

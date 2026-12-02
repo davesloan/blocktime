@@ -5089,3 +5089,18 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: points only, with distance computed from the thinned points; the backfill as a migration
   step (the runner has no log directory); a Qt `LiveFlightFeed` object beside the bridge (its signals would race the
   bridge's, the ordering problem 3.3 is about); fixing the recorder's ordering gaps in the same change.
+
+## D-302 — The 737-800 Two-class is 12 first, 148 economy; its holds are 7,846 / 9,799 lb
+- Date: 2026-12-01
+- Status: Accepted
+- Decided by: Dave (the seats and the hold split); Claude (first rather than business, the ratio kept, the fix for N800CR)
+- Area: data
+- Decision: `data/aircraft/pmdg-737-800.yaml`'s Two-class layout is `{ first: 12, economy: 148 }` (160 seats, as
+  before) and its hold shares are `forward 7846`, `aft 9799`: Dave's 17,645 lb max cargo as PMDG splits it. "FC" is
+  read as first class, so the front cabin sells at `first_times_economy` (5×) instead of business (3×). The loading
+  ratio stays 4:5 (44.4% forward against 44.5%). The All-economy layout keeps its 7,500 / 9,500 estimate: Dave gave
+  the split for the two-class airframe. N800CR, leased before, keeps its 16 business / 144 economy and 7,784 / 9,861 lb
+  until a one-off SQL replaces them (backup first), as for N771CR in D-269; settled flights keep their `flight_cabin`.
+- Alternatives considered: `business: 12` (the US domestic "first" product is closer to business); a migration or a
+  UI to re-seat airplanes; the same hold split for All-economy.
+

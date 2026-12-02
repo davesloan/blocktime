@@ -148,7 +148,8 @@ Opened by Manage. Layout as `3-aircraft-screen.html` B.
 **Right: four cards**, each saying where its values come from:
 
 - **Layout** (catalog): the layout's name, seats per class, the holds' total and each hold's maximum, drawn as a bar.
-  (The 777-300ER Standard is 12 first, 42 business, 316 economy from 0.21.0, D-269.)
+  (The 777-300ER Standard is 12 first, 42 business, 316 economy from 0.21.0, D-269; the 737-800 Two-class 12 first,
+  148 economy, D-302.)
 - **Weights** (SimBrief, with the date read): empty weight, MZFW, MTOW, MLW, max fuel, passenger and bag weight.
 - **SimBrief**: Internal ID, base type, min runway, max payload (MZFW − empty weight).
 - **Record & lease**: fuel on board, flights and hours, and the lease ("$940 per block hour", milestone 18).
@@ -293,10 +294,10 @@ simbrief_base_types: [B738]
 factory: KBFI             # where a factory delivery starts (design.md §6)
 layouts:
   - name: 737-800 Two-class
-    cabins: { business: 16, economy: 144 }
+    cabins: { first: 12, economy: 148 }
     holds:                                 # each hold's share of SimBrief's Max Cargo, and the loading ratio
-      - { hold: forward, share_lb: 7500, ratio: 4 }
-      - { hold: aft, share_lb: 9500, ratio: 5 }
+      - { hold: forward, share_lb: 7846, ratio: 4 }
+      - { hold: aft, share_lb: 9799, ratio: 5 }
     fuel_burn_lb_per_nm: 9.5               # optional (D-119)
   - name: 737-800 All-economy
     cabins: { economy: 184 }

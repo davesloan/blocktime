@@ -182,6 +182,20 @@ TEST(AircraftFiles, Shipped777300erHasThreeClasses) {
     EXPECT_EQ(total, 370);
 }
 
+TEST(AircraftFiles, Shipped737800TwoClassIsDavesLayout) {  // D-302
+    const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
+    const CatalogAirframe* two = catalog.airframe("737-800 Two-class");
+    ASSERT_NE(two, nullptr);
+    std::map<std::string, int> seats;
+    for (const auto& c : two->cabins) seats[c.cabinClass] = c.seats;
+    EXPECT_EQ(seats, (std::map<std::string, int>{{"first", 12}, {"economy", 148}}));
+    ASSERT_EQ(two->holds.size(), 2u);
+    EXPECT_EQ(two->holds[0].hold, "forward");
+    EXPECT_EQ(two->holds[0].maxLb, 7846);
+    EXPECT_EQ(two->holds[1].hold, "aft");
+    EXPECT_EQ(two->holds[1].maxLb, 9799);
+}
+
 TEST(Catalog, HourlyLeaseFromFile) {  // D-284
     std::vector<std::string> notices;
     const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", &notices);

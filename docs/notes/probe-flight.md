@@ -20,6 +20,11 @@ Nothing extra is requested without the flag. Results go in this note once a prob
   files are in `%APPDATA%\Microsoft Flight Simulator\Packages\pmdg-aircraft-<type>\work\`: `737_Options.ini` (736, 738)
   and `777_Options.ini` (77er, 77w, 77f). On 2026-11-24 the 737 files had it and the 777 files had no `[SDK]` section
   at all, so the 777 flight logged no `probe_pmdg_777` lines. It was added to all three the same day.
+- **A PMDG reinstall or update wipes it.** On 2026-12-01 both 737 `work` folders were recreated (around 11:00 local)
+  and the 737-800's file came back with an empty `[SDK]` section: all three 737-800 flights that day logged
+  `"pmdg":false` on every `cockpit` line. The line was added back the same day (old file kept as
+  `737_Options.ini.before-sdk`). After any PMDG update, check every variant's file. The aircraft reads the file only
+  when it loads, so reload it after an edit.
 
 ## What's logged
 

@@ -218,8 +218,9 @@ Aircraft refuses a new lease until a flight brings it back.
 - `--log-dir <folder>` writes the event log somewhere else.
 - **PMDG's data:** the debrief reads the 737's seat belt sign and retractable landing lights and both families' VREF
   and landing flaps from PMDG's SDK broadcast (D-159). That needs the SDK headers from the PMDG install at build time
-  (without them those checks show as not checked), and on the 777 `EnableDataBroadcast=1` in the `[SDK]` section of
-  its `777_Options.ini`:
+  (without them those checks show as not checked), and on every 737 and 777 variant `EnableDataBroadcast=1` in the
+  `[SDK]` section of its `737_Options.ini` or `777_Options.ini` (paths in `docs/notes/probe-flight.md`; a PMDG
+  reinstall or update wipes it):
 
   ```powershell
   cmake --preset x64-release "-DBLOCKTIME_PMDG_NG3_SDK_DIR=I:/flightsim/community/pmdg-aircraft-738/Documentation/SDK" "-DBLOCKTIME_PMDG_777X_SDK_DIR=I:/flightsim/community/pmdg-aircraft-77w/Documentation/SDK"

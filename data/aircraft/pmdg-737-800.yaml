@@ -17,10 +17,10 @@ simbrief_base_types: [B738]   # estimate: confirm from a SimBrief screenshot
 factory: KBFI
 layouts:
   - name: 737-800 Two-class
-    cabins: { business: 16, economy: 144 }      # estimate
-    holds:
-      - { hold: forward, share_lb: 7500, ratio: 4 }   # estimate
-      - { hold: aft, share_lb: 9500, ratio: 5 }       # estimate
+    cabins: { first: 12, economy: 148 }         # Dave's layout (2026-12-01, D-302)
+    holds:   # Dave's 17,645 lb max cargo, as PMDG splits it (2026-12-01, D-302)
+      - { hold: forward, share_lb: 7846, ratio: 4 }
+      - { hold: aft, share_lb: 9799, ratio: 5 }
   - name: 737-800 All-economy
     cabins: { economy: 184 }                    # estimate
     holds:

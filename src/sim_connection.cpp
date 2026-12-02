@@ -418,7 +418,7 @@ bool SimConnection::setup() {
         check(SimConnect_AddToFacilityDefinition(h(handle_), DEF_THRESHOLDS, kThresholdFields[i]), kThresholdLabels[i]);
     }
     // PMDG's broadcasts (D-159): true only when the build has the SDK header. Whether one arrives depends on the
-    // aircraft loaded (and, on the 777, EnableDataBroadcast in its options file).
+    // aircraft loaded and on EnableDataBroadcast in its options file (737 and 777 alike).
     const bool pmdg737 = probe::registerPmdg737(handle_, REQ_PMDG_737);
     const bool pmdg777 = probe::registerPmdg777(handle_, REQ_PMDG_777);
     log_.write("pmdg_data", {{"737", pmdg737}, {"777", pmdg777}});

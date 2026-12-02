@@ -22,6 +22,42 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-01 — 737-800 Two-class: 12 first, 148 economy, holds 7,846 / 9,799 lb (D-302)
+
+**Done:**
+- `data/aircraft/pmdg-737-800.yaml`'s Two-class layout is Dave's: 12 first, 148 economy; hold shares 7,846 forward /
+  9,799 aft (his 17,645 lb max cargo as PMDG splits it). Test `AircraftFiles.Shipped737800TwoClassIsDavesLayout`;
+  five tests that read the shipped catalog updated to the new numbers.
+- Build fix: copying `data/aircraft` next to the exe is its own always-run target (`blocktime-aircraft-data`). As a
+  `POST_BUILD` step it ran only when the exe relinked, so a YAML-only change never reached the app.
+
+**Working / verified:**
+- Debug and release build with no warnings; all 1,386 tests pass.
+
+- N800CR (leased before, was 16 business / 144 economy and 7,784 / 9,861 lb holds) re-seated on Dave's airline with
+  the SQL below, BlockTime closed, backup `blocktime.before-738-cabins.db`; integrity and foreign-key checks clean. It
+  had no planned flight; settled flights keep their own `flight_cabin` rows.
+
+**Unverified or broken:**
+- Not yet seen in the app: N800CR's New Flight should offer 12 first / 148 economy and holds of 7,846 / 9,799 lb.
+
+```sql
+BEGIN;
+DELETE FROM airplane_cabin WHERE airplane_id = (SELECT airplane_id FROM airplane WHERE registration = 'N800CR');
+INSERT INTO airplane_cabin (airplane_id, cabin_class, seats)
+  SELECT a.airplane_id, v.column1, v.column2
+  FROM airplane a, (VALUES ('first', 12), ('economy', 148)) v
+  WHERE a.registration = 'N800CR';
+UPDATE airplane_hold SET max_lb = 7846
+  WHERE hold = 'forward' AND airplane_id = (SELECT airplane_id FROM airplane WHERE registration = 'N800CR');
+UPDATE airplane_hold SET max_lb = 9799
+  WHERE hold = 'aft' AND airplane_id = (SELECT airplane_id FROM airplane WHERE registration = 'N800CR');
+COMMIT;
+```
+
+**Next step:**
+- Unchanged from the entry below.
+
 ## 2026-12-01 — Fix step 4 built: tracks in the database, LiveFlight, the recorder split (0.24.0)
 
 **Done** (plan `docs/plans/2026-12-01-fix-step-4-journeys-groundwork.md`, D-300, D-301):

@@ -434,12 +434,14 @@ add_custom_command(TARGET blocktime-app POST_BUILD
           --skip-plugin-types position --verbose 0 "$<TARGET_FILE:blocktime-app>"
   COMMENT "windeployqt blocktime-app"
   VERBATIM)
-# The supported aircraft (D-243) ship next to the exe: data\aircraft\*.yaml, refreshed on every build.
-add_custom_command(TARGET blocktime-app POST_BUILD
+# The supported aircraft (D-243) ship next to the exe: data\aircraft\*.yaml, refreshed on every build. Its own
+# always-run target, not a POST_BUILD step: that runs only when the exe relinks, so a YAML-only change was missed.
+add_custom_target(blocktime-aircraft-data ALL
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/data/aircraft"
           "$<TARGET_FILE_DIR:blocktime-app>/data/aircraft"
   COMMENT "Copy data/aircraft next to blocktime-app"
   VERBATIM)
+add_dependencies(blocktime-aircraft-data blocktime-app)
 
 # The debrief replay tool (docs/debrief.md section 8): the checks, the score and Claude's request for a flight in a
 # saved event log, with the app's own code. A console app; it runs with the Qt DLLs windeployqt put next to the app.
