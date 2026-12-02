@@ -54,8 +54,7 @@ Newest entries at the top. Add an entry at the end of every working session.
 - Whether each of the three seeded SimBrief profiles carries its livery's default registration: Dave checks in
   SimBrief.
 
-**Decisions waiting on Dave:** D-306 (airplane drops `aircraft_type_id`; no reread layout picker; "—" without a
-profile; the lease button "Lease a {layout}").
+**Dave's answers:** D-306 approved (2026-12-01). Milestone 18c closed.
 
 **Next step:** milestone 19's brainstorm (Journeys) from D-303, in a new session.
 

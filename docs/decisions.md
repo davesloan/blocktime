@@ -5156,7 +5156,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-306 — Building milestone 18c: the airplane row and the screens
 - Date: 2026-12-01
-- Status: Proposed
+- Status: Accepted (approved by Dave on 2026-12-01)
 - Decided by: Claude
 - Area: data, app
 - Decision: The `airplane` table drops `aircraft_type_id`: a ship's type is its layout's, read through
