@@ -93,6 +93,7 @@ add_library(blocktime-core STATIC
   src/geo.cpp
   src/gsx_timeline.cpp
   src/gsx_watcher.cpp
+  src/layouts.cpp
   src/leasing.cpp
   src/loads.cpp
   src/flight_draft.cpp
@@ -226,6 +227,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/leasing_test.cpp
     tests/logbook_test.cpp
     tests/ship_name_test.cpp
+    tests/ships_test.cpp
     tests/window_placement_test.cpp
     tests/loads_test.cpp
     tests/pricing_test.cpp

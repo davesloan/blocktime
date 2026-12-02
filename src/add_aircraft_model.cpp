@@ -37,8 +37,6 @@ struct NumberField {
 };
 
 constexpr TextField kTextFields[] = {
-    {"registration", "Registration", &SimbriefReading::registration, true},
-    {"finNumber", "Tail (Fin Number)", &SimbriefReading::finNumber, false},
     {"internalId", "Internal ID", &SimbriefReading::internalId, true},
     {"baseType", "Base type", &SimbriefReading::baseType, true},
 };
@@ -176,7 +174,7 @@ void AddAircraftModel::setField(const QString& key, const QString& value) {
     for (const TextField& f : kTextFields) {
         if (k == f.key) {
             std::string text = value.trimmed().toStdString();
-            if (k == "registration" || k == "baseType") text = value.trimmed().toUpper().toStdString();
+            if (k == "baseType") text = value.trimmed().toUpper().toStdString();
             reading_.*f.member = text;
         }
     }
@@ -354,7 +352,7 @@ QString AddAircraftModel::refusal() const {
 bool AddAircraftModel::canRetry() const { return state_ == "failed" && claude_.hasKey() && !image_.isEmpty(); }
 
 QString AddAircraftModel::leaseButtonText() const {
-    return reading_.registration.empty() ? QStringLiteral("Lease") : QStringLiteral("Lease %1").arg(q(reading_.registration));
+    return layout() ? QStringLiteral("Lease a %1").arg(q(layout()->name)) : QStringLiteral("Lease");
 }
 
 bool AddAircraftModel::lease() {

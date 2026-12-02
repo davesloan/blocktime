@@ -13,6 +13,7 @@
 #include "accepted_breakdown.h"
 #include "airline_queries.h"
 #include "geo.h"
+#include "layouts.h"
 #include "ship_name.h"
 #include "taxi_history.h"
 
@@ -22,22 +23,15 @@ namespace {
 
 constexpr double kMetresPerNm = 1852.0;
 
+// The ship's layout's seats and holds (D-304).
 std::vector<Cabin> cabinsOf(db::Database& db, std::int64_t airplaneId) {
-    std::vector<Cabin> out;
-    db::Statement q(db, "SELECT cabin_class, seats FROM airplane_cabin WHERE airplane_id = ?"
-                        " ORDER BY CASE cabin_class WHEN 'first' THEN 0 WHEN 'business' THEN 1 ELSE 2 END");
-    q.bind(1, airplaneId);
-    while (q.next()) out.push_back({q.text(0), static_cast<int>(q.integer(1))});
-    return out;
+    const auto layout = airplaneLayoutId(db, airplaneId);
+    return layout ? layoutCabins(db, *layout) : std::vector<Cabin>{};
 }
 
 std::vector<Hold> holdsOf(db::Database& db, std::int64_t airplaneId) {
-    std::vector<Hold> out;
-    db::Statement q(db, "SELECT hold, max_lb, ratio FROM airplane_hold WHERE airplane_id = ?"
-                        " ORDER BY CASE hold WHEN 'main_deck' THEN 0 WHEN 'forward' THEN 1 WHEN 'aft' THEN 2 ELSE 3 END");
-    q.bind(1, airplaneId);
-    while (q.next()) out.push_back({q.text(0), static_cast<int>(q.integer(1)), static_cast<int>(q.integer(2))});
-    return out;
+    const auto layout = airplaneLayoutId(db, airplaneId);
+    return layout ? layoutHolds(db, *layout) : std::vector<Hold>{};
 }
 
 std::optional<std::int64_t> airportId(db::Database& db, const std::string& icao) {
@@ -59,10 +53,11 @@ void bindText(db::Statement& q, int index, const std::string& text) {
 
 std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::int64_t airplaneId) {
     db::Statement q(db,
-                    "SELECT a.airplane_id, a.airframe_name, t.code, t.family, t.role, a.simbrief_airframe_id,"
+                    "SELECT a.airplane_id, l.name, t.code, t.family, t.role, COALESCE(sp.simbrief_airframe_id, ''),"
                     " p.icao_code, p.name, p.time_zone, p.latitude, p.longitude, t.cruise_speed_kt,"
                     " a.awaiting_delivery, COALESCE(a.free_flight_number, ''), a.hourly_lease_cents"
-                    " FROM airplane a JOIN aircraft_type t USING (aircraft_type_id)"
+                    " FROM airplane a JOIN layout l USING (layout_id) JOIN aircraft_type t USING (aircraft_type_id)"
+                    " LEFT JOIN simbrief_profile sp ON sp.layout_id = a.layout_id"
                     " JOIN airport p ON p.airport_id = a.location_airport_id"
                     " WHERE a.airplane_id = ? AND a.returned_on IS NULL");
     q.bind(1, airplaneId);
@@ -89,6 +84,14 @@ std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::int64_t 
     if (!limits) return std::nullopt;
     a.limits = *limits;
     return a;
+}
+
+std::string flyRefusal(db::Database& db, std::int64_t airplaneId) {
+    db::Statement q(db, "SELECT 1 FROM airplane a WHERE a.airplane_id = ? AND a.returned_on IS NULL"
+                        " AND NOT EXISTS (SELECT 1 FROM simbrief_profile p WHERE p.layout_id = a.layout_id)");
+    q.bind(1, airplaneId);
+    if (!q.next()) return "";
+    return shipLabel(airplaneId) + " needs its layout's SimBrief profile: use New screenshot on the aircraft screen.";
 }
 
 std::vector<FlightKind> allowedKinds(const FlightAirplane& a) {
@@ -253,14 +256,15 @@ constexpr ViewTables kFlownTables{"flight", "flight_id", "planned_destination_ai
 std::optional<PlannedFlightView> readFlightView(db::Database& db, const ViewTables& t, const std::string& where,
                                                 std::string_view whereValue) {
     db::Statement q(db,
-                    std::string("SELECT f.") + t.key + ", a.airframe_name, t.code, a.simbrief_airframe_id, o.icao_code,"
+                    std::string("SELECT f.") + t.key + ", l.name, t.code, COALESCE(sp.simbrief_airframe_id, ''), o.icao_code,"
                     " o.name, d.icao_code, d.name, f.flight_number, f.kind, t.family, t.role, t.cruise_speed_kt,"
                     " f.cargo_lb, f.fuel_price_cents_per_100lb, f.planned_at, COALESCE(f.origin_runway, ''),"
                     " COALESCE(f.destination_runway, ''), o.latitude, o.longitude, d.latitude, d.longitude,"
                     " a.airplane_id, COALESCE(" + t.parking + ", ''), IIF(o.city = '', o.name, o.city),"
                     " IIF(d.city = '', d.name, d.city), " + t.fuelOnRecord + ", f.additional_fuel_lb, a.hourly_lease_cents" +
                     " FROM " + t.flight + " f JOIN airplane a USING (airplane_id)"
-                    " JOIN aircraft_type t USING (aircraft_type_id)"
+                    " JOIN layout l ON l.layout_id = a.layout_id JOIN aircraft_type t USING (aircraft_type_id)"
+                    " LEFT JOIN simbrief_profile sp ON sp.layout_id = a.layout_id"
                     " JOIN airport o ON o.airport_id = f.origin_airport_id"
                     " JOIN airport d ON d.airport_id = f." + t.destination + " " + where +
                     " ORDER BY f." + t.key + " LIMIT 1");
@@ -297,7 +301,8 @@ std::optional<PlannedFlightView> readFlightView(db::Database& db, const ViewTabl
     for (const Cabin& c : cabinsOf(db, airplaneId)) v.seatsInstalled += c.seats;
     v.limits = airplaneLimits(db, airplaneId).value_or(AirplaneLimits{});
     v.holds = holdsOf(db, airplaneId);
-    db::Statement weights(db, "SELECT empty_weight_lb, mtow_lb FROM airplane_simbrief WHERE airplane_id = ?");
+    db::Statement weights(db, "SELECT p.empty_weight_lb, p.mtow_lb FROM simbrief_profile p JOIN airplane a"
+                              " USING (layout_id) WHERE a.airplane_id = ?");
     weights.bind(1, airplaneId);
     if (weights.next()) {
         v.emptyWeightLb = static_cast<int>(weights.integer(0));
@@ -448,7 +453,8 @@ bool storeSimbriefPlan(db::Database& db, std::int64_t plannedFlightId, const Sim
 std::optional<FlightTarget> flightTarget(db::Database& db, const PlannedFlightView& flight) {
     db::Statement q(db, "SELECT t.sim_folder, o.latitude, o.longitude, a.fuel_on_board_lb, d.latitude, d.longitude"
                         " FROM planned_flight f"
-                        " JOIN airplane a USING (airplane_id) JOIN aircraft_type t USING (aircraft_type_id)"
+                        " JOIN airplane a USING (airplane_id) JOIN layout l ON l.layout_id = a.layout_id"
+                        " JOIN aircraft_type t USING (aircraft_type_id)"
                         " JOIN airport o ON o.airport_id = f.origin_airport_id"
                         " JOIN airport d ON d.airport_id = f.destination_airport_id WHERE f.planned_flight_id = ?");
     q.bind(1, flight.id);

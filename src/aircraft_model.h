@@ -53,8 +53,8 @@ class AircraftModel : public QObject {
     Q_PROPERTY(QString rereadError READ rereadError NOTIFY changed)
     Q_PROPERTY(QVariantList rereadChanges READ rereadChanges NOTIFY changed)  // {label, before, after}
     Q_PROPERTY(QString rereadRefusal READ rereadRefusal NOTIFY changed)
-    Q_PROPERTY(QVariantList rereadLayouts READ rereadLayouts NOTIFY changed)  // {name, detail, enabled}
-    Q_PROPERTY(int rereadLayoutIndex READ rereadLayoutIndex WRITE setRereadLayoutIndex NOTIFY changed)
+    // "Drop the 737-800 Economy's SimBrief profile screenshot here. It updates every ship of this layout." (D-304)
+    Q_PROPERTY(QString rereadPrompt READ rereadPrompt NOTIFY changed)
 
 public:
     AircraftModel(blocktime::db::Database& db, const blocktime::Catalog& catalog, ReviewClient& claude,
@@ -91,9 +91,7 @@ public:
     QString rereadError() const { return rereadError_; }
     QVariantList rereadChanges() const;
     QString rereadRefusal() const;
-    QVariantList rereadLayouts() const;
-    int rereadLayoutIndex() const { return rereadLayoutIndex_; }
-    void setRereadLayoutIndex(int index);
+    QString rereadPrompt() const;
 
 signals:
     void changed();
@@ -103,6 +101,7 @@ signals:
 private:
     struct Detail {
         std::int64_t id = 0;
+        std::int64_t layoutId = 0;
         std::string flightNumber, typeCode, layoutName, location, simbriefId;
         int fuelLb = 0, flights = 0;
         double hours = 0;
@@ -116,7 +115,6 @@ private:
     };
 
     std::optional<Detail> load(std::int64_t airplaneId) const;
-    const blocktime::CatalogAirframe* rereadLayout() const;
 
     blocktime::db::Database& db_;
     const blocktime::Catalog& catalog_;
@@ -129,6 +127,4 @@ private:
     QString returnError_;
     int attempt_ = 0;
     blocktime::SimbriefReading reading_;
-    std::vector<blocktime::LayoutChoice> rereadChoices_;
-    int rereadLayoutIndex_ = -1;
 };

@@ -115,7 +115,6 @@ TEST(Holds, ThreeHolds) {
 
 TEST(Reading, MissingFieldsInFormOrder) {
     SimbriefReading r;
-    r.registration = "N738SX";
     r.internalId = "1_2";
     r.baseType = "B738";
     r.maxPassengers = 160;
@@ -127,8 +126,8 @@ TEST(Reading, MissingFieldsInFormOrder) {
     r.maxFuelLb = 46063;
     r.maxCargoLb = 18000;
     r.minRunwayFt = 7000;
-    // Fin Number is optional (no tail number); MLW wasn't read.
+    // MLW wasn't read. No registration is asked for (D-305).
     EXPECT_EQ(missingFields(r), std::vector<std::string>{"Max Landing Weight"});
-    r.registration.clear();
-    EXPECT_EQ(missingFields(r), (std::vector<std::string>{"Civil Registration", "Max Landing Weight"}));
+    r.internalId.clear();
+    EXPECT_EQ(missingFields(r), (std::vector<std::string>{"Internal ID", "Max Landing Weight"}));
 }

@@ -294,7 +294,7 @@ Item {
                     ScreenshotDrop {
                         visible: page.model.rereadState === "idle" || page.model.rereadState === "failed"
                         Layout.fillWidth: true
-                        prompt: "Drop " + page.model.ship + "'s SimBrief airframe screenshot here"
+                        prompt: page.model.rereadPrompt
                         onFileChosen: file => page.model.readImageFile(file)
                         onPasteRequested: page.model.readClipboard()
                     }
@@ -315,20 +315,6 @@ Item {
                         title: "Changes from SimBrief"
                         card: ({ source: "nothing saved yet", rows: page.model.rereadChanges.map(
                                      c => ({ label: c.label, value: c.before + "  →  " + c.after })) })
-
-                        Repeater {
-                            model: page.model.rereadLayouts
-
-                            SecondaryButton {
-                                required property var modelData
-                                required property int index
-
-                                Layout.fillWidth: true
-                                text: modelData.name + (index === page.model.rereadLayoutIndex ? "  ✓" : "")
-                                enabled: modelData.enabled
-                                onClicked: page.model.rereadLayoutIndex = index
-                            }
-                        }
 
                         Text {
                             visible: text !== ""

@@ -258,7 +258,7 @@ TEST(MoneyReset, LedgerIsOnlyFlightLines) {
 TEST(MoneyReset, ReturnedAirplaneKeepsItsFlights) {
     db::Database d = resetAirline();
     EXPECT_FALSE(linesOf(d, 5).empty());
-    EXPECT_EQ(integer(d, "SELECT hourly_lease_cents FROM airplane WHERE registration = 'N3'"), 400000);
+    EXPECT_EQ(integer(d, "SELECT hourly_lease_cents FROM airplane WHERE airplane_id = 3"), 400000);
 }
 
 TEST(MoneyReset, InstantDeliveryRowKept) {
@@ -287,14 +287,14 @@ TEST(MoneyReset, FrozenLeaseRatesMatchAircraftFiles) {
         ASSERT_TRUE(d.exec(std::format(
             "INSERT INTO airplane (registration, aircraft_type_id, airframe_name, simbrief_airframe_id, leased_on,"
             " monthly_lease_cents, location_airport_id, fuel_on_board_lb, awaiting_delivery)"
-            " SELECT 'N{}', aircraft_type_id, 'x', 's{}', '2026-11-22', 100000, 1, 0, 0 FROM aircraft_type"
+            " SELECT 'N{}', aircraft_type_id, 'x{}', 's{}', '2026-11-22', 100000, 1, 0, 0 FROM aircraft_type"
             " WHERE code = '{}'",
-            n, n, t.code)));
+            n, n, n, t.code)));
     }
     ASSERT_TRUE(migrateAirlineDatabase(d, &error)) << error;
     for (const CatalogType& t : catalog.types) {
-        db::Statement q(d, "SELECT a.hourly_lease_cents FROM airplane a JOIN aircraft_type t USING (aircraft_type_id)"
-                           " WHERE t.code = ?");
+        db::Statement q(d, "SELECT a.hourly_lease_cents FROM airplane a JOIN layout l USING (layout_id)"
+                           " JOIN aircraft_type t USING (aircraft_type_id) WHERE t.code = ?");
         q.bind(1, t.code);
         ASSERT_TRUE(q.next()) << t.code;
         EXPECT_EQ(q.integer(0), t.hourlyLeaseCents) << t.code << ": " << kReleaseCheck;
@@ -316,7 +316,7 @@ TEST(MoneyReset, DISABLED_DavesAirlineCopy) {
     AirlineDbOpen opened = openAirlineDatabase(file);
     ASSERT_TRUE(opened.db.has_value()) << opened.error;
     db::Database& d = *opened.db;
-    db::Statement q(d, "SELECT f.flight_id, f.kind, a.registration, o.icao_code, p.icao_code,"
+    db::Statement q(d, "SELECT f.flight_id, f.kind, 'Ship ' || a.airplane_id, o.icao_code, p.icao_code,"
                        " (SELECT COALESCE(SUM(l.amount_cents), 0) FROM flight_money_line m JOIN ledger_line l"
                        "  USING (ledger_line_id) WHERE m.flight_id = f.flight_id)"
                        " FROM flight f JOIN airplane a USING (airplane_id) JOIN airport o ON o.airport_id ="

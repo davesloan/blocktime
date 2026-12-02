@@ -16,6 +16,7 @@
 #include "airline_db.h"
 #include "catalog.h"
 #include "fleet_rules.h"
+#include "layouts.h"
 #include "leasing.h"
 #include "rates.h"
 #include "sqlite_db.h"
@@ -30,10 +31,9 @@ inline AirlineConfig testAirlineConfig() {
     return c;
 }
 
-// N814SX's SimBrief airframe (docs/notes/simbrief-airframes.md).
+// Dave's BBJ2's SimBrief airframe (docs/notes/simbrief-airframes.md).
 inline SimbriefReading testBbjReading() {
     SimbriefReading r;
-    r.registration = "N814SX";
     r.internalId = "730097_1790536204614";
     r.baseType = "BBJ2";
     r.weightUnits = "LBS";
@@ -53,7 +53,6 @@ inline SimbriefReading testBbjReading() {
 // A 737-800 two-class whose SimBrief values give the old catalog's holds (7,500 / 9,500) and max payload (47,000).
 inline SimbriefReading test738Reading() {
     SimbriefReading r = testBbjReading();
-    r.registration = "N738BT";
     r.internalId = "test_738";
     r.baseType = "B738";
     r.maxPassengers = 160;
@@ -68,7 +67,6 @@ inline SimbriefReading test738Reading() {
 // the test airline's airports: add it before leasing.
 inline SimbriefReading test77wReading() {
     SimbriefReading r = testBbjReading();
-    r.registration = "N916SX";
     r.internalId = "test_77w";
     r.baseType = "B77W";
     r.maxPassengers = 370;
@@ -86,8 +84,9 @@ inline SimbriefReading test77wReading() {
 inline constexpr std::int64_t kBbjShip = 1;  // the BBJ2
 inline constexpr std::int64_t k738Ship = 2;  // the 737-800 two-class
 
-// Migrates `db` and fills it: KBFI, KSAN and KSHT (a 5,000 ft runway), N814SX (BBJ2, awaiting delivery, flight
-// number 8) and N738BT (737-800 two-class, delivered, no flight number), both at KBFI.
+// Migrates `db` and fills it: KBFI, KSAN and KSHT (a 5,000 ft runway), the layouts, Ship 1 (BBJ2 VIP, awaiting
+// delivery, flight number 8) and Ship 2 (737-800 Premium, delivered, no flight number), both at KBFI. Leasing them
+// writes both layouts' SimBrief profiles.
 inline void setUpTestAirline(db::Database& db) {
     std::string error;
     ASSERT_TRUE(migrateAirlineDatabase(db, &error)) << error;
@@ -101,6 +100,7 @@ inline void setUpTestAirline(db::Database& db) {
     ASSERT_EQ(catalog.types.size(), 6u);
     const AirlineConfig config = testAirlineConfig();
     ASSERT_TRUE(syncCatalogTypes(db, catalog, &error)) << error;
+    ASSERT_TRUE(syncCatalogLayouts(db, catalog, &error)) << error;
     const LeaseRequest bbj{testBbjReading(), catalog.type("737-800 BBJ2"), catalog.airframe("737-800 BBJ2 VIP"), "8",
                            std::nullopt, config.foundedOn};
     ASSERT_EQ(leaseAirplane(db, bbj, Rates{}, 2).refusal, "");

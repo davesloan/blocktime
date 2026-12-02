@@ -3611,6 +3611,9 @@ db::Database airlineWithASlot() {
         " block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb)"
         " SELECT 'ten', airplane_id, '1', 'vip', 1, 2, 2, 0, 4100, '2026-11-23T00:00:00Z',"
         " '2026-11-23T01:00:00Z', '2026-11-23T11:00:00Z', 0, 20000, 5000 FROM airplane WHERE airplane_id = 1"));
+    // The 737-800 Premium as a layout without its SimBrief profile, so leasing one takes a screenshot (D-304).
+    EXPECT_TRUE(db.exec("DELETE FROM simbrief_profile WHERE layout_id = (SELECT layout_id FROM layout"
+                        " WHERE name = '737-800 Premium')"));
     return db;
 }
 
@@ -3639,8 +3642,8 @@ TEST(AddAircraft, ReadFillsFormAndPreselects) {
     ASSERT_EQ(claude.bodies.size(), 1u);
     claude.answer(200, readTestFile("airframe_read_ok.json"));
     EXPECT_EQ(m.state(), "read");
-    EXPECT_EQ(fieldNamed(m, "registration")["value"].toString(), "N738SX");
-    EXPECT_FALSE(fieldNamed(m, "registration")["missing"].toBool());
+    EXPECT_EQ(fieldNamed(m, "internalId")["value"].toString(), "730097_1791702236118");
+    EXPECT_FALSE(fieldNamed(m, "internalId")["missing"].toBool());
     ASSERT_GE(m.layoutIndex(), 0);
     EXPECT_EQ(m.layouts()[m.layoutIndex()].toMap()["name"].toString(), "737-800 Premium");
     const QVariantList holds = m.holds();
@@ -3732,7 +3735,7 @@ namespace {
 
 // Claude's answer for N814SX's SimBrief airframe with `bagWeight` lb bags.
 std::string bbjAnswer(int bagWeight) {
-    nlohmann::json r = {{"registration", "N814SX"}, {"fin_number", nullptr}, {"internal_id", "730097_1790536204614"},
+    nlohmann::json r = {{"internal_id", "730097_1790536204614"},
                         {"base_type", "BBJ2"}, {"weight_units", "LBS"}, {"max_passengers", 48},
                         {"passenger_weight_lb", 190}, {"bag_weight_lb", bagWeight}, {"empty_weight_lb", 102187},
                         {"mzfw_lb", 138300}, {"mtow_lb", 174700}, {"mlw_lb", 146300}, {"max_fuel_lb", 69986},
@@ -3788,12 +3791,12 @@ TEST(QtModels, ReturnTextNoRefund) {
 
 TEST(Aircraft, NoScreenshotYet) {
     db::Database db = test::testAirline();
-    ASSERT_TRUE(db.exec("DELETE FROM airplane_simbrief"));
+    ASSERT_TRUE(db.exec("DELETE FROM simbrief_profile"));  // a layout migrated without one (D-304)
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
     ASSERT_TRUE(m.open(test::kBbjShip));
     EXPECT_EQ(m.weightsCard()["source"].toString(), "No screenshot yet");
-    EXPECT_EQ(rowValue(m.weightsCard(), "MLW"), "146,300 lb");  // the limits it has
+    EXPECT_EQ(rowValue(m.weightsCard(), "MLW"), QString::fromUtf8("—"));  // the limits are the profile's
     EXPECT_EQ(rowValue(m.weightsCard(), "MTOW"), QString::fromUtf8("—"));
 }
 

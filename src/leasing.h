@@ -2,9 +2,10 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The airline's lease processes (docs/database.md): types from the aircraft files (D-093) and leasing an airplane from
-// its SimBrief airframe (D-242), with factory or instant delivery (D-245). Leasing charges nothing: the lease is a line
-// on each flight, by the block hour (D-284).
+// The airline's lease processes (docs/database.md): types from the aircraft files (D-093) and leasing a ship of a
+// layout (D-304), with factory or instant delivery (D-245). A layout's first lease reads its SimBrief profile from a
+// screenshot (D-242); later ones need none. Leasing charges nothing: the lease is a line on each flight, by the block
+// hour (D-284).
 
 #pragma once
 
@@ -32,11 +33,11 @@ inline constexpr int kMaxSlots = 20;
 int slotsEarned(double hoursFlown);
 double hoursForSlot(int n);
 
-// One airplane to lease: what its SimBrief airframe gave, the type and layout picked for it, its free-flight number
-// ("" for none) and where it starts: its type's factory (nullopt, a factory delivery) or an airport it's delivered to
-// at once (D-245). Leased on `today`.
+// One ship to lease: the type and layout picked, the layout's SimBrief profile screenshot when the layout has none yet
+// (refused when it has one, D-304), its free-flight number ("" for none) and where it starts: its type's factory
+// (nullopt, a factory delivery) or an airport it's delivered to at once (D-245). Leased on `today`.
 struct LeaseRequest {
-    SimbriefReading reading;
+    std::optional<SimbriefReading> reading;
     const CatalogType* type = nullptr;
     const CatalogAirframe* layout = nullptr;
     std::string flightNumber;
@@ -49,28 +50,23 @@ struct LeaseResult {
     std::string refusal;  // why it wasn't leased, as the form shows it; "" when it was
 };
 
-// Leases the airplane in one transaction (docs/fleet.md): the airplane with its type's lease per block hour (D-284), its
-// cabins, its holds split from SimBrief's Max Cargo, its limits and SimBrief values, and instant delivery's row (free,
-// D-287). Nothing is posted. Every check is made again inside the transaction; if one fails nothing is written. Only a
-// cash balance below zero refuses on money. `slots` overrides the slots earned (tests). `rates` is unused since D-287
-// (it priced instant delivery); it's kept so the callers don't change.
+// Leases the ship in one transaction (docs/fleet.md): the airplane on its layout with its type's lease per block hour
+// (D-284), the layout's profile when this lease reads it, and instant delivery's row (free, D-287). Nothing is posted.
+// Every check is made again inside the transaction; if one fails nothing is written. Only a cash balance below zero
+// refuses on money. `slots` overrides the slots earned (tests). `rates` is unused since D-287; it's kept so the callers
+// don't change. The layout must be in the database (syncCatalogLayouts).
 LeaseResult leaseAirplane(db::Database& db, const LeaseRequest& request, const Rates& rates,
                           std::optional<int> slots = std::nullopt);
-// The same checks without writing: "" when the airplane would be leased.
+// The same checks without writing: "" when the ship would be leased.
 std::string leaseRefusal(db::Database& db, const LeaseRequest& request, const Rates& rates,
                          std::optional<int> slots = std::nullopt);
 
-// The airplane's current-state values from a SimBrief reading, replacing what it had. Call inside a transaction.
-bool writeHolds(db::Database& db, std::int64_t airplaneId, const std::vector<Hold>& holds, std::string& error);
-bool writeLimits(db::Database& db, std::int64_t airplaneId, const AirplaneLimits& limits, std::string& error);
-bool writeSimbriefValues(db::Database& db, std::int64_t airplaneId, const SimbriefReading& reading,
-                         std::string_view readAt, std::string& error);
-
-// Returns an airplane today (design.md §5, D-245): the lease ends and its slot frees up. Nothing is refunded (D-284).
+// Returns a ship today (design.md §5, D-245): the lease ends and its slot frees up. Nothing is refunded (D-284).
 // "" when done, else why not (a planned flight, already returned).
 std::string returnAirplane(db::Database& db, std::int64_t airplaneId, Date today);
 
-// What a new screenshot of an airplane's SimBrief airframe would change (docs/fleet.md, "New screenshot").
+// What a new screenshot of a ship's layout's SimBrief profile would change (docs/fleet.md, "New screenshot"). It
+// changes every ship of the layout.
 struct RereadChange {
     std::string label, before, after;  // "Bag weight", "55 lb", "80 lb"; before is "—" when it wasn't read before
 };
@@ -78,13 +74,12 @@ struct RereadPlan {
     std::vector<RereadChange> changes;
     std::string refusal;  // why it can't be saved; "" when it can
 };
-// The type can't change and neither can the registration (it would relabel past flights, D-246); the Internal ID may,
-// unless another airplane in the fleet uses it. `layout` must be of the airplane's type with SimBrief's seat count.
-RereadPlan planReread(db::Database& db, const Catalog& catalog, std::int64_t airplaneId, const SimbriefReading& reading,
-                      const CatalogAirframe* layout);
-// Saves it in one transaction: limits, SimBrief values, holds, tail and Internal ID, and the cabins when the layout
-// changed. "" when saved, else the refusal.
+// A ship never changes layout or type: the screenshot's base type must be the type's and its Max Passengers the
+// layout's seats. The Internal ID may change unless another layout's profile has it. Refused while any ship of the
+// layout has a flight planned (it would change the flight's limits under its dispatch report).
+RereadPlan planReread(db::Database& db, const Catalog& catalog, std::int64_t airplaneId, const SimbriefReading& reading);
+// Saves the layout's profile in one transaction. "" when saved, else the refusal.
 std::string applyReread(db::Database& db, const Catalog& catalog, std::int64_t airplaneId,
-                        const SimbriefReading& reading, const CatalogAirframe* layout, std::string_view readAt);
+                        const SimbriefReading& reading, std::string_view readAt);
 
 }  // namespace blocktime

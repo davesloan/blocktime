@@ -32,9 +32,7 @@ std::string show(const std::string& value) { return value.empty() ? "(not read)"
 std::string show(const std::optional<int>& value) { return value ? std::to_string(*value) : "(not read)"; }
 
 void print(const SimbriefReading& r) {
-    std::cout << "Civil Registration:   " << show(r.registration) << "\n"
-              << "Fin Number:           " << show(r.finNumber) << "\n"
-              << "Internal ID:          " << show(r.internalId) << "\n"
+    std::cout << "Internal ID:          " << show(r.internalId) << "\n"
               << "Base Type:            " << show(r.baseType) << "\n"
               << "Weight Units:         " << show(r.weightUnits) << "\n"
               << "Max Passengers:       " << show(r.maxPassengers) << "\n"

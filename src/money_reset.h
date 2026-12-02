@@ -21,7 +21,8 @@ Rates resetRates();
 // Prices every flight again in flight_id order (the ledger must already be empty): a flight accepted on the dispatch
 // report gets its accepted breakdown replaced by the new rates' preview from its own plan, then settles from it as
 // settling does (settleAccepted); any other flight is priced as settled, with its real block time and fuel added. The
-// lines are posted at the flight's block-in time. False with *error on a database failure.
+// lines are posted at the flight's block-in time. False with *error on a database failure. It runs inside migration
+// 16, so it reads schema 16's tables (airplane_cabin, airplane_limits) and must never move to later ones.
 bool resetFlightMoney(db::Database& db, std::string* error);
 
 }  // namespace blocktime

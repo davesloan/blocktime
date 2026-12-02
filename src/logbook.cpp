@@ -20,7 +20,8 @@ std::optional<Logbook> readLogbook(db::Database& db) {
     // Block time is the same expression hoursFlown() sums, so the Total and the slot bar agree.
     db::Statement families(db, "SELECT t.family, COUNT(*), SUM(unixepoch(f.block_in_at) - unixepoch(f.block_out_at))"
                                " FROM flight f JOIN airplane p USING (airplane_id)"
-                               " JOIN aircraft_type t ON t.aircraft_type_id = p.aircraft_type_id"
+                               " JOIN layout l ON l.layout_id = p.layout_id"
+                               " JOIN aircraft_type t ON t.aircraft_type_id = l.aircraft_type_id"
                                " GROUP BY t.family");
     while (families.next()) {
         const std::string family = families.text(0);
@@ -37,10 +38,11 @@ std::optional<Logbook> readLogbook(db::Database& db) {
     }
 
     // The longest by block time, shown where it parked; a tie goes to the earlier flight (D-299).
-    db::Statement longest(db, "SELECT o.icao_code, a.icao_code, t.code, p.airplane_id, p.airframe_name,"
+    db::Statement longest(db, "SELECT o.icao_code, a.icao_code, t.code, p.airplane_id, l.name,"
                               " unixepoch(f.block_in_at) - unixepoch(f.block_out_at) AS seconds"
                               " FROM flight f JOIN airplane p USING (airplane_id)"
-                              " JOIN aircraft_type t ON t.aircraft_type_id = p.aircraft_type_id"
+                              " JOIN layout l ON l.layout_id = p.layout_id"
+                              " JOIN aircraft_type t ON t.aircraft_type_id = l.aircraft_type_id"
                               " JOIN airport o ON o.airport_id = f.origin_airport_id"
                               " JOIN airport a ON a.airport_id = f.arrival_airport_id"
                               " ORDER BY seconds DESC, unixepoch(f.block_out_at) ASC LIMIT 1");

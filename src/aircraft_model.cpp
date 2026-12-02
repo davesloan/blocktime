@@ -17,6 +17,7 @@
 
 #include "airframe_read.h"
 #include "airline_queries.h"
+#include "layouts.h"
 #include "leasing.h"
 #include "money.h"
 #include "ship_name.h"
@@ -59,13 +60,13 @@ std::optional<AircraftModel::Detail> AircraftModel::load(std::int64_t airplaneId
     {
         db::Statement s(db_,
                         "SELECT a.airplane_id, COALESCE(a.free_flight_number, ''), t.code,"
-                        " a.airframe_name, p.icao_code, a.simbrief_airframe_id, a.fuel_on_board_lb, a.awaiting_delivery,"
+                        " l.name, p.icao_code, a.layout_id, a.fuel_on_board_lb, a.awaiting_delivery,"
                         " a.hourly_lease_cents,"
                         " EXISTS (SELECT 1 FROM planned_flight f WHERE f.airplane_id = a.airplane_id),"
                         " (SELECT COUNT(*) FROM flight f WHERE f.airplane_id = a.airplane_id),"
                         " (SELECT COALESCE(SUM(unixepoch(block_in_at) - unixepoch(block_out_at)), 0) FROM flight f"
                         "  WHERE f.airplane_id = a.airplane_id)"
-                        " FROM airplane a JOIN aircraft_type t USING (aircraft_type_id)"
+                        " FROM airplane a JOIN layout l USING (layout_id) JOIN aircraft_type t USING (aircraft_type_id)"
                         " JOIN airport p ON p.airport_id = a.location_airport_id"
                         " WHERE a.airplane_id = ? AND a.returned_on IS NULL");
         s.bind(1, airplaneId);
@@ -75,7 +76,7 @@ std::optional<AircraftModel::Detail> AircraftModel::load(std::int64_t airplaneId
         d.typeCode = s.text(2);
         d.layoutName = s.text(3);
         d.location = s.text(4);
-        d.simbriefId = s.text(5);
+        d.layoutId = s.integer(5);
         d.fuelLb = static_cast<int>(s.integer(6));
         d.awaitingDelivery = s.integer(7) != 0;
         d.hourlyCents = s.integer(8);
@@ -83,34 +84,15 @@ std::optional<AircraftModel::Detail> AircraftModel::load(std::int64_t airplaneId
         d.flights = static_cast<int>(s.integer(10));
         d.hours = static_cast<double>(s.integer(11)) / 3600.0;
     }
-    d.limits = airplaneLimits(db_, d.id).value_or(AirplaneLimits{});
-    {
-        db::Statement s(db_, "SELECT base_type, max_passengers, empty_weight_lb, mzfw_lb, mtow_lb, max_fuel_lb,"
-                             " max_cargo_lb, read_at FROM airplane_simbrief WHERE airplane_id = ?");
-        s.bind(1, d.id);
-        if (s.next()) {
-            SimbriefReading r;
-            r.baseType = s.text(0);
-            r.maxPassengers = static_cast<int>(s.integer(1));
-            r.emptyWeightLb = static_cast<int>(s.integer(2));
-            r.mzfwLb = static_cast<int>(s.integer(3));
-            r.mtowLb = static_cast<int>(s.integer(4));
-            r.maxFuelLb = static_cast<int>(s.integer(5));
-            r.maxCargoLb = static_cast<int>(s.integer(6));
-            d.simbrief = r;
-            d.readAt = s.text(7);
-        }
+    // Everything that describes it is its layout's (D-304).
+    if (const auto profile = layoutProfile(db_, d.layoutId)) {
+        d.limits = profile->limits;
+        d.simbrief = profile->values;
+        d.simbriefId = profile->internalId;
+        d.readAt = profile->readAt;
     }
-    {
-        db::Statement s(db_, "SELECT cabin_class, seats FROM airplane_cabin WHERE airplane_id = ? ORDER BY rowid");
-        s.bind(1, d.id);
-        while (s.next()) d.cabins.push_back({s.text(0), static_cast<int>(s.integer(1))});
-    }
-    {
-        db::Statement s(db_, "SELECT hold, max_lb, ratio FROM airplane_hold WHERE airplane_id = ? ORDER BY rowid");
-        s.bind(1, d.id);
-        while (s.next()) d.holds.push_back({s.text(0), static_cast<int>(s.integer(1)), static_cast<int>(s.integer(2))});
-    }
+    d.cabins = layoutCabins(db_, d.layoutId);
+    d.holds = layoutHolds(db_, d.layoutId);
     return d;
 }
 
@@ -120,8 +102,6 @@ bool AircraftModel::open(int airplaneId) {
     rereadState_ = QStringLiteral("idle");
     rereadError_.clear();
     returnError_.clear();
-    rereadChoices_.clear();
-    rereadLayoutIndex_ = -1;
     emit changed();
     return detail_.has_value();
 }
@@ -185,9 +165,10 @@ QVariantMap AircraftModel::weightsCard() const {
                          row("Empty", pounds(s ? s->emptyWeightLb : std::nullopt)),
                          row("MZFW", pounds(s ? s->mzfwLb : std::nullopt)),
                          row("MTOW", pounds(s ? s->mtowLb : std::nullopt)),
-                         row("MLW", pounds(l.mlwLb)),
+                         row("MLW", pounds(s ? s->mlwLb : std::nullopt)),
                          row("Max fuel", pounds(s ? s->maxFuelLb : std::nullopt)),
-                         row("Passenger / bag", QStringLiteral("%1 / %2 lb").arg(l.passengerWeightLb).arg(l.bagWeightLb)),
+                         row("Passenger / bag", s ? QStringLiteral("%1 / %2 lb").arg(l.passengerWeightLb).arg(l.bagWeightLb)
+                                                  : QStringLiteral("—")),
                      }}};
 }
 
@@ -251,18 +232,6 @@ void AircraftModel::readImage(const QByteArray& bytes, const QString& mediaType)
                       } else if (const AirframeReadAnswer a = parseAirframeReadResponse(status, body.toStdString());
                                  a.reading) {
                           reading_ = *a.reading;
-                          rereadChoices_.clear();
-                          for (const LayoutChoice& c :
-                               candidateLayouts(catalog_, reading_.baseType, reading_.maxPassengers.value_or(-1))) {
-                              if (c.type->code == detail_->typeCode) rereadChoices_.push_back(c);
-                          }
-                          rereadLayoutIndex_ = -1;
-                          for (std::size_t i = 0; i < rereadChoices_.size(); ++i) {  // the current layout if it fits
-                              if (rereadChoices_[i].seatsMatch &&
-                                  (rereadLayoutIndex_ < 0 || rereadChoices_[i].layout->name == detail_->layoutName)) {
-                                  rereadLayoutIndex_ = static_cast<int>(i);
-                              }
-                          }
                           rereadState_ = QStringLiteral("read");
                       } else {
                           rereadState_ = QStringLiteral("failed");
@@ -302,33 +271,16 @@ void AircraftModel::cancelReread() {
     emit changed();
 }
 
-const CatalogAirframe* AircraftModel::rereadLayout() const {
-    if (rereadLayoutIndex_ < 0 || rereadLayoutIndex_ >= static_cast<int>(rereadChoices_.size())) return nullptr;
-    return rereadChoices_[static_cast<std::size_t>(rereadLayoutIndex_)].layout;
-}
-
-void AircraftModel::setRereadLayoutIndex(int index) {
-    if (index < 0 || index >= static_cast<int>(rereadChoices_.size()) ||
-        !rereadChoices_[static_cast<std::size_t>(index)].seatsMatch) {
-        return;
-    }
-    rereadLayoutIndex_ = index;
-    emit changed();
-}
-
-QVariantList AircraftModel::rereadLayouts() const {
-    QVariantList out;
-    if (rereadChoices_.size() < 2) return out;  // only worth a choice when there is one
-    for (const LayoutChoice& c : rereadChoices_) {
-        out.push_back(QVariantMap{{"name", q(c.layout->name)}, {"detail", seatsText(c.layout->cabins)}, {"enabled", c.seatsMatch}});
-    }
-    return out;
+QString AircraftModel::rereadPrompt() const {
+    if (!detail_) return {};
+    return QStringLiteral("Drop the %1's SimBrief profile screenshot here. It updates every ship of this layout.")
+        .arg(q(detail_->layoutName));
 }
 
 QVariantList AircraftModel::rereadChanges() const {
     QVariantList out;
     if (rereadState_ != "read" || !detail_) return out;
-    for (const RereadChange& c : planReread(db_, catalog_, detail_->id, reading_, rereadLayout()).changes) {
+    for (const RereadChange& c : planReread(db_, catalog_, detail_->id, reading_).changes) {
         out.push_back(QVariantMap{{"label", q(c.label)}, {"before", q(c.before)}, {"after", q(c.after)}});
     }
     return out;
@@ -336,7 +288,7 @@ QVariantList AircraftModel::rereadChanges() const {
 
 QString AircraftModel::rereadRefusal() const {
     if (rereadState_ != "read" || !detail_) return {};
-    const RereadPlan plan = planReread(db_, catalog_, detail_->id, reading_, rereadLayout());
+    const RereadPlan plan = planReread(db_, catalog_, detail_->id, reading_);
     if (!plan.refusal.empty()) return q(plan.refusal);
     return plan.changes.empty() ? QStringLiteral("Nothing changed: it matches what BlockTime has.") : QString();
 }
@@ -345,7 +297,7 @@ bool AircraftModel::saveReread() {
     if (rereadState_ != "read" || !detail_) return false;
     const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
     const std::string readAt = std::format("{:%Y-%m-%dT%H:%M:%SZ}", now);
-    const std::string refusal = applyReread(db_, catalog_, detail_->id, reading_, rereadLayout(), readAt);
+    const std::string refusal = applyReread(db_, catalog_, detail_->id, reading_, readAt);
     if (!refusal.empty()) {
         rereadError_ = q(refusal);
         rereadState_ = QStringLiteral("failed");

@@ -26,9 +26,10 @@ std::string arrivalText(long long n, const std::string& icao) {
 
 std::vector<std::string> flightMilestones(db::Database& db, std::string_view logFlightId) {
     std::vector<std::string> out;
-    db::Statement self(db, "SELECT f.flight_id, f.block_in_at, f.arrival_airport_id, ap.icao_code, a.aircraft_type_id,"
+    db::Statement self(db, "SELECT f.flight_id, f.block_in_at, f.arrival_airport_id, ap.icao_code, l.aircraft_type_id,"
                            " t.code FROM flight f JOIN airport ap ON ap.airport_id = f.arrival_airport_id"
-                           " JOIN airplane a USING (airplane_id) JOIN aircraft_type t USING (aircraft_type_id)"
+                           " JOIN airplane a USING (airplane_id) JOIN layout l ON l.layout_id = a.layout_id"
+                           " JOIN aircraft_type t ON t.aircraft_type_id = l.aircraft_type_id"
                            " WHERE f.log_flight_id = ?");
     self.bind(1, logFlightId);
     if (!self.next()) return out;
@@ -46,7 +47,8 @@ std::vector<std::string> flightMilestones(db::Database& db, std::string_view log
     // The smoothest landing in the type: lower sink than every earlier landing in it.
     db::Statement smooth(db, "SELECT l.vs_fpm, (SELECT MIN(e.vs_fpm) FROM flight_landing e JOIN flight ef USING (flight_id)"
                              "  JOIN airplane ea ON ea.airplane_id = ef.airplane_id"
-                             "  WHERE ea.aircraft_type_id = ? AND unixepoch(ef.block_in_at) < unixepoch(?))"
+                             "  JOIN layout el ON el.layout_id = ea.layout_id"
+                             "  WHERE el.aircraft_type_id = ? AND unixepoch(ef.block_in_at) < unixepoch(?))"
                              " FROM flight_landing l JOIN flight f USING (flight_id) WHERE f.log_flight_id = ?");
     smooth.bind(1, typeId);
     smooth.bind(2, blockIn);

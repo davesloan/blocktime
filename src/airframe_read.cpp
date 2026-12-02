@@ -19,8 +19,6 @@ namespace {
 
 constexpr const char* kSystemPrompt = R"(You read screenshots of SimBrief's airframe edit page for Dave, who runs a virtual airline. Return exactly the values shown in these fields, as they appear on the page:
 
-- registration: "Civil Registration"
-- fin_number: "Fin Number" (the tail number; often empty)
 - internal_id: "Internal ID", shaped like 730097_1791648865922, shown near the top of the page
 - base_type: "Base Type" (an ICAO-style code such as B738, BBJ2 or B77W)
 - weight_units: "Weight Units" (LBS or KGS)
@@ -62,7 +60,7 @@ std::string base64(std::string_view bytes) {
     return out;
 }
 
-constexpr const char* kTextFields[] = {"registration", "fin_number", "internal_id", "base_type", "weight_units"};
+constexpr const char* kTextFields[] = {"internal_id", "base_type", "weight_units"};
 constexpr const char* kNumberFields[] = {"max_passengers", "passenger_weight_lb", "bag_weight_lb", "empty_weight_lb",
                                          "mzfw_lb",        "mtow_lb",             "mlw_lb",        "max_fuel_lb",
                                          "max_cargo_lb",   "min_runway_ft"};
@@ -146,8 +144,6 @@ AirframeReadAnswer parseAirframeReadResponse(int httpStatus, std::string_view bo
         const auto r = nlohmann::json::parse(block["text"].get<std::string>(), nullptr, false);
         if (!r.is_object()) return unreadable;
         SimbriefReading reading;
-        reading.registration = upper(text(r, "registration"));
-        reading.finNumber = text(r, "fin_number");
         reading.internalId = text(r, "internal_id");
         reading.baseType = upper(text(r, "base_type"));
         reading.weightUnits = upper(text(r, "weight_units"));

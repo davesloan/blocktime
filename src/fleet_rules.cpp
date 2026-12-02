@@ -21,7 +21,6 @@ std::vector<std::string> missingFields(const SimbriefReading& r) {
     const auto number = [&](const std::optional<int>& value, const char* label) {
         if (!value) out.push_back(label);
     };
-    text(r.registration, "Civil Registration");
     text(r.internalId, "Internal ID");
     text(r.baseType, "Base Type");
     number(r.maxPassengers, "Max Passengers");

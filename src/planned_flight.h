@@ -39,8 +39,11 @@ struct FlightAirplane {
     AirplaneLimits limits;
 };
 
-// nullopt if the airplane is unknown, returned, or has no limits.
+// nullopt if the ship is unknown, returned, or its layout has no SimBrief profile (so no limits).
 std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::int64_t airplaneId);
+// Why a leased ship can't be flown although loadFlightAirplane found nothing: its layout has no SimBrief profile
+// (D-304). "" otherwise.
+std::string flyRefusal(db::Database& db, std::int64_t airplaneId);
 
 // What the airplane may fly (design.md §13.1): only its delivery flight while awaiting delivery; VIP or charter for
 // an executive jet; passengers for an airliner; cargo for a freighter.
@@ -108,7 +111,7 @@ struct PlannedFlightView {
     int taxiOutS = 0, taxiInS = 0;   // D-212: Dave's median at the airport, else the plan's; 0 with neither
     std::vector<Hold> holds;  // the airplane's, for the load sheet (D-153)
     int additionalFuelLb = 0;  // extra fuel sent to SimBrief; 0 = none
-    // From the airplane's SimBrief screenshot (airplane_simbrief); nullopt before one was read (D-242).
+    // From the layout's SimBrief profile (D-304); nullopt before one was read (D-242).
     std::optional<int> emptyWeightLb, mtowLb;
     std::optional<std::string> acceptedAt;  // set once the flight is accepted (D-222); a planned flight only
 };

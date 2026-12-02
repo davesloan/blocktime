@@ -1141,8 +1141,8 @@ protected:
     }
 
     std::string type() {
-        return text("SELECT t.code FROM flight f JOIN airplane a USING (airplane_id) JOIN aircraft_type t"
-                    " USING (aircraft_type_id) WHERE f.log_flight_id = '" + std::string(kOut) + "'");
+        return text("SELECT t.code FROM flight f JOIN airplane a USING (airplane_id) JOIN layout l USING (layout_id)"
+                    " JOIN aircraft_type t USING (aircraft_type_id) WHERE f.log_flight_id = '" + std::string(kOut) + "'");
     }
 };
 

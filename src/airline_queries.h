@@ -49,7 +49,7 @@ int airportCount(db::Database& db);
 // The great-circle distance between two airports in the airport data, in nautical miles; nullopt if either is missing.
 std::optional<double> airportDistanceNm(db::Database& db, std::string_view fromIcao, std::string_view toIcao);
 
-// The airplane's limits (D-100), or nullopt if it has none yet.
+// The ship's limits (D-100), from its layout's SimBrief profile (D-304); nullopt if the layout has none yet.
 std::optional<AirplaneLimits> airplaneLimits(db::Database& db, std::int64_t airplaneId);
 
 struct NearestAirport {

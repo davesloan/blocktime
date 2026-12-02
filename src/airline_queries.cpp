@@ -12,12 +12,12 @@ namespace blocktime {
 std::vector<AirplaneView> listAirplanes(db::Database& db) {
     std::vector<AirplaneView> out;
     db::Statement q(db,
-                    "SELECT t.code, a.airframe_name, p.icao_code,"
+                    "SELECT t.code, l.name, p.icao_code,"
                     " a.fuel_on_board_lb, a.awaiting_delivery, a.returned_on, COALESCE(a.return_reason, ''),"
                     " (SELECT COUNT(*) FROM flight WHERE airplane_id = a.airplane_id),"
                     " (SELECT COALESCE(SUM(unixepoch(block_in_at) - unixepoch(block_out_at)), 0) FROM flight"
                     "  WHERE airplane_id = a.airplane_id), a.airplane_id, a.hourly_lease_cents"
-                    " FROM airplane a JOIN aircraft_type t USING (aircraft_type_id)"
+                    " FROM airplane a JOIN layout l USING (layout_id) JOIN aircraft_type t USING (aircraft_type_id)"
                     " JOIN airport p ON p.airport_id = a.location_airport_id ORDER BY a.airplane_id");
     while (q.next()) {
         AirplaneView a;
@@ -122,11 +122,12 @@ Cents cashAfterFlight(db::Database& db, std::string_view logFlightId) {
 std::vector<FlightView> listFlights(db::Database& db) {
     std::vector<FlightView> out;
     db::Statement q(db,
-                    "SELECT f.flight_id, f.log_flight_id, f.flight_number, a.airframe_name, t.code, f.kind,"
+                    "SELECT f.flight_id, f.log_flight_id, f.flight_number, l.name, t.code, f.kind,"
                     " o.icao_code, d.icao_code, r.icao_code, o.latitude, o.longitude, r.latitude, r.longitude,"
                     " f.block_out_at, f.block_in_at, unixepoch(f.block_in_at) - unixepoch(f.block_out_at),"
                     " f.fuel_out_lb, f.fuel_in_lb, COALESCE(f.arrival_parking, ''), tr.distance_m, tr.max_alt_ft, f.airplane_id"
-                    " FROM flight f JOIN airplane a USING (airplane_id) JOIN aircraft_type t USING (aircraft_type_id)"
+                    " FROM flight f JOIN airplane a USING (airplane_id) JOIN layout l ON l.layout_id = a.layout_id"
+                    " JOIN aircraft_type t USING (aircraft_type_id)"
                     " LEFT JOIN flight_track tr ON tr.flight_id = f.flight_id"
                     " JOIN airport o ON o.airport_id = f.origin_airport_id"
                     " JOIN airport d ON d.airport_id = f.planned_destination_airport_id"
@@ -183,8 +184,9 @@ namespace blocktime {
 
 std::optional<AirplaneLimits> airplaneLimits(db::Database& db, std::int64_t airplaneId) {
     db::Statement q(db,
-                    "SELECT min_runway_ft, mlw_lb, passenger_weight_lb, bag_weight_lb, max_payload_lb"
-                    " FROM airplane_limits WHERE airplane_id = ?");
+                    "SELECT p.min_runway_ft, p.mlw_lb, p.passenger_weight_lb, p.bag_weight_lb,"
+                    " p.mzfw_lb - p.empty_weight_lb FROM simbrief_profile p JOIN airplane a USING (layout_id)"
+                    " WHERE a.airplane_id = ?");
     q.bind(1, airplaneId);
     if (!q.next()) return std::nullopt;
     return AirplaneLimits{static_cast<int>(q.integer(0)), static_cast<int>(q.integer(1)),

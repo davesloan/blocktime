@@ -56,7 +56,6 @@ protected:
     // Leases a BBJ2 on 22 Nov 2026 through the app's own leasing (D-242).
     void leaseOne(AirlineSession& session) {
         SimbriefReading r;
-        r.registration = "N738BT";
         r.internalId = "1_1";
         r.baseType = "BBJ2";
         r.weightUnits = "LBS";

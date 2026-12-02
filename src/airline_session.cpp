@@ -7,6 +7,7 @@
 #include <format>
 
 #include "airline_db.h"
+#include "layouts.h"
 #include "leasing.h"
 
 namespace blocktime {
@@ -65,7 +66,7 @@ AirlineSession AirlineSession::open(const AirlinePaths& paths) {
     if (airportCount(*s.db_) == 0) s.startNotices_.push_back("No airport data yet. Run blocktime-import (README).");
 
     if (s.catalog_ && s.config_) {
-        if (!syncCatalogTypes(*s.db_, *s.catalog_, &error)) {
+        if (!syncCatalogTypes(*s.db_, *s.catalog_, &error) || !syncCatalogLayouts(*s.db_, *s.catalog_, &error)) {
             s.startNotices_.push_back("Airline database error: " + error);
             s.catalog_.reset();  // don't plan on a half-synced database
         }

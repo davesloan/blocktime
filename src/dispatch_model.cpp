@@ -137,7 +137,11 @@ bool DispatchModel::openForAirplane(int airplaneId) {
         return false;
     }
     const auto airplane = loadFlightAirplane(db_, airplaneId);
-    if (!airplane) return false;
+    if (!airplane) {
+        // A ship whose layout has no SimBrief profile yet can't be planned (D-304).
+        if (const std::string why = flyRefusal(db_, airplaneId); !why.empty()) setMessage(q(why));
+        return false;
+    }
     // Fly from Fleet while the last flight's summary shows: the summary gives way to the form.
     if (!yourFlight_.summaryFlightId().isEmpty()) yourFlight_.doneForNow();
     reloadRates();

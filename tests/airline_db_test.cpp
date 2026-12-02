@@ -26,14 +26,20 @@ db::Database migrated() {
 
 bool hasTable(db::Database& d, const char* name);
 
-// One airport, type and airplane (and a fleet before migration 11), so rows that point at them can be inserted.
+// One airport, type and airplane (and a fleet before migration 11, a layout from 18), so rows that point at them
+// can be inserted.
 void addParents(db::Database& d) {
     ASSERT_TRUE(d.exec(
         "INSERT INTO airport (airport_id, icao_code, name, latitude, longitude, elevation_ft, country_code, time_zone,"
         "  longest_runway_ft) VALUES (1, 'KBFI', 'Boeing Field', 47.53, -122.30, 21, 'US', 'America/Los_Angeles', 10007);"
         "INSERT INTO aircraft_type (aircraft_type_id, code, family, role, turnaround_min, cruise_speed_kt)"
         "  VALUES (1, '737-800 BBJ2', '737', 'executive', 35, 450);"));
-    if (hasTable(d, "fleet")) {
+    if (hasTable(d, "layout")) {  // schema 18: a ship keeps only its own state (D-304)
+        ASSERT_TRUE(d.exec(
+            "INSERT INTO layout (layout_id, aircraft_type_id, name) VALUES (1, 1, '737-800 BBJ2 VIP');"
+            "INSERT INTO airplane (airplane_id, layout_id, leased_on, hourly_lease_cents, location_airport_id,"
+            "  fuel_on_board_lb, awaiting_delivery) VALUES (1, 1, '2026-11-22', 60000, 1, 0, 1);"));
+    } else if (hasTable(d, "fleet")) {
         ASSERT_TRUE(d.exec(
             "INSERT INTO fleet (fleet_id, name) VALUES (1, 'Executive');"
             "INSERT INTO airplane (airplane_id, registration, aircraft_type_id, fleet_id, airframe_name,"
@@ -78,15 +84,15 @@ protected:
 
 }  // namespace
 
-TEST(AirlineDb, EmptyDatabaseMigratesTo17) {
+TEST(AirlineDb, EmptyDatabaseMigratesTo18) {
     db::Database d = db::Database::openInMemory();
     std::string error;
     EXPECT_TRUE(migrateAirlineDatabase(d, &error)) << error;
-    EXPECT_EQ(d.userVersion(), 17);
-    EXPECT_EQ(kAirlineSchemaVersion, 17);
+    EXPECT_EQ(d.userVersion(), 18);
+    EXPECT_EQ(kAirlineSchemaVersion, 18);
     for (const char* table : {"accepted_breakdown", "accepted_line", "accepted_line_quantity",
                               "planned_flight_acceptance", "flight_acceptance", "flight_track",
-                              "flight_track_point"}) {
+                              "flight_track_point", "layout", "layout_cabin", "layout_hold", "simbrief_profile"}) {
         EXPECT_TRUE(hasTable(d, table)) << table;
     }
 }
@@ -220,8 +226,8 @@ TEST(AirlineDb, QueryPlansUseIndexes) {
              "SELECT flight_id FROM flight WHERE kind = 'vip'",
              "SELECT planned_flight_id FROM planned_flight WHERE kind = 'vip'",
              "SELECT airplane_id FROM airplane WHERE return_reason = 'unpaid'",
-             "SELECT airplane_id FROM airplane WHERE registration = 'N814SX' AND returned_on IS NULL",
-             "SELECT airplane_id FROM airplane WHERE simbrief_airframe_id = '1_1' AND returned_on IS NULL",
+             "SELECT airplane_id FROM airplane WHERE layout_id = 1",
+             "SELECT layout_id FROM simbrief_profile WHERE simbrief_airframe_id = '1_1'",
              "SELECT instant_delivery_id FROM instant_delivery WHERE from_airport_id = 1",
              "SELECT instant_delivery_id FROM instant_delivery WHERE to_airport_id = 1",
              "SELECT position, cents FROM accepted_line WHERE accepted_breakdown_id = 1 ORDER BY position",
@@ -357,9 +363,8 @@ TEST(AirlineDb, FreeFlightNumberIsUniqueDigits) {
     db::Database d = migrated();
     addParents(d);
     ASSERT_TRUE(d.exec(
-        "INSERT INTO airplane (airplane_id, registration, aircraft_type_id, airframe_name,"
-        "  simbrief_airframe_id, leased_on, hourly_lease_cents, location_airport_id, fuel_on_board_lb,"
-        "  awaiting_delivery) VALUES (2, 'N815SX', 1, '737-800 BBJ2 VIP', '730097_2', '2026-11-22', 60000, 1, 0, 1)"));
+        "INSERT INTO airplane (airplane_id, layout_id, leased_on, hourly_lease_cents, location_airport_id,"
+        "  fuel_on_board_lb, awaiting_delivery) VALUES (2, 1, '2026-11-22', 60000, 1, 0, 1)"));
     EXPECT_FALSE(d.exec("UPDATE airplane SET free_flight_number = 'A1' WHERE airplane_id = 1"));
     EXPECT_FALSE(d.exec("UPDATE airplane SET free_flight_number = '12345' WHERE airplane_id = 1"));
     EXPECT_TRUE(d.exec("UPDATE airplane SET free_flight_number = '8' WHERE airplane_id = 1"));
@@ -830,16 +835,14 @@ TEST(AirlineDb, Migration11KeepsAirplanes) {
     EXPECT_EQ(integrity.text(0), "ok");
 }
 
-// D-246: registration, SimBrief airframe and flight number are unique among airplanes in the fleet only.
-TEST(AirlineDb, RegistrationReusableAfterReturn) {
+// D-246: the flight number is unique among ships in the fleet only.
+TEST(AirlineDb, FlightNumberReusableAfterReturn) {
     db::Database d = migrated();
     addParents(d);
     ASSERT_TRUE(d.exec("UPDATE airplane SET free_flight_number = '8' WHERE airplane_id = 1"));
     const std::string second =
-        "INSERT INTO airplane (airplane_id, registration, aircraft_type_id, airframe_name, simbrief_airframe_id,"
-        " leased_on, hourly_lease_cents, location_airport_id, fuel_on_board_lb, awaiting_delivery,"
-        " free_flight_number) VALUES (2, 'N814SX', 1, '737-800 BBJ2 VIP', '730097_1', '2026-12-01', 60000, 1, 0, 1,"
-        " '8')";
+        "INSERT INTO airplane (airplane_id, layout_id, leased_on, hourly_lease_cents, location_airport_id,"
+        " fuel_on_board_lb, awaiting_delivery, free_flight_number) VALUES (2, 1, '2026-12-01', 60000, 1, 0, 1, '8')";
     EXPECT_FALSE(d.exec(second));  // both in the fleet
     ASSERT_TRUE(d.exec("UPDATE airplane SET returned_on = '2026-11-30', return_reason = 'returned' WHERE airplane_id = 1"));
     EXPECT_TRUE(d.exec(second));

@@ -37,7 +37,7 @@ TEST(AirframeRead, RequestCarriesImageAndSchema) {
     EXPECT_EQ(image["source"]["media_type"], "image/png");
     EXPECT_EQ(image["source"]["data"], "iVBORw0KGgphYmM=");
     const auto& schema = j["output_config"]["format"]["schema"];
-    EXPECT_EQ(schema["required"].size(), 15u);
+    EXPECT_EQ(schema["required"].size(), 13u);  // no registration or Fin Number (D-305)
     EXPECT_EQ(schema["additionalProperties"], false);
     EXPECT_NE(j["system"].get<std::string>().find("Max Landing Weight"), std::string::npos);
 }
@@ -46,8 +46,6 @@ TEST(AirframeRead, ParsesGoodAnswer) {
     const AirframeReadAnswer a = parseAirframeReadResponse(200, readFixture("airframe_read_ok.json"));
     ASSERT_TRUE(a.reading.has_value()) << a.error;
     const SimbriefReading& r = *a.reading;
-    EXPECT_EQ(r.registration, "N738SX");
-    EXPECT_EQ(r.finNumber, "738");
     EXPECT_EQ(r.internalId, "730097_1791702236118");
     EXPECT_EQ(r.baseType, "B738");
     EXPECT_EQ(r.maxPassengers, 160);

@@ -704,6 +704,122 @@ CREATE TABLE flight_track_point (
 ) STRICT;
 )sql";
 
+// Milestone 18c, ships (docs/ships.md, D-304, D-305): one SimBrief profile per layout, shared by its ships. A layout
+// table (synced from the aircraft files at start, like aircraft_type) owns the seats and hold shares, and its
+// simbrief_profile row what the screenshot gave. airplane is rebuilt with layout_id in place of its type, layout name,
+// registration, tail number and SimBrief airframe, keeping every airplane_id (its ship number); the four per-airplane
+// tables go. The 737-800 layouts take Dave's names, and the 737-600 type goes if no ship uses it.
+constexpr const char* kMigration18 = R"sql(
+CREATE TABLE layout (
+  layout_id INTEGER PRIMARY KEY,
+  aircraft_type_id INTEGER NOT NULL REFERENCES aircraft_type ON DELETE RESTRICT,
+  name TEXT NOT NULL UNIQUE CHECK (name <> '')
+) STRICT;
+CREATE INDEX layout_aircraft_type ON layout (aircraft_type_id);
+
+CREATE TABLE layout_cabin (
+  layout_id INTEGER NOT NULL REFERENCES layout ON DELETE CASCADE,
+  cabin_class TEXT NOT NULL CHECK (cabin_class IN ('economy', 'business', 'first')),
+  seats INTEGER NOT NULL CHECK (seats > 0),
+  PRIMARY KEY (layout_id, cabin_class)
+) STRICT;
+
+CREATE TABLE layout_hold (
+  layout_id INTEGER NOT NULL REFERENCES layout ON DELETE CASCADE,
+  hold TEXT NOT NULL CHECK (hold IN ('forward', 'aft', 'bulk', 'main_deck')),
+  share_lb INTEGER NOT NULL CHECK (share_lb > 0),
+  ratio INTEGER NOT NULL CHECK (ratio > 0),
+  PRIMARY KEY (layout_id, hold)
+) STRICT;
+
+CREATE TABLE simbrief_profile (
+  layout_id INTEGER PRIMARY KEY REFERENCES layout ON DELETE CASCADE,
+  simbrief_airframe_id TEXT NOT NULL UNIQUE CHECK (simbrief_airframe_id <> ''),
+  read_at TEXT NOT NULL CHECK (read_at GLOB )sql" BT_INSTANT R"sql(),
+  base_type TEXT NOT NULL CHECK (base_type <> ''),
+  max_passengers INTEGER NOT NULL CHECK (max_passengers >= 0),
+  empty_weight_lb INTEGER NOT NULL CHECK (empty_weight_lb > 0),
+  mzfw_lb INTEGER NOT NULL CHECK (mzfw_lb > empty_weight_lb),
+  mtow_lb INTEGER NOT NULL CHECK (mtow_lb > 0),
+  max_fuel_lb INTEGER NOT NULL CHECK (max_fuel_lb > 0),
+  max_cargo_lb INTEGER NOT NULL CHECK (max_cargo_lb > 0),
+  min_runway_ft INTEGER NOT NULL CHECK (min_runway_ft > 0),
+  mlw_lb INTEGER NOT NULL CHECK (mlw_lb > 0),
+  passenger_weight_lb INTEGER NOT NULL CHECK (passenger_weight_lb > 0),
+  bag_weight_lb INTEGER NOT NULL CHECK (bag_weight_lb >= 0)
+) STRICT;
+
+-- 1. A layout for each layout name in use, by the new names, in the order its first ship was leased.
+CREATE TEMP TABLE ship_layout_name AS
+  SELECT airplane_id, aircraft_type_id,
+         CASE airframe_name WHEN '737-800 Two-class' THEN '737-800 Premium'
+                            WHEN '737-800 All-economy' THEN '737-800 Economy' ELSE airframe_name END AS name
+  FROM airplane;
+INSERT INTO layout (aircraft_type_id, name)
+  SELECT MIN(aircraft_type_id), name FROM ship_layout_name GROUP BY name ORDER BY MIN(airplane_id);
+CREATE TEMP TABLE ship_layout AS
+  SELECT s.airplane_id, l.layout_id FROM ship_layout_name s JOIN layout l USING (name);
+
+-- 2. Cabins and holds from each layout's newest ship (the start-up sync writes the files' over them right after).
+CREATE TEMP TABLE newest_ship AS
+  SELECT layout_id, MAX(airplane_id) AS airplane_id FROM ship_layout GROUP BY layout_id;
+INSERT INTO layout_cabin (layout_id, cabin_class, seats)
+  SELECT n.layout_id, c.cabin_class, c.seats FROM newest_ship n JOIN airplane_cabin c USING (airplane_id);
+INSERT INTO layout_hold (layout_id, hold, share_lb, ratio)
+  SELECT n.layout_id, h.hold, h.max_lb, h.ratio FROM newest_ship n JOIN airplane_hold h USING (airplane_id);
+
+-- 3. A profile per layout from its newest leased ship with a SimBrief row and limits. Returned ships' rows go.
+INSERT INTO simbrief_profile (layout_id, simbrief_airframe_id, read_at, base_type, max_passengers, empty_weight_lb,
+                              mzfw_lb, mtow_lb, max_fuel_lb, max_cargo_lb, min_runway_ft, mlw_lb, passenger_weight_lb,
+                              bag_weight_lb)
+  SELECT s.layout_id, a.simbrief_airframe_id, b.read_at, b.base_type, b.max_passengers, b.empty_weight_lb, b.mzfw_lb,
+         b.mtow_lb, b.max_fuel_lb, b.max_cargo_lb, m.min_runway_ft, m.mlw_lb, m.passenger_weight_lb, m.bag_weight_lb
+  FROM airplane a JOIN ship_layout s USING (airplane_id) JOIN airplane_simbrief b USING (airplane_id)
+  JOIN airplane_limits m USING (airplane_id)
+  WHERE a.airplane_id = (SELECT MAX(a2.airplane_id) FROM airplane a2 JOIN ship_layout s2 USING (airplane_id)
+                         JOIN airplane_simbrief USING (airplane_id) JOIN airplane_limits USING (airplane_id)
+                         WHERE s2.layout_id = s.layout_id AND a2.returned_on IS NULL);
+
+-- 4. airplane keeps its own state and lease rate; the per-airplane descriptions go.
+CREATE TABLE airplane_new (
+  airplane_id INTEGER PRIMARY KEY,
+  layout_id INTEGER NOT NULL REFERENCES layout ON DELETE RESTRICT,
+  leased_on TEXT NOT NULL CHECK (leased_on GLOB )sql" BT_DATE R"sql(),
+  hourly_lease_cents INTEGER NOT NULL CHECK (hourly_lease_cents > 0 AND hourly_lease_cents % 500 = 0),
+  location_airport_id INTEGER NOT NULL REFERENCES airport ON DELETE RESTRICT,
+  fuel_on_board_lb INTEGER NOT NULL CHECK (fuel_on_board_lb >= 0),
+  awaiting_delivery INTEGER NOT NULL CHECK (awaiting_delivery IN (0, 1)),
+  returned_on TEXT CHECK (returned_on IS NULL OR returned_on GLOB )sql" BT_DATE R"sql(),
+  return_reason TEXT REFERENCES return_reason ON DELETE RESTRICT,
+  free_flight_number TEXT
+    CHECK (free_flight_number IS NULL OR
+           (length(free_flight_number) BETWEEN 1 AND 4 AND free_flight_number NOT GLOB '*[^0-9]*')),
+  CHECK ((returned_on IS NULL) = (return_reason IS NULL))
+) STRICT;
+INSERT INTO airplane_new (airplane_id, layout_id, leased_on, hourly_lease_cents, location_airport_id, fuel_on_board_lb,
+                          awaiting_delivery, returned_on, return_reason, free_flight_number)
+  SELECT a.airplane_id, s.layout_id, a.leased_on, a.hourly_lease_cents, a.location_airport_id, a.fuel_on_board_lb,
+         a.awaiting_delivery, a.returned_on, a.return_reason, a.free_flight_number
+  FROM airplane a JOIN ship_layout s USING (airplane_id);
+DROP TABLE airplane_cabin;
+DROP TABLE airplane_hold;
+DROP TABLE airplane_limits;
+DROP TABLE airplane_simbrief;
+DROP TABLE airplane;
+ALTER TABLE airplane_new RENAME TO airplane;
+CREATE INDEX airplane_layout ON airplane (layout_id);
+CREATE INDEX airplane_location ON airplane (location_airport_id);
+CREATE INDEX airplane_return_reason ON airplane (return_reason);
+CREATE UNIQUE INDEX airplane_free_flight_number ON airplane (free_flight_number) WHERE returned_on IS NULL;
+DROP TABLE newest_ship;
+DROP TABLE ship_layout;
+DROP TABLE ship_layout_name;
+
+-- 5. The 737-600 is gone from the files (D-304); its type row goes too unless a ship uses it.
+DELETE FROM aircraft_type WHERE code = '737-600'
+  AND NOT EXISTS (SELECT 1 FROM layout l WHERE l.aircraft_type_id = aircraft_type.aircraft_type_id);
+)sql";
+
 #undef BT_INSTANT
 #undef BT_DATE
 
@@ -714,7 +830,7 @@ constexpr std::array kMigrations{Migration{2, kMigration2}, Migration{3, kMigrat
                                  Migration{12, kMigration12}, Migration{13, kMigration13},
                                  Migration{14, kMigration14}, Migration{15, kMigration15},
                                  Migration{16, kMigration16, true, &resetFlightMoney},
-                                 Migration{17, kMigration17}};
+                                 Migration{17, kMigration17}, Migration{18, kMigration18, true}};
 
 // The first row PRAGMA foreign_key_check finds pointing at nothing, as "flight row 3 → airplane"; "" if none.
 std::string firstDanglingRow(db::Database& db) {

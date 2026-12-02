@@ -24,8 +24,6 @@ namespace blocktime {
 
 // The values read from an airplane's SimBrief airframe page (D-242). An empty string or nullopt was not read.
 struct SimbriefReading {
-    std::string registration;  // Civil Registration
-    std::string finNumber;     // Fin Number: the tail number; optional, "" means none
     std::string internalId;    // Internal ID: the SimBrief airframe ID
     std::string baseType;      // Base Type ("B738", "BBJ2")
     std::string weightUnits;   // "LBS"; anything else is refused when it's read
@@ -33,7 +31,8 @@ struct SimbriefReading {
         maxCargoLb, minRunwayFt;
 };
 
-// The SimBrief labels of the values a lease needs that weren't read, in the form's order. Fin Number is optional.
+// The SimBrief labels of the values a lease needs that weren't read, in the form's order. BlockTime doesn't read the
+// registration or Fin Number (D-305): the profile's registration is the livery's, and ships are numbered.
 std::vector<std::string> missingFields(const SimbriefReading& reading);
 // The SimBrief labels of read values that must be more than 0 but aren't (the weights other than bags, and the
 // runway). Max Passengers and Baggage Weight may be 0 (a freighter, no bags).
