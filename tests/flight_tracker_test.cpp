@@ -13,7 +13,10 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include "feed_text.h"
+#include "flight_events.h"
 #include "flight_tracker.h"
+#include "log_fixture.h"
 #include "replay.h"
 
 using namespace std::chrono;
@@ -411,3 +414,61 @@ TEST(FlightTracker, MergesThresholdsIntoRunways) {
     EXPECT_TRUE(after.airport("KPDX")->runways[0].primaryThreshold);
     EXPECT_EQ(after.airport("KSFO"), nullptr);
 }
+
+namespace blocktime {
+namespace {
+
+// D-304, D-305: the start-of-flight marker names the ship by its airplane id, never a registration.
+TEST(FlightTracker, AcceptedMarkerHasAirplaneId) {
+    FlightTarget t;
+    t.plannedFlightId = 7;
+    t.plannedAt = "2026-12-01T10:00:00Z";
+    t.airplaneId = 2;
+    t.originIcao = "KBFI";
+    t.destinationIcao = "KPDX";
+    const nlohmann::json d = acceptedEventData(t, false);
+    ASSERT_TRUE(d.contains("airplane_id"));
+    EXPECT_TRUE(d["airplane_id"].is_number_integer());
+    EXPECT_EQ(d["airplane_id"], 2);
+    EXPECT_FALSE(d.contains("registration"));
+    EXPECT_EQ(feedText("flight_accepted", d), "STARTED RECORDING  Ship 2  KBFI → KPDX");
+}
+
+// Review Focus 4: a flight logged with the old marker (a registration) and the same flight with the new one (an
+// airplane id) read back the same, and the old one's feed line says nothing about its registration.
+TEST(FlightTracker, AcceptedMarkerOldAndNew) {
+    const auto oldFile = test::fixtureLog(test::kKbfiKpdxDir);
+    std::ifstream in(oldFile, std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string oldMarker = R"("registration":"N818SX")";
+    const auto at = text.find(oldMarker);
+    ASSERT_NE(at, std::string::npos);
+    text.replace(at, oldMarker.size(), R"("airplane_id":1)");
+    const auto dir = std::filesystem::temp_directory_path() / "blocktime-test-AcceptedMarkerOldAndNew";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    const auto newFile = dir / oldFile.filename();
+    std::ofstream(newFile, std::ios::binary) << text;
+
+    const std::string id = "2026-11-28T17:22:56.027Z";
+    const std::vector<LogLine> before = loadFlightLines(oldFile, id), after = loadFlightLines(newFile, id);
+    std::filesystem::remove_all(dir);
+    const auto shape = [](const std::vector<LogLine>& lines) {
+        std::vector<std::string> out;
+        for (const LogLine& l : lines) {
+            if (l.type == "block_out" || l.type == "block_in" || l.type == "phase_changed") {
+                out.push_back(formatUtc(l.ts) + " " + l.type + " " + l.data.value("phase", ""));
+            }
+        }
+        return out;
+    };
+    ASSERT_FALSE(shape(before).empty());
+    EXPECT_EQ(shape(after), shape(before));
+
+    const nlohmann::json oldData = {{"origin", "KBFI"}, {"destination", "KPDX"}, {"registration", "N818SX"},
+                                    {"at_block_out", false}};
+    EXPECT_EQ(feedText("flight_accepted", oldData), "STARTED RECORDING  KBFI → KPDX");
+}
+
+}  // namespace
+}  // namespace blocktime

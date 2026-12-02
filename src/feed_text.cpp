@@ -6,11 +6,13 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <format>
 #include <type_traits>
 #include <variant>
 
 #include "event_log.h"
+#include "ship_name.h"
 
 namespace blocktime {
 
@@ -49,8 +51,10 @@ std::string feedText(std::string_view type, const nlohmann::json& d) {
     if (type == "arrival_gate") return "ARRIVAL GATE  " + str(d, "gate") + "  (" + str(d, "result") + ")";
     if (type == "flight_accepted") {
         const bool atBlockOut = d.contains("at_block_out") && d["at_block_out"].is_boolean() && d["at_block_out"];
-        return "STARTED RECORDING  " + str(d, "origin") + " → " + str(d, "destination") +
-               (atBlockOut ? "  (at block out)" : "");
+        // The ship from 0.25.0 (D-304); an older line's registration isn't shown (D-305).
+        const bool ship = d.contains("airplane_id") && d["airplane_id"].is_number_integer();
+        return "STARTED RECORDING  " + (ship ? shipLabel(d["airplane_id"].get<std::int64_t>()) + "  " : std::string()) +
+               str(d, "origin") + " → " + str(d, "destination") + (atBlockOut ? "  (at block out)" : "");
     }
     if (type == "flight_finished") return "STOPPED RECORDING";
     if (type == "si_seatbelt" && str(d, "step") == "response") {  // D-296
