@@ -820,6 +820,52 @@ DELETE FROM aircraft_type WHERE code = '737-600'
   AND NOT EXISTS (SELECT 1 FROM layout l WHERE l.aircraft_type_id = aircraft_type.aircraft_type_id);
 )sql";
 
+// Milestone 19a (D-307, D-309): journeys. New tables only; flight and planned_flight point at nothing new; the links
+// live in their own tables so history rows never change. A leg's origin is the previous leg's destination (the
+// journey's start for leg 1), not stored. A journey's state and next leg are derived from these rows.
+constexpr const char* kMigration19 = R"sql(
+CREATE TABLE journey (
+  journey_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+  layout_id INTEGER NOT NULL REFERENCES layout ON DELETE RESTRICT,
+  start_airport_id INTEGER NOT NULL REFERENCES airport ON DELETE RESTRICT,
+  airplane_id INTEGER UNIQUE REFERENCES airplane ON DELETE RESTRICT,
+  first_flight_number INTEGER NOT NULL CHECK (first_flight_number BETWEEN 100 AND 9999),
+  created_at TEXT NOT NULL CHECK (created_at GLOB )sql" BT_INSTANT R"sql()
+) STRICT;
+CREATE INDEX journey_layout ON journey (layout_id);
+CREATE INDEX journey_start_airport ON journey (start_airport_id);
+
+CREATE TABLE journey_skipped_digit (
+  journey_id INTEGER NOT NULL REFERENCES journey ON DELETE CASCADE,
+  digit INTEGER NOT NULL CHECK (digit BETWEEN 0 AND 9),
+  PRIMARY KEY (journey_id, digit)
+) STRICT;
+
+CREATE TABLE journey_leg (
+  journey_leg_id INTEGER PRIMARY KEY,
+  journey_id INTEGER NOT NULL REFERENCES journey ON DELETE CASCADE,
+  seq INTEGER NOT NULL CHECK (seq >= 1),
+  destination_airport_id INTEGER NOT NULL REFERENCES airport ON DELETE RESTRICT,
+  connecting INTEGER NOT NULL CHECK (connecting IN (0, 1) AND NOT (seq = 1 AND connecting = 1)),
+  flight_number TEXT NOT NULL UNIQUE
+    CHECK (length(flight_number) BETWEEN 3 AND 4 AND flight_number NOT GLOB '*[^0-9]*'
+           AND substr(flight_number, 1, 1) <> '0'),
+  UNIQUE (journey_id, seq)
+) STRICT;
+CREATE INDEX journey_leg_destination ON journey_leg (destination_airport_id);
+
+CREATE TABLE journey_leg_flight (
+  journey_leg_id INTEGER PRIMARY KEY REFERENCES journey_leg ON DELETE CASCADE,
+  flight_id INTEGER NOT NULL UNIQUE REFERENCES flight ON DELETE RESTRICT
+) STRICT;
+
+CREATE TABLE planned_flight_journey_leg (
+  planned_flight_id INTEGER PRIMARY KEY REFERENCES planned_flight ON DELETE CASCADE,
+  journey_leg_id INTEGER NOT NULL UNIQUE REFERENCES journey_leg ON DELETE RESTRICT
+) STRICT;
+)sql";
+
 #undef BT_INSTANT
 #undef BT_DATE
 
@@ -830,7 +876,8 @@ constexpr std::array kMigrations{Migration{2, kMigration2}, Migration{3, kMigrat
                                  Migration{12, kMigration12}, Migration{13, kMigration13},
                                  Migration{14, kMigration14}, Migration{15, kMigration15},
                                  Migration{16, kMigration16, true, &resetFlightMoney},
-                                 Migration{17, kMigration17}, Migration{18, kMigration18, true}};
+                                 Migration{17, kMigration17}, Migration{18, kMigration18, true},
+                                 Migration{19, kMigration19}};
 
 // The first row PRAGMA foreign_key_check finds pointing at nothing, as "flight row 3 → airplane"; "" if none.
 std::string firstDanglingRow(db::Database& db) {

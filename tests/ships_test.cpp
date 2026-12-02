@@ -87,7 +87,7 @@ db::Database schema17Airline() {
 db::Database migratedFrom17() {
     db::Database d = schema17Airline();
     std::string error;
-    EXPECT_TRUE(migrateAirlineDatabase(d, &error)) << error;
+    EXPECT_TRUE(migrateAirlineDatabaseTo(d, 18, &error)) << error;
     return d;
 }
 
@@ -356,7 +356,7 @@ TEST(Ships, DISABLED_DavesAirlineCopy) {
     const Catalog catalog = shipped();
     ASSERT_TRUE(syncCatalogTypes(d, catalog, &error)) << error;  // as at start
     ASSERT_TRUE(syncCatalogLayouts(d, catalog, &error)) << error;
-    EXPECT_EQ(d.userVersion(), 18);
+    EXPECT_EQ(d.userVersion(), kAirlineSchemaVersion);
 
     db::Statement ships(d, "SELECT a.airplane_id, (SELECT COUNT(*) FROM flight f WHERE f.airplane_id = a.airplane_id)"
                            " FROM airplane a ORDER BY a.airplane_id");

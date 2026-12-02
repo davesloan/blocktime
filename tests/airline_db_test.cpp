@@ -84,12 +84,12 @@ protected:
 
 }  // namespace
 
-TEST(AirlineDb, EmptyDatabaseMigratesTo18) {
+TEST(AirlineDb, EmptyDatabaseMigratesTo19) {
     db::Database d = db::Database::openInMemory();
     std::string error;
     EXPECT_TRUE(migrateAirlineDatabase(d, &error)) << error;
-    EXPECT_EQ(d.userVersion(), 18);
-    EXPECT_EQ(kAirlineSchemaVersion, 18);
+    EXPECT_EQ(d.userVersion(), 19);
+    EXPECT_EQ(kAirlineSchemaVersion, 19);
     for (const char* table : {"accepted_breakdown", "accepted_line", "accepted_line_quantity",
                               "planned_flight_acceptance", "flight_acceptance", "flight_track",
                               "flight_track_point", "layout", "layout_cabin", "layout_hold", "simbrief_profile"}) {
@@ -1024,4 +1024,110 @@ TEST(AirlineDb, Migration15RenamesHandling) {
     after.erase("ledger_category");
     before.erase("ledger_category");
     EXPECT_EQ(after, before);
+}
+
+// Milestone 19a (D-307, D-309): journeys, their legs, the skipped digits and the links to flights and planned flights.
+namespace {
+
+void addJourney(db::Database& d) {
+    addFlightParents(d);
+    ASSERT_TRUE(d.exec(
+        "INSERT INTO journey (journey_id, name, layout_id, start_airport_id, airplane_id, first_flight_number,"
+        "  created_at) VALUES (1, 'Around the World', 1, 1, 1, 1200, '2026-12-01T10:00:00Z');"
+        "INSERT INTO journey_skipped_digit VALUES (1, 3), (1, 9);"
+        "INSERT INTO journey_leg (journey_leg_id, journey_id, seq, destination_airport_id, connecting, flight_number)"
+        "  VALUES (1, 1, 1, 2, 0, '1201'), (2, 1, 2, 1, 1, '1204');"));
+}
+
+}  // namespace
+
+TEST(AirlineDb, Migration19CreatesJourneyTables) {
+    db::Database d = migrated();
+    EXPECT_EQ(d.userVersion(), 19);
+    for (const char* table :
+         {"journey", "journey_skipped_digit", "journey_leg", "journey_leg_flight", "planned_flight_journey_leg"}) {
+        EXPECT_TRUE(hasTable(d, table)) << table;
+        db::Statement strict(d, "SELECT strict FROM pragma_table_list WHERE name = ?");
+        strict.bind(1, std::string_view(table));
+        ASSERT_TRUE(strict.next()) << table;
+        EXPECT_EQ(strict.integer(0), 1) << table;
+    }
+    addJourney(d);
+    db::Statement fk(d, "PRAGMA foreign_key_check");
+    EXPECT_FALSE(fk.next());
+}
+
+TEST(AirlineDb, JourneyLegRules) {
+    db::Database d = migrated();
+    addJourney(d);
+    const auto leg = [&](int seq, int connecting, const std::string& number) {
+        return d.exec("INSERT INTO journey_leg (journey_id, seq, destination_airport_id, connecting, flight_number)"
+                      " VALUES (1, " + std::to_string(seq) + ", 2, " + std::to_string(connecting) + ", '" + number +
+                      "')");
+    };
+    EXPECT_FALSE(d.exec("DELETE FROM journey_leg WHERE seq = 1") && leg(1, 1, "1301")) << "leg 1 connecting";
+    ASSERT_TRUE(leg(1, 0, "1201"));
+    EXPECT_FALSE(leg(3, 0, "099"));
+    EXPECT_FALSE(leg(3, 0, "12A"));
+    EXPECT_FALSE(leg(3, 0, "12345"));
+    EXPECT_FALSE(leg(3, 0, "99"));
+    EXPECT_FALSE(leg(3, 0, "1201")) << "a number another leg has";
+    EXPECT_FALSE(leg(2, 0, "1301")) << "the same seq twice";
+    EXPECT_TRUE(leg(3, 0, "1301"));
+    EXPECT_FALSE(d.exec("INSERT INTO journey_skipped_digit VALUES (1, 10)"));
+    EXPECT_FALSE(d.exec("INSERT INTO journey (name, layout_id, start_airport_id, first_flight_number, created_at)"
+                        " VALUES ('Short', 1, 1, 99, '2026-12-01T10:00:00Z')"));
+    EXPECT_FALSE(d.exec("INSERT INTO journey (name, layout_id, start_airport_id, airplane_id, first_flight_number,"
+                        " created_at) VALUES ('Second', 1, 1, 1, 2000, '2026-12-01T10:00:00Z')"))
+        << "one journey per ship";
+}
+
+TEST(AirlineDb, FlownLegKeepsItsFlight) {
+    db::Database d = migrated();
+    addJourney(d);
+    ASSERT_TRUE(insertFlight(d, "2026-11-23T10:30:05.120Z", "passenger", "2026-11-23T10:30:05Z",
+                             "2026-11-23T13:20:41Z", 20000));
+    ASSERT_TRUE(d.exec("INSERT INTO journey_leg_flight VALUES (1, 1)"));
+    EXPECT_FALSE(d.exec("INSERT INTO journey_leg_flight VALUES (2, 1)")) << "one leg per flight";
+    EXPECT_FALSE(d.exec("DELETE FROM flight WHERE flight_id = 1")) << "a linked flight can't go";
+    ASSERT_TRUE(d.exec("DELETE FROM journey WHERE journey_id = 1"));
+    db::Statement q(d, "SELECT (SELECT COUNT(*) FROM flight), (SELECT COUNT(*) FROM journey_leg_flight),"
+                       " (SELECT COUNT(*) FROM journey_leg), (SELECT COUNT(*) FROM journey_skipped_digit)");
+    ASSERT_TRUE(q.next());
+    EXPECT_EQ(q.integer(0), 1);
+    EXPECT_EQ(q.integer(1), 0);
+    EXPECT_EQ(q.integer(2), 0);
+    EXPECT_EQ(q.integer(3), 0);
+}
+
+TEST(AirlineDb, PlannedLegBlocksDelete) {
+    db::Database d = migrated();
+    addJourney(d);
+    ASSERT_TRUE(d.exec("INSERT INTO planned_flight (planned_flight_id, airplane_id, origin_airport_id,"
+                       " destination_airport_id, flight_number, kind, cargo_lb, fuel_price_cents_per_100lb, planned_at)"
+                       " VALUES (1, 1, 1, 2, '1201', 'vip', 0, 4100, '2026-11-23T14:00:00Z');"
+                       "INSERT INTO planned_flight_journey_leg VALUES (1, 1)"));
+    EXPECT_FALSE(d.exec("DELETE FROM journey WHERE journey_id = 1"));
+    ASSERT_TRUE(d.exec("DELETE FROM planned_flight WHERE planned_flight_id = 1"));
+    db::Statement q(d, "SELECT COUNT(*) FROM planned_flight_journey_leg");
+    ASSERT_TRUE(q.next());
+    EXPECT_EQ(q.integer(0), 0) << "the link goes with its planned flight";
+    EXPECT_TRUE(d.exec("DELETE FROM journey WHERE journey_id = 1"));
+}
+
+TEST(AirlineDb, JourneyQueriesUseIndexes) {
+    db::Database d = migrated();
+    for (const std::string sql : {
+             "SELECT journey_leg_id FROM journey_leg WHERE journey_id = 1 ORDER BY seq",
+             "SELECT journey_leg_id FROM journey_leg_flight WHERE flight_id = 1",
+             "SELECT journey_id FROM journey WHERE airplane_id = 1",
+             "SELECT journey_leg_id FROM planned_flight_journey_leg WHERE planned_flight_id = 1",
+             "SELECT journey_id FROM journey WHERE layout_id = 1",
+             "SELECT journey_leg_id FROM journey_leg WHERE destination_airport_id = 1",
+             "SELECT journey_leg_id FROM journey_leg WHERE flight_number = '1201'",
+         }) {
+        const std::string plan = queryPlan(d, sql);
+        EXPECT_EQ(plan.find("SCAN"), std::string::npos) << sql << "\n" << plan;
+        EXPECT_EQ(plan.find("TEMP B-TREE"), std::string::npos) << sql << "\n" << plan;
+    }
 }

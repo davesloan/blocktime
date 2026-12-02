@@ -4,7 +4,7 @@ The schema of `%LOCALAPPDATA%\BlockTime\blocktime.db`, the one SQLite file that 
 It follows the database rules in `CLAUDE.md` (D-078), applied for what they protect (D-090). Keep this file true: a
 schema change updates it in the same commit.
 
-**Status:** built through milestone 18c (schema version 18, `src/airline_db.cpp`).
+**Status:** built through milestone 19a (schema version 19, `src/airline_db.cpp`).
 
 ## Conventions
 
@@ -84,6 +84,16 @@ erDiagram
     accepted_breakdown ||--o| planned_flight_acceptance : "for"
     flight ||--o| flight_acceptance : "as accepted (m16)"
     accepted_breakdown ||--o| flight_acceptance : "for"
+    layout ||--o{ journey : "flown by (m19a)"
+    airport ||--o{ journey : "starts and ends at"
+    airplane ||--o| journey : "the ship on it"
+    journey ||--o{ journey_skipped_digit : "last digits skipped"
+    journey ||--|{ journey_leg : "its legs in order"
+    airport ||--o{ journey_leg : "to"
+    journey_leg ||--o| journey_leg_flight : "flown as"
+    flight ||--o| journey_leg_flight : "was leg"
+    planned_flight ||--o| planned_flight_journey_leg : "plans leg"
+    journey_leg ||--o| planned_flight_journey_leg : "planned as"
 ```
 
 ## Tables
@@ -821,3 +831,51 @@ screenshot replaces the row; settled flights keep their own figures.
 - **Flying** a ship whose layout has no profile is refused with "Ship N needs its layout's SimBrief profile: use New
   screenshot on the aircraft screen." (`flyRefusal`).
 - **The event log** names the ship by `airplane_id` in `flight_accepted` (recorder.md).
+
+## Milestone 19a: journeys (migration 19, schema version 19)
+
+A journey is a loop of legs in one layout that Dave flies a leg at a time at full load; once every leg is flown it
+can later run as a rotation (`docs/journeys.md`, D-307, D-309). Migration 19 only adds tables: `flight` and
+`planned_flight` are unchanged, and a journey only points at them through link tables. **Derived, never stored:** a
+journey's state (planned, flying, paused, complete) and its next leg (`journey_store.cpp`), and a leg's origin (the
+previous leg's destination; the journey's start for leg 1).
+
+### `journey`
+
+| Column | Type | Rules |
+|---|---|---|
+| `journey_id` | INTEGER PK | |
+| `name` | TEXT | `UNIQUE`, not blank |
+| `layout_id` | INTEGER | FK → `layout`, `ON DELETE RESTRICT`; indexed |
+| `start_airport_id` | INTEGER | FK → `airport`, `ON DELETE RESTRICT`; indexed; where the loop starts and ends |
+| `airplane_id` | INTEGER NULL | FK → `airplane`, `ON DELETE RESTRICT`; `UNIQUE` (one journey per ship). The ship on it now; NULL when planned, paused or complete |
+| `first_flight_number` | INTEGER | 100–9999; the legs are numbered from it (D-307) |
+| `created_at` | TEXT | UTC instant |
+
+### `journey_skipped_digit`
+
+The last digits no leg number may end in, a row per digit (none by default). Primary key `(journey_id, digit)`;
+`journey_id` FK `ON DELETE CASCADE`; `digit` 0–9.
+
+### `journey_leg`
+
+| Column | Type | Rules |
+|---|---|---|
+| `journey_leg_id` | INTEGER PK | |
+| `journey_id` | INTEGER | FK → `journey`, `ON DELETE CASCADE`; `UNIQUE (journey_id, seq)` (also its index) |
+| `seq` | INTEGER | ≥ 1, the leg's place in the loop |
+| `destination_airport_id` | INTEGER | FK → `airport`, `ON DELETE RESTRICT`; indexed |
+| `connecting` | INTEGER | 0 or 1; never 1 on leg 1. The load carries over from the previous leg |
+| `flight_number` | TEXT | `UNIQUE` across all legs; 3–4 digits, no leading 0. Never a ship's free-flight number: checked in code (`journeyNumberClash`), since one index can't span two tables |
+
+### `journey_leg_flight`
+
+A flown leg's settled flight, written in the settle transaction. Primary key `journey_leg_id` (FK `ON DELETE
+CASCADE`: it goes with its leg); `flight_id` `UNIQUE`, FK → `flight` `ON DELETE RESTRICT` (deleting a journey never
+deletes a flight, and a linked flight can't be deleted).
+
+### `planned_flight_journey_leg`
+
+Marks a planned flight as a journey leg. Primary key `planned_flight_id` (FK `ON DELETE CASCADE`: cancelling or
+settling the flight removes it); `journey_leg_id` `UNIQUE`, FK → `journey_leg` `ON DELETE RESTRICT`, so a journey
+can't be deleted while one of its legs is planned.
