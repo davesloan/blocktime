@@ -21,6 +21,7 @@
 #include "accepted_breakdown.h"
 #include "dates.h"
 #include "flight_tracker.h"
+#include "ship_name.h"
 #include "simbrief.h"
 
 using namespace blocktime;
@@ -130,12 +131,12 @@ void DispatchModel::openForm(FlightDraft draft, bool changing) {
     emit changed();
 }
 
-bool DispatchModel::openForAirplane(const QString& registration) {
+bool DispatchModel::openForAirplane(int airplaneId) {
     if (view()) {
         setMessage("Flight " + q(view()->flightNumber) + " is already planned: cancel it before planning another.");
         return false;
     }
-    const auto airplane = loadFlightAirplane(db_, registration.toStdString());
+    const auto airplane = loadFlightAirplane(db_, airplaneId);
     if (!airplane) return false;
     // Fly from Fleet while the last flight's summary shows: the summary gives way to the form.
     if (!yourFlight_.summaryFlightId().isEmpty()) yourFlight_.doneForNow();
@@ -162,7 +163,7 @@ void DispatchModel::closeForm() { openEmpty(); }
 void DispatchModel::changeFlight() {
     const auto& v = view();
     if (!v || accepted() || locked()) return;  // Change flight is offered before Accept only (D-251)
-    const auto airplane = loadFlightAirplane(db_, v->registration);
+    const auto airplane = loadFlightAirplane(db_, v->airplaneId);
     if (!airplane) return;
     reloadRates();
     auto [daytime, roll] = dayAndRoll(*airplane);
@@ -210,11 +211,11 @@ void DispatchModel::dispatch() {
     });
 }
 
-QString DispatchModel::registration() const { return draft_ ? q(draft_->airplane().registration) : QString(); }
+QString DispatchModel::ship() const { return draft_ ? q(shipLabel(draft_->airplane().airplaneId)) : QString(); }
 
 QString DispatchModel::airplaneText() const {
     if (!draft_) return {};
-    return q(draft_->airplane().registration + " · " + draft_->airplane().typeCode);
+    return q(shipName(draft_->airplane().airplaneId, draft_->airplane().layoutName));
 }
 
 QString DispatchModel::origin() const {
@@ -364,7 +365,7 @@ void DispatchModel::importPlan() {
         std::string error;
         const auto plan = parseOfp(body.toStdString(), &error);
         if (!plan) return setMessage("SimBrief: " + q(error));
-        const PlanKey key{v->origin, v->destination, v->airframeId, v->registration, v->plannedAt};
+        const PlanKey key{v->origin, v->destination, v->airframeId, v->layoutName, v->plannedAt};
         if (const auto mismatch = planMismatch(*plan, key)) return setMessage(q(*mismatch));
         int passengers = 0;
         for (const CabinLoad& c : v->cabins) passengers += c.passengers;
@@ -633,7 +634,8 @@ QString DispatchModel::hint() const {
 QString DispatchModel::loadTitle() const {
     const auto& v = view();
     if (!v) return {};
-    return QString::fromUtf8("LOAD · ") + q(v->registration) + " " + q(v->typeCode) + QString::fromUtf8(" · ") +
+    return QString::fromUtf8("LOAD · ") + q(shipLabel(v->airplaneId)) + QString::fromUtf8(" · ") + q(v->typeCode) +
+           QString::fromUtf8(" · ") +
            q(kindLabel(v->kind)).toUpper();
 }
 

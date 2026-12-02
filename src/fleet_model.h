@@ -28,7 +28,7 @@ struct FleetState {
     blocktime::Logbook logbook = blocktime::emptyLogbook();  // D-293
     blocktime::Cents cashCents = 0;
     QString airlineName, airlineCode, callsign;
-    QString plannedRegistration;  // the airplane with the planned or in-progress flight; "" for none
+    std::int64_t plannedAirplaneId = 0;  // the ship with the planned or in-progress flight; 0 for none
     QString plannedLeg;           // "XLY 12 · KSAN → KLAX"
 };
 
@@ -52,11 +52,11 @@ class FleetModel : public QAbstractListModel {
     // text and `share`, its fraction of all block hours (0 with none), for the stat tiles' split bar.
     Q_PROPERTY(QVariantList logbookRows READ logbookRows NOTIFY changed)
     Q_PROPERTY(QString longestRoute READ longestRoute NOTIFY changed)        // "KSAN–KSLC  1:59"; "" with no flights
-    Q_PROPERTY(QString longestAirplane READ longestAirplane NOTIFY changed)  // "777-300ER · N916SX"; "" with none
+    Q_PROPERTY(QString longestAirplane READ longestAirplane NOTIFY changed)  // "Ship 6 (777-300ER Standard)"; "" with none
     Q_PROPERTY(QStringList notices READ notices NOTIFY changed)
 
 public:
-    enum Role { Registration = Qt::UserRole + 1, Title, Place, Leg, Glyph, Button, ButtonEnabled, Group };
+    enum Role { Ship = Qt::UserRole + 1, AirplaneId, Title, Place, Leg, Glyph, Button, ButtonEnabled, Group };
 
     explicit FleetModel(FleetState state, QObject* parent = nullptr);
 
@@ -66,7 +66,7 @@ public:
     QVariant data(const QModelIndex& index, int role) const override;
     QHash<int, QByteArray> roleNames() const override;
 
-    Q_INVOKABLE QString registrationAt(int row) const;  // "" for a row that doesn't exist
+    Q_INVOKABLE int airplaneIdAt(int row) const;  // 0 for a row that doesn't exist
 
     QString airlineName() const { return state_.airlineName; }
     QString airlineCode() const { return state_.airlineCode; }
@@ -84,7 +84,7 @@ public:
     QString longestRoute() const;
     QString longestAirplane() const;
     QStringList notices() const { return state_.notices; }
-    QString plannedRegistration() const { return state_.plannedRegistration; }
+    std::int64_t plannedAirplaneId() const { return state_.plannedAirplaneId; }
     QString plannedLeg() const { return state_.plannedLeg; }
 
 signals:

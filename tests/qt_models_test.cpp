@@ -377,13 +377,11 @@ TEST(Bridge, ObserverCallsFromAnotherThreadArriveOnTheGuiThread) {
 
 namespace {
 
-AirplaneView fleetPlane(std::int64_t id, const std::string& registration, const std::string& layout, int fuel,
-                        bool awaitingDelivery, Cents monthly) {
+AirplaneView fleetPlane(std::int64_t id, const std::string& layout, int fuel, bool awaitingDelivery, Cents monthly) {
     AirplaneView a;
     a.airplaneId = id;
-    a.registration = registration;
     a.typeCode = "737-800";
-    a.airframeName = layout;
+    a.layoutName = layout;
     a.locationIcao = awaitingDelivery ? "KBFI" : "KSAN";
     a.fuelOnBoardLb = fuel;
     a.awaitingDelivery = awaitingDelivery;
@@ -393,10 +391,10 @@ AirplaneView fleetPlane(std::int64_t id, const std::string& registration, const 
 
 FleetState sampleFleetState() {
     FleetState s;
-    AirplaneView returned = fleetPlane(3, "N100SX", "737-800 Two-class", 0, false, 23'500'000);
+    AirplaneView returned = fleetPlane(3, "737-800 Two-class", 0, false, 23'500'000);
     returned.returnedOn = blocktime::Date{std::chrono::year{2026}, std::chrono::month{11}, std::chrono::day{25}};
-    s.airplanes = {fleetPlane(2, "N916SX", "777-300ER Standard", 61000, false, 38'500'000), returned,
-                   fleetPlane(1, "N814SX", "737-800 BBJ2 VIP", 12400, true, 15'000'000)};
+    s.airplanes = {fleetPlane(2, "777-300ER Standard", 61000, false, 38'500'000), returned,
+                   fleetPlane(1, "737-800 BBJ2 VIP", 12400, true, 15'000'000)};
     s.notices = {"No airport data yet."};
     s.hoursFlown = 23.4;
     s.cashCents = 398'021'500;
@@ -439,7 +437,7 @@ TEST(FleetModel, LogbookRows) {
     FleetState s = sampleFleetState();
     s.logbook.families = {{"737", 9, 42195}, {"777", 4, 24183}};
     s.logbook.total = {"", 13, 66378};
-    s.logbook.longest = blocktime::LongestFlight{"KSAN", "KSLC", "777-300ER", "N916SX", 7143};
+    s.logbook.longest = blocktime::LongestFlight{"KSAN", "KSLC", "777-300ER", 6, "777-300ER Standard", 7143};
     FleetModel m(s);
     const QVariantList rows = m.logbookRows();
     ASSERT_EQ(rows.size(), 3);
@@ -459,7 +457,7 @@ TEST(FleetModel, LogbookRows) {
     EXPECT_EQ(rows[0].toMap()["splitText"].toString(), QString::fromUtf8("737 \u00b7 11.7 h"));
     EXPECT_EQ(rows[1].toMap()["splitText"].toString(), QString::fromUtf8("777 \u00b7 6.7 h"));
     EXPECT_EQ(m.longestRoute(), QString::fromUtf8("KSAN\u2013KSLC  1:59"));
-    EXPECT_EQ(m.longestAirplane(), QString::fromUtf8("777-300ER \u00b7 N916SX"));
+    EXPECT_EQ(m.longestAirplane(), "Ship 6 (777-300ER Standard)");
 }
 
 TEST(FleetModel, LogbookEmpty) {
@@ -481,10 +479,11 @@ TEST(FleetModel, LogbookEmpty) {
 
 TEST(FleetModel, TitleLeadsWithLayoutInLeaseOrder) {
     FleetModel m(sampleFleetState());
-    EXPECT_EQ(role(m, 0, "registration").toString(), "N814SX");  // leased first
+    EXPECT_EQ(role(m, 0, "ship").toString(), "Ship 1");  // leased first
+    EXPECT_EQ(role(m, 0, "airplaneId").toInt(), 1);
     EXPECT_EQ(role(m, 0, "title").toString(), "737-800 BBJ2 VIP");
     EXPECT_EQ(role(m, 0, "place").toString(), "At KBFI \u00b7 12,400 lb");
-    EXPECT_EQ(role(m, 1, "registration").toString(), "N916SX");
+    EXPECT_EQ(role(m, 1, "ship").toString(), "Ship 2");
     EXPECT_EQ(role(m, 1, "title").toString(), "777-300ER Standard");
 }
 
@@ -499,7 +498,7 @@ TEST(FleetModel, Buttons) {
         EXPECT_EQ(role(m, 1, "glyph").toString(), "ready");
         EXPECT_EQ(role(m, 1, "leg").toString(), "");
     }
-    s.plannedRegistration = "N916SX";
+    s.plannedAirplaneId = 2;
     s.plannedLeg = "XLY 12 \u00b7 KSAN \u2192 KLAX";
     FleetModel m(s);
     EXPECT_EQ(role(m, 1, "button").toString(), "Continue Flight");
@@ -711,11 +710,12 @@ TEST(YourFlightModel, CancelClears) {
 
 
 
-TEST(FleetModel, RegistrationAtRow) {
+TEST(FleetModel, CardsNameShips) {
     FleetModel m(sampleFleetState());
-    EXPECT_EQ(m.registrationAt(0), "N814SX");  // in lease order
-    EXPECT_EQ(m.registrationAt(1), "N916SX");
-    EXPECT_EQ(m.registrationAt(5), "");
+    EXPECT_EQ(role(m, 0, "ship").toString(), "Ship 1");  // in lease order
+    EXPECT_EQ(m.airplaneIdAt(0), 1);
+    EXPECT_EQ(m.airplaneIdAt(1), 2);
+    EXPECT_EQ(m.airplaneIdAt(99), 0);
 }
 
 
@@ -816,7 +816,7 @@ TEST_F(YourFlightRig, ReloadSetsTheTarget) {
     EXPECT_EQ(t->plannedAt, kLivePlannedAt);
     EXPECT_EQ(t->simFolder, "PMDG 737-800BBJ2");
     EXPECT_EQ(t->typeCode, "737-800 BBJ2");
-    EXPECT_EQ(t->registration, "N814SX");
+    EXPECT_EQ(t->airplaneId, test::kBbjShip);
     EXPECT_EQ(t->originIcao, "KBFI");
     EXPECT_DOUBLE_EQ(t->originLat, 47.53);
     EXPECT_EQ(t->fuelOnRecordLb, 0);
@@ -833,11 +833,11 @@ TEST_F(YourFlightRig, NotRecordingTexts) {
     r.problem = MatchProblem::WrongAircraftType;
     r.aircraftFolder = "pmdg 737-800";
     bridge_.applyMatch(r);
-    EXPECT_EQ(m->notRecording(), "Not recording: you're in a 737-800; this flight expects the 737-800 BBJ2 N814SX.");
+    EXPECT_EQ(m->notRecording(), "Not recording: you're in a 737-800; this flight expects the 737-800 BBJ2, Ship 1.");
     r.aircraftFolder = "some other plane";
     bridge_.applyMatch(r);
     EXPECT_EQ(m->notRecording(),
-              "Not recording: you're in a some other plane; this flight expects the 737-800 BBJ2 N814SX.");
+              "Not recording: you're in a some other plane; this flight expects the 737-800 BBJ2, Ship 1.");
 
     r.problem = MatchProblem::WrongAirport;
     r.aircraftFolder = "pmdg 737-800bbj2";
@@ -858,7 +858,7 @@ TEST_F(YourFlightRig, NotRecordingTexts) {
     r.minFuelLb = 4700;
     bridge_.applyMatch(r);
     EXPECT_EQ(m->notRecording(),
-              "Not recording: load at least 4,700 lb of fuel (N814SX had 5,000 lb at its last block in).");
+              "Not recording: load at least 4,700 lb of fuel (Ship 1 had 5,000 lb at its last block in).");
 
     r.problem = MatchProblem::None;
     bridge_.applyMatch(r);
@@ -980,10 +980,10 @@ TEST_F(YourFlightRig, TurnaroundAsksForNewFlight) {
     write({liveOut(plannedId_), liveIn()});
     auto m = model();
     m->checkFlown();
-    QStringList asked;
-    QObject::connect(m.get(), &YourFlightModel::turnaroundRequested, [&](const QString& r) { asked << r; });
+    QList<int> asked;
+    QObject::connect(m.get(), &YourFlightModel::turnaroundRequested, [&](int id) { asked << id; });
     m->turnaround();
-    EXPECT_EQ(asked, QStringList{"N814SX"});
+    EXPECT_EQ(asked, QList<int>{1});
     EXPECT_EQ(m->stageText(), "empty");
     EXPECT_EQ(m->summaryFlightId(), "");
 }
@@ -1146,7 +1146,8 @@ TEST_F(YourFlightRig, FlightListTrackFromTheDatabase) {
     EXPECT_EQ(list.data(i, FlightListModel::InTextRole).toString(), "1:20 PM");
     EXPECT_EQ(list.data(i, FlightListModel::RouteTextRole).toString(), QString::fromUtf8("KBFI–KSAN"));
     EXPECT_EQ(list.data(i, FlightListModel::FlightNumberRole).toString(), "XLY8");
-    EXPECT_EQ(list.data(i, FlightListModel::RegistrationRole).toString(), "N814SX");
+    EXPECT_EQ(list.data(i, FlightListModel::ShipRole).toString(), "Ship 1");
+    EXPECT_EQ(list.data(i, FlightListModel::LineTextRole).toString(), QString::fromUtf8("Ship 1 · 737-800 BBJ2 · 2:50 block"));
     EXPECT_EQ(list.data(i, FlightListModel::BlockTextRole).toString(), "2:50");
     EXPECT_EQ(list.data(i, FlightListModel::FuelUsedLbRole).toInt(), 10600);
     EXPECT_GT(list.data(i, FlightListModel::TotalCentsRole).toLongLong(), 0);
@@ -1158,7 +1159,7 @@ TEST_F(YourFlightRig, FlightListTrackFromTheDatabase) {
 
     const QVariantMap summary = list.summary(0);
     EXPECT_EQ(summary["title"].toString(), QString::fromUtf8("XLY8 · KBFI → KSAN"));
-    EXPECT_EQ(summary["routeText"].toString(), QString::fromUtf8("N814SX · 737-800 BBJ2 · VIP airliner"));
+    EXPECT_EQ(summary["routeText"].toString(), QString::fromUtf8("Ship 1 · 737-800 BBJ2 · VIP airliner"));
     EXPECT_EQ(summary["blockText"].toString(), "2:50");
     EXPECT_EQ(summary["fuelText"].toString(), "10,600 lb used");
     EXPECT_EQ(summary["income"].toList().size(), 1);
@@ -2198,7 +2199,8 @@ namespace {
 
 PlannedFlightView replayView() {
     PlannedFlightView v;
-    v.registration = "N814SX";
+    v.airplaneId = 1;
+    v.layoutName = "737-800 BBJ2 VIP";
     v.typeCode = "B737-BBJ2";
     v.origin = "KLAS";
     v.originName = "Harry Reid Intl";
@@ -2454,7 +2456,8 @@ namespace {
 // KSAN → KLAS, planned with a SimBrief plan: block 1:05 at FL330, parked at Gate 41.
 PlannedFlightView headerView() {
     PlannedFlightView v;
-    v.registration = "N814SX";
+    v.airplaneId = 1;
+    v.layoutName = "737-800 BBJ2 VIP";
     v.typeCode = "B737-BBJ2";
     v.origin = "KSAN";
     v.originName = "San Diego International Airport";
@@ -3041,7 +3044,8 @@ namespace {
 // N814SX's KSAN → KSJC leg of 2026-11-25 as planned: runway 27, PADRZ2 IKAYE, 44 passengers.
 PlannedFlightView preflightView(bool withPlan = true) {
     PlannedFlightView v;
-    v.registration = "N814SX";
+    v.airplaneId = 1;
+    v.layoutName = "737-800 BBJ2 VIP";
     v.origin = "KSAN";
     v.destination = "KSJC";
     v.flightNumber = "8";
@@ -3712,13 +3716,13 @@ TEST(AddAircraft, LeaseEmitsAndResets) {
     AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
     m.readImage(QByteArray("png bytes"), "image/png");
     claude.answer(200, readTestFile("airframe_read_ok.json"));
-    QString leased;
-    QObject::connect(&m, &AddAircraftModel::leased, [&](const QString& r) { leased = r; });
+    int leased = 0;
+    QObject::connect(&m, &AddAircraftModel::leased, [&](int id) { leased = id; });
     EXPECT_TRUE(m.lease());
-    EXPECT_EQ(leased, "N738SX");
+    EXPECT_EQ(leased, 3);  // the test airline has Ships 1 and 2
     EXPECT_EQ(m.state(), "empty");
     bool found = false;
-    for (const auto& a : blocktime::listAirplanes(db)) found = found || a.registration == "N738SX";
+    for (const auto& a : blocktime::listAirplanes(db)) found = found || a.airplaneId == 3;
     EXPECT_TRUE(found);
 }
 
@@ -3751,13 +3755,14 @@ TEST(Aircraft, ShowsCards) {
     db::Database db = test::testAirline();
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
-    ASSERT_TRUE(m.open("N814SX"));
-    EXPECT_EQ(m.registration(), "N814SX");
+    ASSERT_TRUE(m.open(test::kBbjShip));
+    EXPECT_EQ(m.ship(), "Ship 1");
+    EXPECT_EQ(m.returnQuestion(), "Return Ship 1?");
     EXPECT_EQ(m.title(), "737-800 BBJ2 VIP");
     EXPECT_EQ(rowValue(m.weightsCard(), "MLW"), "146,300 lb");
     EXPECT_EQ(rowValue(m.simbriefCard(), "Max payload"), "36,113 lb");
     EXPECT_TRUE(m.canReturn());
-    EXPECT_FALSE(m.open("N000XX"));
+    EXPECT_FALSE(m.open(99));
 }
 
 // D-284: the record card's lease is by the block hour; there's no lease month or refund.
@@ -3765,7 +3770,7 @@ TEST(QtModels, AircraftRecordCardHourlyLease) {
     db::Database db = test::testAirline();
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
-    ASSERT_TRUE(m.open("N738BT"));
+    ASSERT_TRUE(m.open(test::k738Ship));
     QStringList labels;
     for (const QVariant& row : m.recordCard()["rows"].toList()) labels << row.toMap()["label"].toString();
     EXPECT_EQ(labels, (QStringList{"Fuel on board", QString::fromUtf8("Flights · hours"), "Lease"}));
@@ -3776,7 +3781,7 @@ TEST(QtModels, ReturnTextNoRefund) {
     db::Database db = test::testAirline();
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
-    ASSERT_TRUE(m.open("N814SX"));
+    ASSERT_TRUE(m.open(test::kBbjShip));
     EXPECT_EQ(m.returnText(), "The lease ends today. Its slot becomes empty. Its flights stay in your history. "
                               "This can't be undone.");
 }
@@ -3786,7 +3791,7 @@ TEST(Aircraft, NoScreenshotYet) {
     ASSERT_TRUE(db.exec("DELETE FROM airplane_simbrief"));
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
-    ASSERT_TRUE(m.open("N814SX"));
+    ASSERT_TRUE(m.open(test::kBbjShip));
     EXPECT_EQ(m.weightsCard()["source"].toString(), "No screenshot yet");
     EXPECT_EQ(rowValue(m.weightsCard(), "MLW"), "146,300 lb");  // the limits it has
     EXPECT_EQ(rowValue(m.weightsCard(), "MTOW"), QString::fromUtf8("—"));
@@ -3796,7 +3801,7 @@ TEST(Aircraft, RereadShowsChangesThenSaves) {
     db::Database db = test::testAirline();
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
-    ASSERT_TRUE(m.open("N814SX"));
+    ASSERT_TRUE(m.open(test::kBbjShip));
     m.readImage(QByteArray("png bytes"), "image/png");
     EXPECT_EQ(m.rereadState(), "reading");
     claude.answer(200, bbjAnswer(80));
@@ -3816,7 +3821,7 @@ TEST(Aircraft, ReturnDisabledWithPlannedFlight) {
     planVip(db, "2026-11-23T14:00:00Z");
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
-    ASSERT_TRUE(m.open("N814SX"));
+    ASSERT_TRUE(m.open(test::kBbjShip));
     EXPECT_FALSE(m.canReturn());
     EXPECT_FALSE(m.canReread());
 }
@@ -3825,13 +3830,13 @@ TEST(Aircraft, ReturnPlaneEmitsAndFreesTheSlot) {
     db::Database db = test::testAirline();
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
-    ASSERT_TRUE(m.open("N738BT"));
+    ASSERT_TRUE(m.open(test::k738Ship));
     int returned = 0;
     QObject::connect(&m, &AircraftModel::returned, [&] { ++returned; });
     EXPECT_TRUE(m.returnPlane());
     EXPECT_EQ(returned, 1);
     for (const auto& a : blocktime::listAirplanes(db)) {
-        if (a.registration == "N738BT") EXPECT_TRUE(a.returnedOn.has_value());
+        if (a.airplaneId == test::k738Ship) EXPECT_TRUE(a.returnedOn.has_value());
     }
 }
 
@@ -3840,7 +3845,7 @@ TEST(Aircraft, ReturnFailureIsShown) {
     db::Database db = test::testAirline();
     FakeReviewClient claude;
     AircraftModel m(db, shippedAircraft(), claude, day27);
-    ASSERT_TRUE(m.open("N738BT"));
+    ASSERT_TRUE(m.open(test::k738Ship));
     ASSERT_TRUE(db.exec("UPDATE airplane SET returned_on = '2026-11-27', return_reason = 'unpaid'"
                         " WHERE airplane_id = 2"));
     EXPECT_FALSE(m.returnPlane());
@@ -3883,7 +3888,7 @@ protected:
 
     // N814SX (VIP) dispatched to KSAN and its plan imported.
     void dispatchAndImport(DispatchModel& d) {
-        ASSERT_TRUE(d.openForAirplane("N814SX"));
+        ASSERT_TRUE(d.openForAirplane(test::kBbjShip));
         d.setDestination("KSAN");
         ASSERT_TRUE(d.canDispatch()) << d.destinationMessage().toStdString();
         d.dispatch();
@@ -3894,7 +3899,7 @@ protected:
 
     // N738BT (737-800) dispatched to KSAN fully loaded, belly cargo included; no plan yet.
     void dispatch738WithCargo(DispatchModel& d) {
-        ASSERT_TRUE(d.openForAirplane("N738BT"));
+        ASSERT_TRUE(d.openForAirplane(test::k738Ship));
         d.setDestination("KSAN");
         d.setFlightNumber("738");
         d.setBellyCargo(true);
@@ -3933,7 +3938,7 @@ protected:
 TEST_F(Dispatch, FormToReportToAccept) {
     auto y = your();
     auto d = dispatchOn(*y);
-    ASSERT_TRUE(d->openForAirplane("N814SX"));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
     EXPECT_EQ(y->stageText(), "form");
     d->setDestination("KSAN");
     d->dispatch();
@@ -4214,7 +4219,7 @@ TEST_F(Dispatch, NoChangeAfterAccept) {
 TEST_F(Dispatch, OpenSimbriefSendsTheLoadsAndExtraFuel) {
     auto y = your();
     auto d = dispatchOn(*y);
-    ASSERT_TRUE(d->openForAirplane("N814SX"));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
     d->setDestination("KSAN");
     d->setAdditionalFuel("1500");
     d->dispatch();
@@ -4287,7 +4292,7 @@ TEST_F(Dispatch, SelectEmptyReturnsToSummary) {
 TEST_F(Dispatch, ImportRefusesAStalePlan) {
     auto y = your();
     auto d = dispatchOn(*y);
-    ASSERT_TRUE(d->openForAirplane("N814SX"));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
     d->setDestination("KSAN");
     d->dispatch();
     planner_.ofpBody = QByteArray::fromStdString(dataFile("ofp_v2_min.json"));  // generated 23 Nov, before it
@@ -4299,7 +4304,7 @@ TEST_F(Dispatch, ImportRefusesAStalePlan) {
 TEST_F(Dispatch, ImportShowsSimbriefError) {
     auto y = your();
     auto d = dispatchOn(*y);
-    ASSERT_TRUE(d->openForAirplane("N814SX"));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
     d->setDestination("KSAN");
     d->dispatch();
     planner_.ofpBody = R"({"fetch":{"userid":"","static_id":"","status":"Error: Unknown UserID","time":"0"}})";
@@ -4311,7 +4316,7 @@ TEST_F(Dispatch, ImportShowsSimbriefError) {
 TEST_F(Dispatch, ImportShowsNetworkError) {
     auto y = your();
     auto d = dispatchOn(*y);
-    ASSERT_TRUE(d->openForAirplane("N814SX"));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
     d->setDestination("KSAN");
     d->dispatch();
     planner_.ofpBody.clear();
@@ -4324,7 +4329,7 @@ TEST_F(Dispatch, MissingRatesFileDisablesDispatch) {
     ratesFile_ = dir_ / "no-rates.yaml";
     auto y = your();
     auto d = dispatchOn(*y);
-    ASSERT_TRUE(d->openForAirplane("N814SX"));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
     d->setDestination("KSAN");
     EXPECT_FALSE(d->canDispatch());
     EXPECT_TRUE(d->message().contains("no-rates.yaml")) << d->message().toStdString();
@@ -4335,7 +4340,7 @@ TEST_F(Dispatch, ClosingWhileGettingRunwaysPlansNothing) {
     planner_.deferRunways = true;
     auto y = your();
     auto d = dispatchOn(*y);
-    ASSERT_TRUE(d->openForAirplane("N814SX"));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
     d->setDestination("KSAN");
     d->dispatch();
     EXPECT_TRUE(d->busy());
@@ -4350,7 +4355,7 @@ TEST_F(Dispatch, NoAtisStillDispatches) {
     planner_.runwayNote = "No ATIS runways: SayIntentions has no key";
     auto y = your();
     auto d = dispatchOn(*y);
-    ASSERT_TRUE(d->openForAirplane("N814SX"));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
     d->setDestination("KSAN");
     d->dispatch();
     EXPECT_EQ(y->stageText(), "dispatched");
@@ -4362,7 +4367,7 @@ TEST_F(Dispatch, NoAtisStillDispatches) {
 TEST_F(Dispatch, NoPlanBannerSaysToImport) {
     auto y = your();
     auto d = dispatchOn(*y);
-    ASSERT_TRUE(d->openForAirplane("N814SX"));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
     d->setDestination("KSAN");
     d->dispatch();
     ASSERT_EQ(y->stageText(), "dispatched");
@@ -4410,7 +4415,7 @@ TEST_F(YourFlightRig, FlyClearsTheSummary) {
     ASSERT_EQ(m->stageText(), "summary");
     AppEventQueue events;
     DispatchModel d(db_, "XLY", kRatesFile, planner_, bridge_, events, *m);
-    ASSERT_TRUE(d.openForAirplane("N738BT"));
+    ASSERT_TRUE(d.openForAirplane(test::k738Ship));
     EXPECT_EQ(m->stageText(), "form");
     EXPECT_EQ(m->summaryFlightId(), "");
 }
@@ -4661,4 +4666,32 @@ TEST(DashboardHeader, SettledSummaryMarksAllReached) {
     const QVariantList marks = h.routeMarks();
     ASSERT_EQ(marks.size(), 2);
     for (const QVariant& m : marks) EXPECT_TRUE(m.toMap()["reached"].toBool());
+}
+
+// --- Ships (D-304) -------------------------------------------------------------------------------------------------
+
+TEST(FleetModel, LongestAirplaneIsTheShip) {
+    db::Database db = test::testAirline();
+    ASSERT_TRUE(db.exec(
+        "INSERT INTO flight (log_flight_id, airplane_id, flight_number, kind, origin_airport_id,"
+        " planned_destination_airport_id, arrival_airport_id, cargo_lb, fuel_price_cents_per_100lb, planned_at,"
+        " block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb)"
+        " VALUES ('a', 2, '1', 'passenger', 1, 2, 2, 0, 4100, '2026-11-23T00:00:00Z', '2026-11-23T01:00:00Z',"
+        " '2026-11-23T03:00:00Z', 0, 20000, 5000)"));
+    FleetState s;
+    s.logbook = *blocktime::readLogbook(db);
+    FleetModel m(s);
+    EXPECT_EQ(m.longestAirplane(), "Ship 2 (737-800 Two-class)");
+}
+
+TEST_F(Dispatch, OpensByAirplaneId) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    EXPECT_FALSE(d->openForAirplane(99));
+    ASSERT_TRUE(d->openForAirplane(test::kBbjShip));
+    EXPECT_EQ(d->ship(), "Ship 1");
+    EXPECT_EQ(d->airplaneText(), "Ship 1 (737-800 BBJ2 VIP)");
+    d->setDestination("KSAN");
+    d->dispatch();
+    EXPECT_TRUE(d->loadTitle().startsWith(QString::fromUtf8("LOAD · Ship 1 · "))) << d->loadTitle().toStdString();
 }

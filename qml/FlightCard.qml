@@ -21,7 +21,7 @@ AbstractButton {
     required property string inText
     required property string flightNumber
     required property string routeText
-    required property string registration
+    required property string lineText
     required property string typeCode
     required property string blockText
     required property string totalText
@@ -104,7 +104,7 @@ AbstractButton {
             Layout.leftMargin: Theme.gap14
             Layout.rightMargin: Theme.gap14
             Layout.bottomMargin: Theme.gap12
-            text: card.registration + " · " + card.typeCode + " · " + card.blockText + " block"
+            text: card.lineText
             color: Theme.textSecondary
             elide: Text.ElideRight
             font.family: Theme.fontFamily

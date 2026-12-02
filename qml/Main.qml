@@ -47,8 +47,8 @@ ApplicationWindow {
     Connections {
         target: window.plannedFlight
 
-        function onTurnaroundRequested(registration: string) {
-            window.dispatch.openForAirplane(registration);
+        function onTurnaroundRequested(airplaneId: int) {
+            window.dispatch.openForAirplane(airplaneId);
             sidebar.currentIndex = 0;
         }
     }
@@ -171,8 +171,8 @@ ApplicationWindow {
                     addAircraft: window.addAircraft
                     aircraft: window.aircraft
                     // Fly opens the dispatch form on Your Flight (D-233).
-                    onFlyRequested: registration => {
-                        if (window.dispatch.openForAirplane(registration)) sidebar.currentIndex = 0;
+                    onFlyRequested: airplaneId => {
+                        if (window.dispatch.openForAirplane(airplaneId)) sidebar.currentIndex = 0;
                     }
                     onContinueRequested: sidebar.currentIndex = 0
                 }

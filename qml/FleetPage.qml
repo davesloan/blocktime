@@ -21,14 +21,14 @@ Item {
     required property AddAircraftModel addAircraft
     required property AircraftModel aircraft
 
-    signal flyRequested(string registration)
+    signal flyRequested(int airplaneId)
     signal continueRequested()
 
     // 0 the slots, 1 Add Aircraft, 2 an airplane's screen.
     property int view: 0
 
-    function openAircraft(registration) {
-        if (aircraftPage.show(registration)) page.view = 2;
+    function openAircraft(airplaneId) {
+        if (aircraftPage.show(airplaneId)) page.view = 2;
     }
 
     function openAdd() {
@@ -388,9 +388,9 @@ Item {
                         FleetCard {
                             onMainClicked: {
                                 if (button === "Continue Flight") page.continueRequested();
-                                else page.flyRequested(registration);
+                                else page.flyRequested(airplaneId);
                             }
-                            onManageClicked: page.openAircraft(registration)
+                            onManageClicked: page.openAircraft(airplaneId)
                         }
                     }
 

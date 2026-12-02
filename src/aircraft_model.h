@@ -32,9 +32,9 @@ class AircraftModel : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Created by the app")
-    Q_PROPERTY(QString registration READ registration NOTIFY changed)
+    Q_PROPERTY(QString ship READ ship NOTIFY changed)              // "Ship 4" (D-304)
     Q_PROPERTY(QString title READ title NOTIFY changed)            // "737-800 BBJ2 VIP"
-    Q_PROPERTY(QString subtitle READ subtitle NOTIFY changed)      // "tail 1001 · flight number 8"
+    Q_PROPERTY(QString subtitle READ subtitle NOTIFY changed)      // "737-800 · flight number 8"
     Q_PROPERTY(QString statusText READ statusText NOTIFY changed)  // "Ready at KSAN"
     Q_PROPERTY(QString glyph READ glyph NOTIFY changed)            // as the Fleet card's
     // Each card: { source, rows: [{label, value}] }.
@@ -46,6 +46,7 @@ class AircraftModel : public QObject {
     Q_PROPERTY(bool canReturn READ canReturn NOTIFY changed)
     Q_PROPERTY(bool canReread READ canReread NOTIFY changed)
     Q_PROPERTY(QString blockedText READ blockedText NOTIFY changed)  // why both are greyed, or ""
+    Q_PROPERTY(QString returnQuestion READ returnQuestion NOTIFY changed)  // "Return Ship 4?"
     Q_PROPERTY(QString returnText READ returnText NOTIFY changed)    // the confirmation's sentence
     Q_PROPERTY(QString returnError READ returnError NOTIFY changed)  // why Return failed, on the confirmation
     Q_PROPERTY(QString rereadState READ rereadState NOTIFY changed)  // "idle" | "reading" | "read" | "failed"
@@ -59,8 +60,8 @@ public:
     AircraftModel(blocktime::db::Database& db, const blocktime::Catalog& catalog, ReviewClient& claude,
                   std::function<blocktime::Date()> today = blocktime::utcToday, QObject* parent = nullptr);
 
-    // Shows the airplane in the fleet with this registration; false if there's none.
-    Q_INVOKABLE bool open(const QString& registration);
+    // Shows the ship in the fleet with this airplane id; false if there's none.
+    Q_INVOKABLE bool open(int airplaneId);
     Q_INVOKABLE void reload();
 
     Q_INVOKABLE void readImage(const QByteArray& bytes, const QString& mediaType);
@@ -70,7 +71,7 @@ public:
     Q_INVOKABLE bool saveReread();
     Q_INVOKABLE bool returnPlane();
 
-    QString registration() const;
+    QString ship() const;
     QString title() const;
     QString subtitle() const;
     QString statusText() const;
@@ -83,6 +84,7 @@ public:
     bool canReturn() const;
     bool canReread() const;
     QString blockedText() const;
+    QString returnQuestion() const;
     QString returnText() const;
     QString returnError() const { return returnError_; }
     QString rereadState() const { return rereadState_; }
@@ -101,7 +103,7 @@ signals:
 private:
     struct Detail {
         std::int64_t id = 0;
-        std::string registration, tail, flightNumber, typeCode, layoutName, location, simbriefId;
+        std::string flightNumber, typeCode, layoutName, location, simbriefId;
         int fuelLb = 0, flights = 0;
         double hours = 0;
         bool awaitingDelivery = false, planned = false;
@@ -113,7 +115,7 @@ private:
         std::vector<blocktime::Hold> holds;
     };
 
-    std::optional<Detail> load(const std::string& registration) const;
+    std::optional<Detail> load(std::int64_t airplaneId) const;
     const blocktime::CatalogAirframe* rereadLayout() const;
 
     blocktime::db::Database& db_;

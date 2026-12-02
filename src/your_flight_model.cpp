@@ -12,6 +12,7 @@
 
 #include "airline_queries.h"
 #include "flight_settlement.h"
+#include "ship_name.h"
 
 using namespace blocktime;
 
@@ -100,7 +101,7 @@ void YourFlightModel::settle(bool blockInSeen) {
     if (outcome.kind != SettlementCoordinator::Outcome::Kind::Settled) return;
     notice_.clear();
     settledLines_ = std::move(outcome.lines);
-    summaryRegistration_ = q(outcome.registration);
+    summaryAirplaneId_ = outcome.airplaneId;
     summaryPlannedFlightId_ = flight_ ? flight_->id : 0;
     reload();
     summaryFlightId_ = q(outcome.settled->logFlightId);  // after reload(), which clears it only while a flight is planned
@@ -143,13 +144,13 @@ void YourFlightModel::doneForNow() {
 
 void YourFlightModel::turnaround() {
     if (!mayEnd("turnaround")) return;
-    const QString registration = summaryRegistration_;
+    const std::int64_t airplaneId = summaryAirplaneId_;
     if (!summaryFlightId_.isEmpty()) writeFinished("turnaround", summaryPlannedFlightId_, summaryFlightId_);
     summaryFlightId_.clear();
     bridge_.showNextLeg();
     emit changed();
     emit notRecordingChanged();
-    if (!registration.isEmpty()) emit turnaroundRequested(registration);
+    if (airplaneId != 0) emit turnaroundRequested(static_cast<int>(airplaneId));
 }
 
 QString YourFlightModel::notRecording() const {
@@ -176,8 +177,8 @@ QString YourFlightModel::notRecording() const {
                 if (folderMatches(match->aircraftFolder, types.text(1))) loaded = q(types.text(0));
             }
             if (loaded.isEmpty()) loaded = "aircraft the sim hasn't named yet";
-            return "Not recording: you're in a " + loaded + "; this flight expects the " + q(flight_->typeCode) + " " +
-                   q(flight_->registration) + ".";
+            return "Not recording: you're in a " + loaded + "; this flight expects the " + q(flight_->typeCode) + ", " +
+                   q(shipLabel(flight_->airplaneId)) + ".";
         }
         case MatchProblem::WrongAirport: {
             if (!flight_) return {};
@@ -192,7 +193,7 @@ QString YourFlightModel::notRecording() const {
         case MatchProblem::FuelBelowRecord:
             if (!flight_) return {};
             return "Not recording: load at least " + q(formatNumber(match->minFuelLb)) + " lb of fuel (" +
-                   q(flight_->registration) + " had " + q(formatNumber(fuelOnRecordLb_)) +
+                   q(shipLabel(flight_->airplaneId)) + " had " + q(formatNumber(fuelOnRecordLb_)) +
                    " lb at its last block in).";
     }
     return {};

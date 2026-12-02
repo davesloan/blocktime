@@ -12,7 +12,7 @@
 //   --demo              show made-up values and record nothing, to look at the UI without the sim; like --grab, it
 //                       works on a scratch copy of the data that is deleted at exit (D-226)
 //   --dev               developer mode (D-211): Your Flight also shows the flight tiles and the event feed
-//   --fly <registration> open the dispatch form for that airplane at startup, as Fleet's Fly does
+//   --fly <ship>         open the dispatch form for that ship (its number) at startup, as Fleet's Fly does
 //   --replay <flight>   play a settled flight (its log id, or "last") in a read-only window (D-175), with
 //                       --speed <n>, --at <phase | block_out | block_in | H:MM> and --grab <png>
 
@@ -85,7 +85,8 @@ std::vector<blocktime::RoutePoint> demoRoute() {
 
 blocktime::PlannedFlightView demoFlightView() {
     blocktime::PlannedFlightView v;
-    v.registration = "N737BT";
+    v.airplaneId = 1;
+    v.layoutName = "737-800 Economy";
     v.typeCode = "B737-800";
     v.origin = "KBFI";
     v.originName = "Boeing Field King County International Airport";
@@ -422,7 +423,7 @@ int main(int argc, char* argv[]) {
     bool dev = false;   // --dev: Live's flight tiles and event feed (D-211)
     QString grabFile;   // --grab <png>: a developer check of the screens; saves the window after 6 s and quits
     int startPage = 0;  // --page <n>: the page shown first (0 Your Flight, 1 Flights, 2 Fleet, 3 Money)
-    QString flyRegistration;  // --fly <registration>: opens the dispatch form at startup, as Fleet's Fly does
+    int flyShip = 0;  // --fly <ship number>: opens the dispatch form at startup, as Fleet's Fly does
     blocktime::RecorderOptions recorderOptions;  // --probe (D-116)
     ReplayOptions replay;                        // --replay (D-175)
     for (qsizetype i = 1; i < args.size(); ++i) {
@@ -439,7 +440,7 @@ int main(int argc, char* argv[]) {
         } else if (args[i] == "--page" && i + 1 < args.size()) {
             startPage = args[++i].toInt();
         } else if (args[i] == "--fly" && i + 1 < args.size()) {
-            flyRegistration = args[++i];
+            flyShip = args[++i].toInt();
         } else if (args[i] == "--probe") {
             recorderOptions.probe = true;
         } else if (args[i] == "--replay" && i + 1 < args.size()) {
@@ -555,7 +556,7 @@ int main(int argc, char* argv[]) {
         s.airlineCode = airlineIcao;
         s.callsign = QString::fromStdString(airline.airlineCallsign());
         if (const auto planned = blocktime::currentPlannedFlight(planningDb)) {
-            s.plannedRegistration = QString::fromStdString(planned->registration);
+            s.plannedAirplaneId = planned->airplaneId;
             s.plannedLeg = QStringLiteral("%1 %2 \u00b7 %3 \u2192 %4")
                                .arg(airlineIcao, QString::fromStdString(planned->flightNumber),
                                     QString::fromStdString(planned->origin), QString::fromStdString(planned->destination));
@@ -585,7 +586,7 @@ int main(int argc, char* argv[]) {
     // Dispatch on Your Flight (D-233): the form, the report, Import, Accept.
     DispatchModel dispatch(planningDb, airlineIcao, blocktime::defaultRatesFile(), planner, bridge, appEvents,
                            plannedFlight);
-    if (!flyRegistration.isEmpty()) dispatch.openForAirplane(flyRegistration);
+    if (flyShip != 0) dispatch.openForAirplane(flyShip);
     beforeStop = [&plannedFlight] { plannedFlight.appClosing(); };
     // The dashboard header (D-151, D-180): the planned flight, kept once settled; a summary already showing at startup
     // comes from the database. --demo shows its own.
@@ -616,7 +617,7 @@ int main(int argc, char* argv[]) {
     // (its plan, its estimate) don't, so the cards are rebuilt only when the planned airplane or leg changes.
     QObject::connect(&plannedFlight, &FlightSource::changed, [&] {
         const FleetState next = fleetState();
-        if (next.plannedRegistration != fleet.plannedRegistration() || next.plannedLeg != fleet.plannedLeg()) {
+        if (next.plannedAirplaneId != fleet.plannedAirplaneId() || next.plannedLeg != fleet.plannedLeg()) {
             fleet.reset(next);
         }
     });

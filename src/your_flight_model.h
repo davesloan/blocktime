@@ -83,7 +83,7 @@ signals:
     void notRecordingChanged();
     void flightChanged();  // planned, imported or cancelled: the Fleet screen refreshes
     void settled(QString logFlightId);  // money, airplane and flights changed: Fleet, Money and Flights refresh
-    void turnaroundRequested(QString registration);
+    void turnaroundRequested(int airplaneId);
 
 private:
     void onBlockEvent(const QString& type);
@@ -106,7 +106,7 @@ private:
     QString warnedFor_;                        // the button whose first press showed endWarning_
     QString endWarning_;
     int fuelOnRecordLb_ = 0;
-    QString summaryRegistration_;
+    std::int64_t summaryAirplaneId_ = 0;  // the settled flight's ship
     blocktime::SettlementCoordinator settlement_;
     bool formOpen_ = false;
     std::vector<blocktime::LogLine> settledLines_;  // until the settled handler takes them

@@ -43,7 +43,8 @@ public:
         InTextRole,        // "13:20Z"
         RouteTextRole,     // "KBFI–KSAN", or "KBFI–KSAN, diverted to KSHT"
         FlightNumberRole,  // "XLY8"
-        RegistrationRole,
+        ShipRole,          // "Ship 4" (D-304)
+        LineTextRole,      // "Ship 4 · 737-800 · 1:25 block"
         TypeRole,
         BlockTextRole,     // "2:50"
         FuelUsedLbRole,    // fuel out - fuel in

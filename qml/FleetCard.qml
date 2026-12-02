@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// One airplane on the Fleet screen (D-241): its layout first, then its registration, where it is, its current leg,
+// One airplane on the Fleet screen (D-241): its layout first, then its ship number ("Ship 4"), where it is, its current leg,
 // and its main button (Fly, Fly Delivery, Continue Flight) beside Manage. Rotation and journey planes get a coloured
 // border and ribbon (later).
 
@@ -15,7 +15,8 @@ import QtQuick.Layouts
 Rectangle {
     id: card
 
-    required property string registration
+    required property string ship
+    required property int airplaneId
     required property string title
     required property string place
     required property string leg
@@ -85,7 +86,7 @@ Rectangle {
                 }
 
                 Text {
-                    text: card.registration
+                    text: card.ship
                     color: Theme.textSecondary
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSizeBody

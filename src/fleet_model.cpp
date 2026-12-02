@@ -8,6 +8,7 @@
 #include <format>
 
 #include "leasing.h"
+#include "ship_name.h"
 
 using blocktime::AirplaneView;
 
@@ -41,12 +42,12 @@ int FleetModel::rowCount(const QModelIndex& parent) const {
 QVariant FleetModel::data(const QModelIndex& index, int role) const {
     if (!index.isValid() || index.row() < 0 || index.row() >= rowCount()) return {};
     const AirplaneView& a = cards_[static_cast<std::size_t>(index.row())];
-    const QString registration = QString::fromStdString(a.registration);
-    const bool mine = registration == state_.plannedRegistration;
-    const bool anyPlanned = !state_.plannedRegistration.isEmpty();
+    const bool mine = a.airplaneId == state_.plannedAirplaneId;
+    const bool anyPlanned = state_.plannedAirplaneId != 0;
     switch (role) {
-    case Registration: return registration;
-    case Title: return QString::fromStdString(a.airframeName);
+    case Ship: return QString::fromStdString(blocktime::shipLabel(a.airplaneId));
+    case AirplaneId: return static_cast<int>(a.airplaneId);
+    case Title: return QString::fromStdString(a.layoutName);
     case Place:
         return QString::fromStdString(std::format("At {} · {} lb", a.locationIcao,
                                                   blocktime::formatNumber(a.fuelOnBoardLb)));
@@ -61,13 +62,13 @@ QVariant FleetModel::data(const QModelIndex& index, int role) const {
 }
 
 QHash<int, QByteArray> FleetModel::roleNames() const {
-    return {{Registration, "registration"}, {Title, "title"},   {Place, "place"},   {Leg, "leg"},
+    return {{Ship, "ship"}, {AirplaneId, "airplaneId"}, {Title, "title"},   {Place, "place"},   {Leg, "leg"},
             {Glyph, "glyph"},               {Button, "button"}, {ButtonEnabled, "buttonEnabled"}, {Group, "group"}};
 }
 
-QString FleetModel::registrationAt(int row) const {
-    if (row < 0 || row >= rowCount()) return {};
-    return QString::fromStdString(cards_[static_cast<std::size_t>(row)].registration);
+int FleetModel::airplaneIdAt(int row) const {
+    if (row < 0 || row >= rowCount()) return 0;
+    return static_cast<int>(cards_[static_cast<std::size_t>(row)].airplaneId);
 }
 
 int FleetModel::slotsOpen() const { return blocktime::slotsEarned(state_.hoursFlown); }
@@ -131,6 +132,6 @@ QString FleetModel::longestRoute() const {
 QString FleetModel::longestAirplane() const {
     const auto& l = state_.logbook.longest;
     if (!l) return {};
-    return QString::fromStdString(std::format("{} · {}", l->typeCode, l->registration));
+    return QString::fromStdString(blocktime::shipName(l->airplaneId, l->layoutName));
 }
 

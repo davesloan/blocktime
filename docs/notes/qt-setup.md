@@ -114,7 +114,7 @@ $env:LOCALAPPDATA = "C:\path\to\scratch"; $env:QT_QPA_PLATFORM = "offscreen"; $e
 
 A grab can't click, so each stage is set up in a scratch copy of the data folder and grabbed with `--data-dir`:
 
-- **The form:** `--fly <registration>` opens it at startup, as Fleet's Fly does (no planned flight in the copy).
+- **The form:** `--fly <ship number>` opens it at startup, as Fleet's Fly does (no planned flight in the copy).
 - **Dispatched / imported / accepted:** write a `planned_flight` row (and `planned_flight_cabin`), then a
   `simbrief_plan` row (copy a `flight_plan` row and its `ofp_json` from a settled flight with the same airports),
   then an `accepted_breakdown` with a line or two and its `planned_flight_acceptance` link. The app opens on that

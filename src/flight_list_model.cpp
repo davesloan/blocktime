@@ -28,6 +28,7 @@
 #include "local_time.h"
 #include "money.h"
 #include "money_lines_qml.h"
+#include "ship_name.h"
 
 namespace {
 
@@ -145,7 +146,10 @@ QVariant FlightListModel::data(const QModelIndex& index, int role) const {
         return q(f.origin) + QString::fromUtf8("–") + q(f.plannedDestination) +
                (f.arrival != f.plannedDestination ? ", diverted to " + q(f.arrival) : QString());
     case FlightNumberRole: return airlineIcao_ + q(f.flightNumber);
-    case RegistrationRole: return q(f.registration);
+    case ShipRole: return q(blocktime::shipLabel(f.airplaneId));
+    case LineTextRole:
+        return q(blocktime::shipLabel(f.airplaneId)) + QString::fromUtf8(" · ") + q(f.typeCode) +
+               QString::fromUtf8(" · ") + hMm(f.blockS) + QStringLiteral(" block");
     case TypeRole: return q(f.typeCode);
     case BlockTextRole: return hMm(f.blockS);
     case FuelUsedLbRole: return f.fuelOutLb - f.fuelInLb;
@@ -160,7 +164,7 @@ QVariant FlightListModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> FlightListModel::roleNames() const {
     return {{FlightIdRole, "flightId"},         {DateTextRole, "dateText"},         {OutTextRole, "outText"},
             {InTextRole, "inText"},             {RouteTextRole, "routeText"},       {FlightNumberRole, "flightNumber"},
-            {RegistrationRole, "registration"}, {TypeRole, "typeCode"},             {BlockTextRole, "blockText"},
+            {ShipRole, "ship"}, {LineTextRole, "lineText"}, {TypeRole, "typeCode"},             {BlockTextRole, "blockText"},
             {FuelUsedLbRole, "fuelUsedLb"},     {TotalTextRole, "totalText"},       {TotalCentsRole, "totalCents"},
             {DistanceNmRole, "distanceNm"},     {MaxAltFtRole, "maxAltFt"}};
 }
@@ -465,7 +469,7 @@ QVariantMap FlightListModel::summary(int row) const {
             {"inText", clock(f.blockInAt)},
             {"blockText", hMm(f.blockS)},
             {"fuelText", q(blocktime::formatNumber(f.fuelOutLb - f.fuelInLb)) + " lb used"},
-            {"routeText", q(f.registration) + QString::fromUtf8(" · ") + q(f.typeCode) + QString::fromUtf8(" · ") +
+            {"routeText", q(blocktime::shipLabel(f.airplaneId)) + QString::fromUtf8(" · ") + q(f.typeCode) + QString::fromUtf8(" · ") +
                               kindLabel(f.kind)},
             {"income", moneyLinesToQml(f.income)},
             {"costs", moneyLinesToQml(f.costs)},

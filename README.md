@@ -230,7 +230,7 @@ Aircraft refuses a new lease until a flight brings it back.
 - `--grab <file.png> [--page <n>]` is a developer check of the screens: it saves the window to a PNG after 6 s and
   quits (`docs/notes/qt-setup.md`). Like `--demo`, it records nothing and works on a scratch copy of your data in
   `%TEMP%`, deleted at exit (D-226).
-- `--fly <registration>` opens the dispatch form for that airplane at startup, as Fleet's Fly does: with `--grab`, a
+- `--fly <ship number>` (e.g. `--fly 4`) opens the dispatch form for that ship at startup, as Fleet's Fly does: with `--grab`, a
   picture of the form.
 - `--dev` is developer mode (D-211): Your Flight also shows the old flight tiles (raw sim values) and the event feed under
   the panels. Without it they're hidden. It works with `--demo` and `--replay` too.

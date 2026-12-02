@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The aircraft screen (D-241, docs/fleet.md): the airplane as a character sheet on the left (its glyph, registration,
+// The aircraft screen (D-241, docs/fleet.md): the airplane as a character sheet on the left (its glyph, ship number,
 // status, New screenshot and Return airplane) and its values in four cards on the right. New screenshot
 // shows only what would change before saving; Return asks first.
 
@@ -22,9 +22,9 @@ Item {
     // 0 the cards, 1 New screenshot, 2 the return confirmation.
     property int panel: 0
 
-    function show(registration) {
+    function show(airplaneId) {
         page.panel = 0;
-        return page.model.open(registration);
+        return page.model.open(airplaneId);
     }
 
     Connections {
@@ -132,7 +132,7 @@ Item {
 
             Text {
                 Layout.fillWidth: true
-                text: page.model.registration
+                text: page.model.ship
                 color: Theme.textPrimary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeTitle
@@ -294,7 +294,7 @@ Item {
                     ScreenshotDrop {
                         visible: page.model.rereadState === "idle" || page.model.rereadState === "failed"
                         Layout.fillWidth: true
-                        prompt: "Drop " + page.model.registration + "'s SimBrief airframe screenshot here"
+                        prompt: "Drop " + page.model.ship + "'s SimBrief airframe screenshot here"
                         onFileChosen: file => page.model.readImageFile(file)
                         onPasteRequested: page.model.readClipboard()
                     }
@@ -380,7 +380,7 @@ Item {
                         spacing: Theme.gap10
 
                         Text {
-                            text: "Return " + page.model.registration + "?"
+                            text: page.model.returnQuestion
                             color: Theme.textPrimary
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.fontSizeFleetTitle
@@ -416,7 +416,7 @@ Item {
                             }
 
                             SecondaryButton {
-                                text: "Return " + page.model.registration
+                                text: "Return " + page.model.ship
                                 tone: Theme.bad
                                 onClicked: page.model.returnPlane()
                             }

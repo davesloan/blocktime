@@ -35,7 +35,7 @@ class DispatchModel : public QObject {
     // The form.
     Q_PROPERTY(bool formReady READ formReady NOTIFY changed)  // an airplane is chosen
     Q_PROPERTY(bool changing READ changing NOTIFY changed)    // Change flight, not a new one
-    Q_PROPERTY(QString registration READ registration NOTIFY changed)
+    Q_PROPERTY(QString ship READ ship NOTIFY changed)  // "Ship 4" (D-304)
     Q_PROPERTY(QString airplaneText READ airplaneText NOTIFY changed)
     Q_PROPERTY(QString origin READ origin NOTIFY changed)
     Q_PROPERTY(QStringList kinds READ kinds NOTIFY changed)
@@ -97,7 +97,7 @@ public:
 
     // The form for the airplane (Fleet's Fly, At Gate Turnaround): rolls its loads now. False if it can't fly, or
     // another flight is planned.
-    Q_INVOKABLE bool openForAirplane(const QString& registration);
+    Q_INVOKABLE bool openForAirplane(int airplaneId);
     Q_INVOKABLE void openEmpty();  // the form with no airplane
     Q_INVOKABLE void closeForm();  // back to the report (Change flight), or to nothing
     // Fetches the runways, then writes the planned flight (or, in Change flight, rewrites it) and shows the report.
@@ -113,7 +113,7 @@ public:
 
     bool formReady() const { return draft_.has_value(); }
     bool changing() const { return changing_; }
-    QString registration() const;
+    QString ship() const;
     QString airplaneText() const;
     QString origin() const;
     QStringList kinds() const;

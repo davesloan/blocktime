@@ -19,6 +19,7 @@
 #include "airline_queries.h"
 #include "leasing.h"
 #include "money.h"
+#include "ship_name.h"
 
 using namespace blocktime;
 
@@ -53,11 +54,11 @@ AircraftModel::AircraftModel(db::Database& db, const Catalog& catalog, ReviewCli
                              std::function<Date()> today, QObject* parent)
     : QObject(parent), db_(db), catalog_(catalog), claude_(claude), today_(std::move(today)) {}
 
-std::optional<AircraftModel::Detail> AircraftModel::load(const std::string& registration) const {
+std::optional<AircraftModel::Detail> AircraftModel::load(std::int64_t airplaneId) const {
     Detail d;
     {
         db::Statement s(db_,
-                        "SELECT a.airplane_id, COALESCE(a.tail_number, ''), COALESCE(a.free_flight_number, ''), t.code,"
+                        "SELECT a.airplane_id, COALESCE(a.free_flight_number, ''), t.code,"
                         " a.airframe_name, p.icao_code, a.simbrief_airframe_id, a.fuel_on_board_lb, a.awaiting_delivery,"
                         " a.hourly_lease_cents,"
                         " EXISTS (SELECT 1 FROM planned_flight f WHERE f.airplane_id = a.airplane_id),"
@@ -66,23 +67,21 @@ std::optional<AircraftModel::Detail> AircraftModel::load(const std::string& regi
                         "  WHERE f.airplane_id = a.airplane_id)"
                         " FROM airplane a JOIN aircraft_type t USING (aircraft_type_id)"
                         " JOIN airport p ON p.airport_id = a.location_airport_id"
-                        " WHERE a.registration = ? AND a.returned_on IS NULL");
-        s.bind(1, registration);
+                        " WHERE a.airplane_id = ? AND a.returned_on IS NULL");
+        s.bind(1, airplaneId);
         if (!s.next()) return std::nullopt;
         d.id = s.integer(0);
-        d.registration = registration;
-        d.tail = s.text(1);
-        d.flightNumber = s.text(2);
-        d.typeCode = s.text(3);
-        d.layoutName = s.text(4);
-        d.location = s.text(5);
-        d.simbriefId = s.text(6);
-        d.fuelLb = static_cast<int>(s.integer(7));
-        d.awaitingDelivery = s.integer(8) != 0;
-        d.hourlyCents = s.integer(9);
-        d.planned = s.integer(10) != 0;
-        d.flights = static_cast<int>(s.integer(11));
-        d.hours = static_cast<double>(s.integer(12)) / 3600.0;
+        d.flightNumber = s.text(1);
+        d.typeCode = s.text(2);
+        d.layoutName = s.text(3);
+        d.location = s.text(4);
+        d.simbriefId = s.text(5);
+        d.fuelLb = static_cast<int>(s.integer(6));
+        d.awaitingDelivery = s.integer(7) != 0;
+        d.hourlyCents = s.integer(8);
+        d.planned = s.integer(9) != 0;
+        d.flights = static_cast<int>(s.integer(10));
+        d.hours = static_cast<double>(s.integer(11)) / 3600.0;
     }
     d.limits = airplaneLimits(db_, d.id).value_or(AirplaneLimits{});
     {
@@ -115,8 +114,8 @@ std::optional<AircraftModel::Detail> AircraftModel::load(const std::string& regi
     return d;
 }
 
-bool AircraftModel::open(const QString& registration) {
-    detail_ = load(registration.toStdString());
+bool AircraftModel::open(int airplaneId) {
+    detail_ = load(airplaneId);
     ++attempt_;
     rereadState_ = QStringLiteral("idle");
     rereadError_.clear();
@@ -128,17 +127,16 @@ bool AircraftModel::open(const QString& registration) {
 }
 
 void AircraftModel::reload() {
-    if (detail_) detail_ = load(detail_->registration);
+    if (detail_) detail_ = load(detail_->id);
     emit changed();
 }
 
-QString AircraftModel::registration() const { return detail_ ? q(detail_->registration) : QString(); }
+QString AircraftModel::ship() const { return detail_ ? q(shipLabel(detail_->id)) : QString(); }
 QString AircraftModel::title() const { return detail_ ? q(detail_->layoutName) : QString(); }
 
 QString AircraftModel::subtitle() const {
     if (!detail_) return {};
     QStringList parts{q(detail_->typeCode)};
-    if (!detail_->tail.empty()) parts.push_back(QStringLiteral("tail %1").arg(q(detail_->tail)));
     if (!detail_->flightNumber.empty()) parts.push_back(QStringLiteral("flight number %1").arg(q(detail_->flightNumber)));
     return parts.join(QStringLiteral(" · "));
 }
@@ -218,9 +216,11 @@ bool AircraftModel::canReread() const { return detail_ && !detail_->planned; }
 
 QString AircraftModel::blockedText() const {
     return detail_ && detail_->planned
-               ? QStringLiteral("%1 has a flight planned. Settle or cancel it to change or return it.").arg(q(detail_->registration))
+               ? QStringLiteral("%1 has a flight planned. Settle or cancel it to change or return it.").arg(ship())
                : QString();
 }
+
+QString AircraftModel::returnQuestion() const { return detail_ ? QStringLiteral("Return %1?").arg(ship()) : QString(); }
 
 QString AircraftModel::returnText() const {
     if (!detail_) return {};
@@ -353,7 +353,7 @@ bool AircraftModel::saveReread() {
         return false;
     }
     rereadState_ = QStringLiteral("idle");
-    detail_ = load(detail_->registration);
+    detail_ = load(detail_->id);
     emit changed();
     emit saved();
     return true;

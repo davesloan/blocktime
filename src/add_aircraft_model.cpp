@@ -364,8 +364,8 @@ bool AddAircraftModel::lease() {
         emit changed();
         return false;
     }
-    const QString registration = q(reading_.registration);
+    const auto airplaneId = static_cast<int>(*result.airplaneId);
     clear();
-    emit leased(registration);
+    emit leased(airplaneId);
     return true;
 }

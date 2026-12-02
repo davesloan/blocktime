@@ -91,7 +91,7 @@ public:
 
 signals:
     void changed();
-    void leased(const QString& registration);
+    void leased(int airplaneId);
 
 private:
     void send();
