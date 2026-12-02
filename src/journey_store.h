@@ -16,6 +16,8 @@
 #include <vector>
 
 #include "journey_rules.h"
+#include "loads.h"
+#include "planned_flight.h"
 #include "sqlite_db.h"
 
 namespace blocktime {
@@ -77,6 +79,21 @@ bool pauseJourney(db::Database& db, std::int64_t journeyId, std::string* error, 
 bool resumeJourney(db::Database& db, std::int64_t journeyId, std::int64_t airplaneId, std::string* error);
 // The journey, its legs and their links to flights go; the flights and the ship stay where they are.
 bool deleteJourney(db::Database& db, std::int64_t journeyId, std::string* error, std::string_view airlineIcao = "");
+
+// The ship's journey's next leg as New Flight fills it in (Continue Journey, D-307): the kind by role (airliner
+// passengers, executive VIP, freighter cargo), full load (every seat; belly cargo to the hold space and payload left)
+// or, on a connecting leg, the previous leg's flight's passengers and cargo, whichever ship flew it. Refused when the
+// ship isn't on a journey, isn't at the next leg's origin, or a connecting leg's previous leg isn't flown.
+struct JourneyLegPlan {
+    std::int64_t journeyLegId = 0;
+    std::string journeyName, destinationIcao, flightNumber;
+    FlightKind kind = FlightKind::Passenger;
+    LoadRoll loads;
+    bool connecting = false;
+    std::string carriedFromIcao;  // a connecting leg: where its chain's load was boarded
+    int legNumber = 0, legCount = 0;
+};
+std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane& airplane, std::string* error);
 
 // "" when no journey leg has the number; else why a free flight can't use it:
 // "1205 is a journey leg's flight number (Around the World)."

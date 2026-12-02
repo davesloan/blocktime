@@ -147,6 +147,29 @@ bool validFlightNumber(std::string_view number) {
            std::all_of(number.begin(), number.end(), [](char ch) { return ch >= '0' && ch <= '9'; });
 }
 
+namespace {
+
+// Why the flight can't be planned as a journey leg, or as a free flight because of a journey; "" when it can (D-307).
+std::string journeyLegRefusal(db::Database& db, const NewPlannedFlight& f) {
+    const auto journey = journeyOfAirplane(db, f.airplaneId);
+    if (!f.journeyLegId) {
+        if (journey) {
+            return std::format("{} is on the journey {}: use Continue Journey.", shipLabel(f.airplaneId), journey->name);
+        }
+        return journeyNumberClash(db, f.flightNumber);
+    }
+    if (!journey) return std::format("{} isn't on a journey.", shipLabel(f.airplaneId));
+    if (!journey->nextLeg) return std::format("{} has no leg to fly.", journey->name);
+    const JourneyLegView& next = journey->legs[*journey->nextLeg];
+    if (next.id != *f.journeyLegId) {
+        return std::format("That isn't {}'s next leg (leg {}, {}\u2013{}).", journey->name, next.seq, next.originIcao,
+                           next.destinationIcao);
+    }
+    return "";
+}
+
+}  // namespace
+
 std::optional<std::int64_t> createPlannedFlight(db::Database& db, const NewPlannedFlight& f, std::string* error) {
     const auto fail = [&](std::string message) -> std::optional<std::int64_t> {
         if (error) *error = std::move(message);
@@ -156,7 +179,7 @@ std::optional<std::int64_t> createPlannedFlight(db::Database& db, const NewPlann
         return fail(std::format("Flight {} {}–{} is already planned.", existing->flightNumber, existing->origin,
                                 existing->destination));
     }
-    if (std::string clash = journeyNumberClash(db, f.flightNumber); !clash.empty()) return fail(clash);  // D-307
+    if (std::string why = journeyLegRefusal(db, f); !why.empty()) return fail(why);  // D-307
     const auto origin = airportId(db, f.originIcao), destination = airportId(db, f.destinationIcao);
     if (!origin || !destination) return fail("Unknown airport.");
     db::Transaction tx(db);
@@ -186,6 +209,12 @@ std::optional<std::int64_t> createPlannedFlight(db::Database& db, const NewPlann
         cabin.bind(3, static_cast<std::int64_t>(c.passengers));
         if (!cabin.run()) return fail(cabin.error());
     }
+    if (f.journeyLegId) {
+        db::Statement leg(db, "INSERT INTO planned_flight_journey_leg (planned_flight_id, journey_leg_id) VALUES (?, ?)");
+        leg.bind(1, id);
+        leg.bind(2, *f.journeyLegId);
+        if (!leg.run()) return fail(leg.error());
+    }
     std::string message;
     if (!tx.commit(&message)) return fail(message);
     return id;
@@ -196,7 +225,11 @@ bool updatePlannedFlight(db::Database& db, std::int64_t id, const NewPlannedFlig
         if (error) *error = std::move(message);
         return false;
     };
-    if (std::string clash = journeyNumberClash(db, f.flightNumber); !clash.empty()) return fail(clash);  // D-307
+    db::Statement isLeg(db, "SELECT 1 FROM planned_flight_journey_leg WHERE planned_flight_id = ?");
+    isLeg.bind(1, id);
+    if (!isLeg.next()) {  // a journey leg keeps its own number (D-307)
+        if (std::string clash = journeyNumberClash(db, f.flightNumber); !clash.empty()) return fail(clash);
+    }
     const auto destination = airportId(db, f.destinationIcao);
     if (!destination) return fail("Unknown airport.");
     db::Transaction tx(db);
@@ -382,6 +415,17 @@ std::optional<PlannedFlightView> currentPlannedFlight(db::Database& db) {
     last.bind(2, std::string_view(v->origin));
     if (last.next()) v->loadInParking = last.text(0);
     if (const auto accepted = plannedAcceptance(db, v->id)) v->acceptedAt = accepted->acceptedAt;
+    db::Statement leg(db, "SELECT l.journey_leg_id, j.name, l.seq,"
+                          " (SELECT COUNT(*) FROM journey_leg x WHERE x.journey_id = l.journey_id)"
+                          " FROM planned_flight_journey_leg p JOIN journey_leg l USING (journey_leg_id)"
+                          " JOIN journey j USING (journey_id) WHERE p.planned_flight_id = ?");
+    leg.bind(1, v->id);
+    if (leg.next()) {
+        v->journeyLegId = leg.integer(0);
+        v->journeyName = leg.text(1);
+        v->legNumber = static_cast<int>(leg.integer(2));
+        v->legCount = static_cast<int>(leg.integer(3));
+    }
     return v;
 }
 

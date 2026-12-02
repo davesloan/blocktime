@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "journey_store.h"
 #include "loads.h"
 #include "planned_flight.h"
 #include "pricing.h"
@@ -29,6 +30,12 @@ public:
     static FlightDraft fromPlanned(FlightAirplane airplane, Rates rates, const PlannedFlightView& flight, bool daytime,
                                    Roll roll);
 
+    // A journey leg (Continue Journey, D-307): its kind, loads, destination and number are fixed; the setters for them
+    // do nothing.
+    static FlightDraft forJourneyLeg(FlightAirplane airplane, Rates rates, const JourneyLegPlan& leg,
+                                     const DestinationCheck& destination);
+    const std::optional<JourneyLegPlan>& journeyLeg() const { return journeyLeg_; }
+
     const FlightAirplane& airplane() const { return airplane_; }
     const std::vector<FlightKind>& kinds() const { return kinds_; }
     FlightKind kind() const { return kind_; }
@@ -36,20 +43,28 @@ public:
 
     bool bellyCargoAvailable() const;  // airliners only (D-089)
     bool bellyCargo() const { return bellyCargo_; }
-    void setBellyCargo(bool on) { bellyCargo_ = on; }
+    void setBellyCargo(bool on) {
+        if (!journeyLeg_) bellyCargo_ = on;
+    }
 
     bool fullyLoadedAvailable() const;  // passenger and cargo flights (D-215, D-251)
     bool fullyLoaded() const { return fullyLoaded_ && fullyLoadedAvailable(); }
-    void setFullyLoaded(bool on) { fullyLoaded_ = on; }  // the random roll is kept for switching back
+    void setFullyLoaded(bool on) {
+        if (!journeyLeg_) fullyLoaded_ = on;
+    }  // the random roll is kept for switching back
 
     int additionalFuelLb() const { return additionalFuelLb_; }
     void setAdditionalFuelLb(int lb) { additionalFuelLb_ = lb; }
 
     const DestinationCheck& destination() const { return destination_; }
-    void setDestination(DestinationCheck check) { destination_ = std::move(check); }
+    void setDestination(DestinationCheck check) {
+        if (!journeyLeg_) destination_ = std::move(check);
+    }
 
     const std::string& flightNumber() const { return flightNumber_; }  // starts as the airplane's default (D-106)
-    void setFlightNumber(std::string number) { flightNumber_ = std::move(number); }
+    void setFlightNumber(std::string number) {
+        if (!journeyLeg_) flightNumber_ = std::move(number);
+    }
 
     LoadRoll loads() const;                  // cargoLb is 0 when belly cargo is off
     std::vector<HoldLoad> holds() const;     // bags and cargo split across the holds
@@ -73,6 +88,7 @@ private:
     int additionalFuelLb_ = 0;
     DestinationCheck destination_;
     std::string flightNumber_;
+    std::optional<JourneyLegPlan> journeyLeg_;
 };
 
 }  // namespace blocktime

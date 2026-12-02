@@ -2,11 +2,13 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include <map>
 #include <string>
 #include <vector>
 
 #include <gtest/gtest.h>
 
+#include "flight_draft.h"
 #include "journey_rules.h"
 #include "journey_store.h"
 #include "leasing.h"
@@ -413,4 +415,151 @@ TEST_F(JourneyStoreTest, ListOrder) {
     std::vector<std::int64_t> order;
     for (const JourneyView& j : listJourneys(db_)) order.push_back(j.id);
     EXPECT_EQ(order, (std::vector<std::int64_t>{flying, paused, planned, complete}));
+}
+
+// Task 5: a journey leg at full (or carried) load.
+namespace {
+
+std::map<std::string, int> byClass(const std::vector<CabinLoad>& cabins) {
+    std::map<std::string, int> out;
+    for (const CabinLoad& c : cabins) out[c.cabinClass] = c.passengers;
+    return out;
+}
+
+}  // namespace
+
+TEST_F(JourneyStoreTest, NextLegPlanFullLoad) {
+    const std::int64_t id = create(northAtlantic());
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    const FlightAirplane a = *loadFlightAirplane(db_, bos_);
+    const auto plan = nextLegPlan(db_, a, &error);
+    ASSERT_TRUE(plan.has_value()) << error;
+    EXPECT_EQ(plan->journeyLegId, loadJourney(db_, id)->legs[0].id);
+    EXPECT_EQ(plan->journeyName, "Around the World");
+    EXPECT_EQ(plan->destinationIcao, "CYYR");
+    EXPECT_EQ(plan->flightNumber, "1201");
+    EXPECT_EQ(plan->kind, FlightKind::Passenger);
+    EXPECT_EQ(byClass(plan->loads.cabins), (std::map<std::string, int>{{"economy", 148}, {"first", 12}}));
+    EXPECT_EQ(plan->loads.cargoLb, fullLoads(a.cabins, a.holds, a.limits, FlightKind::Passenger).cargoLb);
+    EXPECT_GT(plan->loads.cargoLb, 0);
+    EXPECT_FALSE(plan->connecting);
+    EXPECT_EQ(plan->legNumber, 1);
+    EXPECT_EQ(plan->legCount, 6);
+}
+
+TEST_F(JourneyStoreTest, ConnectingLoadFromPreviousFlightAnyShip) {
+    const std::int64_t id = create(northAtlantic());
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    const auto j = loadJourney(db_, id);
+    fly(*j, 0, bos_, "2026-12-02T10:00:00Z", 7000);  // KBOS → CYYR with 7,000 lb
+    ASSERT_TRUE(db_.exec("INSERT INTO flight_cabin (flight_id, cabin_class, passengers) SELECT flight_id, 'first', 12"
+                         " FROM journey_leg_flight; INSERT INTO flight_cabin (flight_id, cabin_class, passengers)"
+                         " SELECT flight_id, 'economy', 148 FROM journey_leg_flight"));
+    ASSERT_TRUE(pauseJourney(db_, id, &error)) << error;
+    moveShip(kef_, "CYYR");
+    ASSERT_TRUE(resumeJourney(db_, id, kef_, &error)) << error;
+    const auto plan = nextLegPlan(db_, *loadFlightAirplane(db_, kef_), &error);
+    ASSERT_TRUE(plan.has_value()) << error;
+    EXPECT_TRUE(plan->connecting);
+    EXPECT_EQ(plan->legNumber, 2);
+    EXPECT_EQ(plan->destinationIcao, "BIKF");
+    EXPECT_EQ(byClass(plan->loads.cabins), (std::map<std::string, int>{{"economy", 148}, {"first", 12}}));
+    EXPECT_EQ(plan->loads.cargoLb, 7000);
+    EXPECT_EQ(plan->carriedFromIcao, "KBOS");
+}
+
+TEST_F(JourneyStoreTest, NextLegPlanRefusals) {
+    const std::int64_t id = create(northAtlantic());
+    std::string error;
+    EXPECT_FALSE(nextLegPlan(db_, *loadFlightAirplane(db_, kef_), &error).has_value());
+    EXPECT_EQ(error, "Ship 4 isn't on a journey.");
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    fly(*loadJourney(db_, id), 0, bos_, "2026-12-02T10:00:00Z");
+    moveShip(bos_, "KSAN");
+    EXPECT_FALSE(nextLegPlan(db_, *loadFlightAirplane(db_, bos_), &error).has_value());
+    EXPECT_EQ(error, "Ship 3 is at KSAN; Around the World's next leg starts at CYYR.");
+}
+
+TEST_F(JourneyStoreTest, DraftJourneyLegIsFixed) {
+    const std::int64_t id = create(northAtlantic());
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    const FlightAirplane a = *loadFlightAirplane(db_, bos_);
+    const auto plan = nextLegPlan(db_, a, &error);
+    ASSERT_TRUE(plan.has_value()) << error;
+    FlightDraft d = FlightDraft::forJourneyLeg(a, Rates{}, *plan, checkDestination(db_, a, plan->destinationIcao));
+    ASSERT_TRUE(d.journeyLeg().has_value());
+    EXPECT_EQ(d.journeyLeg()->journeyLegId, plan->journeyLegId);
+    d.setKind(FlightKind::Charter);
+    d.setFullyLoaded(false);
+    d.setBellyCargo(false);
+    d.setFlightNumber("9");
+    d.setDestination(checkDestination(db_, a, "KSAN"));
+    EXPECT_EQ(d.kind(), FlightKind::Passenger);
+    EXPECT_EQ(byClass(d.loads().cabins), byClass(plan->loads.cabins));
+    EXPECT_EQ(d.loads().cargoLb, plan->loads.cargoLb);
+    EXPECT_EQ(d.flightNumber(), "1201");
+    EXPECT_EQ(d.destination().icao, "CYYR");
+    EXPECT_TRUE(d.canPlan());
+    EXPECT_TRUE(d.preview().has_value());
+    const NewPlannedFlight n = d.toNew("2026-12-01T12:00:00Z", {});
+    EXPECT_EQ(n.journeyLegId, plan->journeyLegId);
+    EXPECT_EQ(n.flightNumber, "1201");
+    EXPECT_EQ(n.cargoLb, plan->loads.cargoLb);
+}
+
+TEST_F(JourneyStoreTest, PlannedJourneyLegLinkWritten) {
+    const std::int64_t id = create(northAtlantic());
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    const FlightAirplane a = *loadFlightAirplane(db_, bos_);
+    const auto plan = nextLegPlan(db_, a, &error);
+    ASSERT_TRUE(plan.has_value()) << error;
+    const FlightDraft d =
+        FlightDraft::forJourneyLeg(a, Rates{}, *plan, checkDestination(db_, a, plan->destinationIcao));
+    ASSERT_TRUE(createPlannedFlight(db_, d.toNew("2026-12-01T12:00:00Z", {}), &error).has_value()) << error;
+    const auto planned = currentPlannedFlight(db_);
+    ASSERT_TRUE(planned.has_value());
+    EXPECT_EQ(planned->journeyLegId, plan->journeyLegId);
+    EXPECT_EQ(planned->journeyName, "Around the World");
+    EXPECT_EQ(planned->legNumber, 1);
+    EXPECT_EQ(planned->legCount, 6);
+    EXPECT_TRUE(loadJourney(db_, id)->legs[0].planned);
+
+    const NewPlannedFlight change = d.toNew("2026-12-01T12:30:00Z", {});
+    EXPECT_TRUE(updatePlannedFlight(db_, planned->id, change, &error)) << error;  // its own number is fine
+
+    ASSERT_TRUE(cancelPlannedFlight(db_, &error)) << error;
+    EXPECT_EQ(count("SELECT COUNT(*) FROM planned_flight_journey_leg"), 0);
+    EXPECT_FALSE(currentPlannedFlight(db_).has_value());
+}
+
+TEST_F(JourneyStoreTest, PlannedFreeFlightRefusedOnJourney) {
+    const std::int64_t id = create(northAtlantic());
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    EXPECT_FALSE(planFree(bos_, "77", &error).has_value());
+    EXPECT_EQ(error, "Ship 3 is on the journey Around the World: use Continue Journey.");
+}
+
+TEST_F(JourneyStoreTest, PlannedWrongLegRefused) {
+    const std::int64_t id = create(northAtlantic());
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    const FlightAirplane a = *loadFlightAirplane(db_, bos_);
+    const auto plan = nextLegPlan(db_, a, &error);
+    ASSERT_TRUE(plan.has_value()) << error;
+    NewPlannedFlight n =
+        FlightDraft::forJourneyLeg(a, Rates{}, *plan, checkDestination(db_, a, plan->destinationIcao))
+            .toNew("2026-12-01T12:00:00Z", {});
+    n.journeyLegId = loadJourney(db_, id)->legs[3].id;
+    EXPECT_FALSE(createPlannedFlight(db_, n, &error).has_value());
+    EXPECT_EQ(error, "That isn't Around the World's next leg (leg 1, KBOS–CYYR).");
+    n.journeyLegId = plan->journeyLegId;
+    n.airplaneId = kef_;  // not on the journey
+    EXPECT_FALSE(createPlannedFlight(db_, n, &error).has_value());
+    EXPECT_EQ(error, "Ship 4 isn't on a journey.");
+    EXPECT_EQ(count("SELECT COUNT(*) FROM planned_flight"), 0);
 }

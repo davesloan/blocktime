@@ -19,7 +19,19 @@ FlightDraft::FlightDraft(FlightAirplane airplane, Rates rates, bool daytime, Rol
     setKind(kind_);
 }
 
+FlightDraft FlightDraft::forJourneyLeg(FlightAirplane airplane, Rates rates, const JourneyLegPlan& leg,
+                                       const DestinationCheck& destination) {
+    FlightDraft d(std::move(airplane), rates, true, [] { return 0.5; });
+    d.kind_ = leg.kind;
+    d.rolled_[leg.kind] = leg.loads;
+    d.destination_ = destination;
+    d.flightNumber_ = leg.flightNumber;
+    d.journeyLeg_ = leg;
+    return d;
+}
+
 void FlightDraft::setKind(FlightKind kind) {
+    if (journeyLeg_) return;
     kind_ = kind;
     if (!rolled_.contains(kind)) {
         rolled_[kind] = rollLoads(airplane_.cabins, airplane_.holds, airplane_.limits, kind, airplane_.family, daytime_, roll_);
@@ -49,12 +61,16 @@ FlightDraft FlightDraft::fromPlanned(FlightAirplane airplane, Rates rates, const
 }
 
 bool FlightDraft::fullyLoadedAvailable() const {
+    if (journeyLeg_) return false;  // its load is fixed (D-307)
     return kind_ == FlightKind::Passenger || kind_ == FlightKind::Cargo;
 }
 
-bool FlightDraft::bellyCargoAvailable() const { return kind_ == FlightKind::Passenger && !fullyLoaded(); }
+bool FlightDraft::bellyCargoAvailable() const {
+    return kind_ == FlightKind::Passenger && !fullyLoaded() && !journeyLeg_;
+}
 
 LoadRoll FlightDraft::loads() const {
+    if (journeyLeg_) return journeyLeg_->loads;
     if (fullyLoaded()) return fullLoads(airplane_.cabins, airplane_.holds, airplane_.limits, kind_);
     LoadRoll l = rolled_.at(kind_);
     if (bellyCargoAvailable() && !bellyCargo_) l.cargoLb = 0;
@@ -101,6 +117,7 @@ NewPlannedFlight FlightDraft::toNew(std::string plannedAt, const AtisRunways& ru
     n.originRunway = runways.origin;
     n.destinationRunway = runways.destination;
     n.additionalFuelLb = additionalFuelLb_;
+    if (journeyLeg_) n.journeyLegId = journeyLeg_->journeyLegId;
     return n;
 }
 

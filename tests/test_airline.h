@@ -16,6 +16,7 @@
 #include "airline_db.h"
 #include "catalog.h"
 #include "fleet_rules.h"
+#include "journey_store.h"
 #include "layouts.h"
 #include "leasing.h"
 #include "rates.h"
@@ -151,6 +152,22 @@ inline std::int64_t insertFlownFlight(db::Database& db, std::int64_t airplaneId,
     std::string error;
     EXPECT_TRUE(db.exec(sql, &error)) << error;
     return db.lastInsertRowId();
+}
+
+// "Around the World" on the test airline's own airports: KBFI–KSAN–KBFI–KSAN–KBFI in 737-800 Premium ships, leg 2
+// connecting, numbered from 1200. Needs journey_store.h. Its journey_id.
+inline std::int64_t createTestJourney(db::Database& db) {
+    NewJourney j;
+    j.name = "Around the World";
+    j.layoutName = "737-800 Premium";
+    j.startIcao = "KBFI";
+    j.firstFlightNumber = 1200;
+    j.legs = {{"KSAN", false}, {"KBFI", true}, {"KSAN", false}, {"KBFI", false}};
+    j.createdAt = "2026-12-01T10:00:00Z";
+    std::string error;
+    const auto id = createJourney(db, j, &error);
+    EXPECT_TRUE(id.has_value()) << error;
+    return id.value_or(0);
 }
 
 inline db::Database testAirline() {

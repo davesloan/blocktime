@@ -3,11 +3,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Fleet screen (D-241, docs/fleet.md): the airline as a character sheet (slots open, the next slot, hours, cash)
-// and a card per airplane in the fleet, in lease order, with its main button. Rotation and journey cards come
-// with those milestones; the `group` role is always "" until then.
+// and a card per airplane in the fleet, in lease order, with its main button. A ship flying a journey has the
+// "journey" group and Continue Journey (D-307); rotations come with their milestone.
 
 #pragma once
 
+#include <map>
 #include <vector>
 
 #include <QAbstractListModel>
@@ -30,6 +31,8 @@ struct FleetState {
     QString airlineName, airlineCode, callsign;
     std::int64_t plannedAirplaneId = 0;  // the ship with the planned or in-progress flight; 0 for none
     QString plannedLeg;           // "XLY 12 · KSAN → KLAX"
+    // Ships flying a journey (D-307): "Around the World · next RCTP → RJTT".
+    std::map<std::int64_t, QString> journeyByAirplane;
 };
 
 class FleetModel : public QAbstractListModel {

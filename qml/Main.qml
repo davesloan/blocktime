@@ -175,6 +175,10 @@ ApplicationWindow {
                         if (window.dispatch.openForAirplane(airplaneId)) sidebar.currentIndex = 0;
                     }
                     onContinueRequested: sidebar.currentIndex = 0
+                    // Continue Journey (D-307): the form with the journey's next leg.
+                    onContinueJourneyRequested: airplaneId => {
+                        if (window.dispatch.openForJourneyLeg(airplaneId)) sidebar.currentIndex = 0;
+                    }
                 }
 
                 MoneyPage {

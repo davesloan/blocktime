@@ -23,6 +23,7 @@ Item {
 
     signal flyRequested(int airplaneId)
     signal continueRequested()
+    signal continueJourneyRequested(int airplaneId)
 
     // 0 the slots, 1 Add Aircraft, 2 an airplane's screen.
     property int view: 0
@@ -388,6 +389,7 @@ Item {
                         FleetCard {
                             onMainClicked: {
                                 if (button === "Continue Flight") page.continueRequested();
+                                else if (group === "journey") page.continueJourneyRequested(airplaneId);
                                 else page.flyRequested(airplaneId);
                             }
                             onManageClicked: page.openAircraft(airplaneId)

@@ -153,6 +153,39 @@ bool DispatchModel::openForAirplane(int airplaneId) {
     return true;
 }
 
+bool DispatchModel::openForJourneyLeg(int airplaneId) {
+    if (view()) {
+        setMessage("Flight " + q(view()->flightNumber) + " is already planned: cancel it before planning another.");
+        return false;
+    }
+    const auto airplane = loadFlightAirplane(db_, airplaneId);
+    if (!airplane) {
+        if (const std::string why = flyRefusal(db_, airplaneId); !why.empty()) setMessage(q(why));
+        return false;
+    }
+    std::string error;
+    const auto leg = nextLegPlan(db_, *airplane, &error);
+    if (!leg) {
+        setMessage(q(error));
+        return false;
+    }
+    if (!yourFlight_.summaryFlightId().isEmpty()) yourFlight_.doneForNow();
+    reloadRates();
+    destination_ = q(leg->destinationIcao);
+    additionalFuel_.clear();
+    openForm(FlightDraft::forJourneyLeg(*airplane, rates_, *leg, checkDestination(db_, *airplane, leg->destinationIcao)),
+             false);
+    if (!ratesOk_) reloadRates();
+    return true;
+}
+
+QString DispatchModel::journeyLine() const {
+    if (!draft_ || !draft_->journeyLeg()) return {};
+    const JourneyLegPlan& leg = *draft_->journeyLeg();
+    const std::string load = leg.connecting ? "load carried from " + leg.carriedFromIcao : std::string("full load");
+    return q(std::format("{} \u00b7 leg {} of {} \u00b7 {}", leg.journeyName, leg.legNumber, leg.legCount, load));
+}
+
 void DispatchModel::openEmpty() {
     draft_.reset();
     changing_ = false;
@@ -173,6 +206,15 @@ void DispatchModel::changeFlight() {
     auto [daytime, roll] = dayAndRoll(*airplane);
     FlightDraft draft = FlightDraft::fromPlanned(*airplane, rates_, *v, daytime, std::move(roll));
     draft.setDestination(checkDestination(db_, *airplane, v->destination));
+    if (v->journeyLegId) {  // still the journey's leg, fixed as Continue Journey set it (D-307)
+        std::string error;
+        if (const auto leg = nextLegPlan(db_, *airplane, &error); leg && leg->journeyLegId == *v->journeyLegId) {
+            Rates locked = rates_;
+            locked.fuelPer100Lb = v->fuelPriceCentsPer100Lb;  // the price locked when it was planned (D-107)
+            draft = FlightDraft::forJourneyLeg(*airplane, locked, *leg, checkDestination(db_, *airplane, v->destination));
+            draft.setAdditionalFuelLb(v->additionalFuelLb);
+        }
+    }
     destination_ = q(v->destination);
     additionalFuel_ = v->additionalFuelLb > 0 ? QString::number(v->additionalFuelLb) : QString();
     openForm(std::move(draft), true);
@@ -266,7 +308,7 @@ void DispatchModel::setBellyCargo(bool on) {
 }
 
 void DispatchModel::setDestination(const QString& typed) {
-    if (!draft_) return;
+    if (!draft_ || draft_->journeyLeg()) return;
     destination_ = typed;
     draft_->setDestination(checkDestination(db_, draft_->airplane(), typed.toStdString()));
     emit changed();

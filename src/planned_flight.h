@@ -72,9 +72,12 @@ struct NewPlannedFlight {
     std::string plannedAt;                        // UTC instant
     std::string originRunway, destinationRunway;  // "" = none from the ATIS
     int additionalFuelLb = 0;                     // extra fuel sent to SimBrief; 0 = none
+    std::optional<std::int64_t> journeyLegId;     // set when this flight is a journey leg (D-307)
 };
 
-// Writes the flight and its cabins in one transaction. Refuses while a flight is planned already (D-103).
+// Writes the flight and its cabins in one transaction. Refuses while a flight is planned already (D-103). A journey
+// leg (journeyLegId) must be the next leg of the ship's journey and is linked to it; a free flight is refused for a
+// ship on a journey and for a journey leg's number (D-307).
 std::optional<std::int64_t> createPlannedFlight(db::Database& db, const NewPlannedFlight& flight, std::string* error);
 
 // Rewrites a planned flight's row and cabins in one transaction, and deletes its imported plan and its acceptance: any
@@ -114,6 +117,10 @@ struct PlannedFlightView {
     // From the layout's SimBrief profile (D-304); nullopt before one was read (D-242).
     std::optional<int> emptyWeightLb, mtowLb;
     std::optional<std::string> acceptedAt;  // set once the flight is accepted (D-222); a planned flight only
+    // A planned journey leg (D-307): its leg, the journey's name, "leg 14 of 32". A planned flight only.
+    std::optional<std::int64_t> journeyLegId;
+    std::string journeyName;
+    int legNumber = 0, legCount = 0;
 };
 
 std::optional<PlannedFlightView> currentPlannedFlight(db::Database& db);

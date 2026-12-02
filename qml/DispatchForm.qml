@@ -81,6 +81,15 @@ Rectangle {
             }
 
             Text {
+                visible: form.model.journeyLeg
+                text: form.model.journeyLine
+                color: Theme.journey
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSizeBody
+                font.weight: Font.Bold
+            }
+
+            Text {
                 text: "From " + form.model.origin
                 color: Theme.textSecondary
                 font.family: Theme.fontFamily
@@ -101,6 +110,7 @@ Rectangle {
                     Layout.fillWidth: true
                     placeholderText: "ICAO, e.g. KSAN"
                     maximumLength: 4
+                    readOnly: form.model.journeyLeg
                     text: form.model.destination
                     onTextEdited: form.model.destination = text
                 }
@@ -110,6 +120,7 @@ Rectangle {
                     placeholderText: "1-4 digits"
                     maximumLength: 4
                     validator: RegularExpressionValidator { regularExpression: /[0-9]{0,4}/ }
+                    readOnly: form.model.journeyLeg
                     text: form.model.flightNumber
                     onTextEdited: form.model.flightNumber = text
                 }
@@ -139,7 +150,7 @@ Rectangle {
                 spacing: Theme.gap8
 
                 Repeater {
-                    model: form.model.kinds.length > 1 ? form.model.kinds : []
+                    model: form.model.kinds.length > 1 && !form.model.journeyLeg ? form.model.kinds : []
 
                     Chip {
                         required property string modelData

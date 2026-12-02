@@ -38,6 +38,7 @@
 #include "add_aircraft_model.h"
 #include "aircraft_model.h"
 #include "fleet_model.h"
+#include "journey_store.h"
 #include "ledger_model.h"
 #include "money_lines_qml.h"
 #include "flight_events.h"
@@ -507,6 +508,27 @@ TEST(FleetModel, Buttons) {
     EXPECT_EQ(role(m, 1, "leg").toString(), "XLY 12 \u00b7 KSAN \u2192 KLAX");
     EXPECT_EQ(role(m, 0, "button").toString(), "Fly Delivery");
     EXPECT_FALSE(role(m, 0, "buttonEnabled").toBool());  // one flight at a time
+}
+
+// A ship on a journey (D-307): the journey border, Continue Journey, and the journey's next leg; its planned leg
+// shows like any planned flight.
+TEST(FleetModel, JourneyCard) {
+    FleetState s = sampleFleetState();
+    s.journeyByAirplane[2] = "Around the World \u00b7 next RCTP \u2192 RJTT";
+    {
+        FleetModel m(s);
+        EXPECT_EQ(role(m, 1, "group").toString(), "journey");
+        EXPECT_EQ(role(m, 1, "button").toString(), "Continue Journey");
+        EXPECT_TRUE(role(m, 1, "buttonEnabled").toBool());
+        EXPECT_EQ(role(m, 1, "leg").toString(), "Around the World \u00b7 next RCTP \u2192 RJTT");
+        EXPECT_EQ(role(m, 0, "group").toString(), "");
+    }
+    s.plannedAirplaneId = 2;
+    s.plannedLeg = "XLY 1205 \u00b7 RCTP \u2192 RJTT";
+    FleetModel m(s);
+    EXPECT_EQ(role(m, 1, "group").toString(), "journey");
+    EXPECT_EQ(role(m, 1, "button").toString(), "Continue Flight");
+    EXPECT_EQ(role(m, 1, "leg").toString(), "XLY 1205 \u00b7 RCTP \u2192 RJTT");
 }
 
 // A ship whose layout has no SimBrief profile can't be flown: the card says so instead of a Fly that does nothing.
@@ -4059,6 +4081,41 @@ protected:
 };
 
 }  // namespace
+
+// Continue Journey (D-307): the form with the leg fixed at full load; Dispatch plans it as the journey's leg.
+TEST_F(Dispatch, OpensJourneyLeg) {
+    const std::int64_t journey = test::createTestJourney(db_);
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, journey, test::k738Ship, &error)) << error;
+    auto y = your();
+    auto d = dispatchOn(*y);
+    EXPECT_FALSE(d->openForJourneyLeg(static_cast<int>(test::kBbjShip)));
+    EXPECT_EQ(d->message(), "Ship 1 isn't on a journey.");
+    ASSERT_TRUE(d->openForJourneyLeg(static_cast<int>(test::k738Ship))) << d->message().toStdString();
+    EXPECT_TRUE(d->journeyLeg());
+    EXPECT_EQ(d->journeyLine(), "Around the World \u00b7 leg 1 of 4 \u00b7 full load");
+    EXPECT_EQ(d->destination(), "KSAN");
+    EXPECT_EQ(d->flightNumber(), "1201");
+    EXPECT_FALSE(d->fullyLoadedAvailable());
+    EXPECT_FALSE(d->bellyCargoAvailable());
+    d->setDestination("KSHT");
+    d->setFlightNumber("9");
+    EXPECT_EQ(d->destination(), "KSAN");
+    EXPECT_EQ(d->flightNumber(), "1201");
+    ASSERT_TRUE(d->canDispatch());
+    d->dispatch();
+    const auto v = currentPlannedFlight(db_);
+    ASSERT_TRUE(v.has_value()) << d->message().toStdString();
+    EXPECT_EQ(v->journeyLegId, loadJourney(db_, journey)->legs[0].id);
+    int seats = 0;
+    for (const CabinLoad& c : v->cabins) seats += c.passengers;
+    EXPECT_EQ(seats, 160);
+    EXPECT_GT(v->cargoLb, 0);
+
+    d->changeFlight();  // Change flight keeps it a journey leg
+    EXPECT_TRUE(d->journeyLeg());
+    EXPECT_EQ(d->destination(), "KSAN");
+}
 
 TEST_F(Dispatch, FormToReportToAccept) {
     auto y = your();

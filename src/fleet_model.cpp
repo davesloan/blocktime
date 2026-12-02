@@ -44,6 +44,8 @@ QVariant FleetModel::data(const QModelIndex& index, int role) const {
     const AirplaneView& a = cards_[static_cast<std::size_t>(index.row())];
     const bool mine = a.airplaneId == state_.plannedAirplaneId;
     const bool anyPlanned = state_.plannedAirplaneId != 0;
+    const auto journey = state_.journeyByAirplane.find(a.airplaneId);
+    const bool onJourney = journey != state_.journeyByAirplane.end();
     switch (role) {
     case Ship: return QString::fromStdString(blocktime::shipLabel(a.airplaneId));
     case AirplaneId: return static_cast<int>(a.airplaneId);
@@ -51,14 +53,15 @@ QVariant FleetModel::data(const QModelIndex& index, int role) const {
     case Place:
         return QString::fromStdString(std::format("At {} · {} lb", a.locationIcao,
                                                   blocktime::formatNumber(a.fuelOnBoardLb)));
-    case Leg: return mine ? state_.plannedLeg : QString();
+    case Leg: return mine ? state_.plannedLeg : onJourney ? journey->second : QString();
     case Glyph: return mine ? QStringLiteral("current") : a.awaitingDelivery ? QStringLiteral("delivery") : QStringLiteral("ready");
     case Button:
         if (mine) return QStringLiteral("Continue Flight");
+        if (onJourney) return QStringLiteral("Continue Journey");
         if (!a.hasProfile) return QStringLiteral("Needs SimBrief profile");  // New screenshot on its aircraft screen
         return a.awaitingDelivery ? QStringLiteral("Fly Delivery") : QStringLiteral("Fly");
     case ButtonEnabled: return mine || (!anyPlanned && a.hasProfile);
-    case Group: return QString();
+    case Group: return onJourney ? QStringLiteral("journey") : QString();
     default: return {};
     }
 }

@@ -561,6 +561,16 @@ int main(int argc, char* argv[]) {
                                .arg(airlineIcao, QString::fromStdString(planned->flightNumber),
                                     QString::fromStdString(planned->origin), QString::fromStdString(planned->destination));
         }
+        for (const blocktime::JourneyView& j : airline.journeys()) {  // D-307
+            if (!j.airplaneId || j.state != blocktime::JourneyState::Flying) continue;
+            QString text = QString::fromStdString(j.name);
+            if (j.nextLeg) {
+                const auto& leg = j.legs[*j.nextLeg];
+                text += QStringLiteral(" \u00b7 next %1 \u2192 %2")
+                            .arg(QString::fromStdString(leg.originIcao), QString::fromStdString(leg.destinationIcao));
+            }
+            s.journeyByAirplane[*j.airplaneId] = text;
+        }
         return s;
     };
     FleetModel fleet(fleetState());

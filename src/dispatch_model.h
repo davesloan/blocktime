@@ -36,6 +36,9 @@ class DispatchModel : public QObject {
     Q_PROPERTY(bool formReady READ formReady NOTIFY changed)  // an airplane is chosen
     Q_PROPERTY(bool changing READ changing NOTIFY changed)    // Change flight, not a new one
     Q_PROPERTY(QString ship READ ship NOTIFY changed)  // "Ship 4" (D-304)
+    // A journey leg (D-307): destination, number, kind and loads are fixed; the line says which leg and its load.
+    Q_PROPERTY(bool journeyLeg READ journeyLeg NOTIFY changed)
+    Q_PROPERTY(QString journeyLine READ journeyLine NOTIFY changed)
     Q_PROPERTY(QString airplaneText READ airplaneText NOTIFY changed)
     Q_PROPERTY(QString origin READ origin NOTIFY changed)
     Q_PROPERTY(QStringList kinds READ kinds NOTIFY changed)
@@ -98,6 +101,9 @@ public:
     // The form for the airplane (Fleet's Fly, At Gate Turnaround): rolls its loads now. False if it can't fly, or
     // another flight is planned.
     Q_INVOKABLE bool openForAirplane(int airplaneId);
+    // Continue Journey (D-307): the form for the ship's journey's next leg, at full or carried load. False (with the
+    // reason in `message`) if it isn't on a journey, isn't at the leg's origin, or another flight is planned.
+    Q_INVOKABLE bool openForJourneyLeg(int airplaneId);
     Q_INVOKABLE void openEmpty();  // the form with no airplane
     Q_INVOKABLE void closeForm();  // back to the report (Change flight), or to nothing
     // Fetches the runways, then writes the planned flight (or, in Change flight, rewrites it) and shows the report.
@@ -114,6 +120,8 @@ public:
     bool formReady() const { return draft_.has_value(); }
     bool changing() const { return changing_; }
     QString ship() const;
+    bool journeyLeg() const { return draft_ && draft_->journeyLeg().has_value(); }
+    QString journeyLine() const;  // "Around the World · leg 14 of 32 · full load"; "" for a free flight
     QString airplaneText() const;
     QString origin() const;
     QStringList kinds() const;
