@@ -15,6 +15,8 @@ Rectangle {
 
     // 0 = Your Flight, 1 = Flights, 2 = Fleet, 3 = Journeys, 4 = Money
     property int currentIndex: 0
+    // Every click, even on the page already shown: Journeys goes back to its list (D-316).
+    signal navClicked(int index)
     // The airline's name under the brand; "" shows none.
     property string airlineName
     // Page names, in the same order, for the header.
@@ -97,7 +99,10 @@ Rectangle {
                 glyph: modelData.glyph
                 text: modelData.text
                 selected: sidebar.currentIndex === index
-                onClicked: sidebar.currentIndex = index
+                onClicked: {
+                    sidebar.currentIndex = index;
+                    sidebar.navClicked(index);
+                }
             }
         }
 

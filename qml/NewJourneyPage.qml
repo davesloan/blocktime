@@ -303,6 +303,8 @@ Item {
                                 }
 
                                 TextInputField {
+                                    id: legField
+
                                     Layout.preferredWidth: Theme.icaoFieldWidth
                                     readOnly: leg.modelData.locked
                                     text: leg.modelData.to
@@ -315,12 +317,24 @@ Item {
                                             forceActiveFocus();
                                         }
                                     }
-                                    onEditingFinished: {
+                                    // Enter, leaving the field, or Save Airport on the add row (D-316).
+                                    function apply() {
                                         const typed = text.trim().toUpperCase();
                                         if (typed === leg.modelData.to) return;
                                         page.focusRow = typed === "" ? leg.index : leg.index + 1;
                                         page.model.setLegDestination(leg.index, text);
                                     }
+
+                                    onEditingFinished: apply()
+                                }
+
+                                // Takes no focus, so the field keeps it and doesn't apply the code a second time.
+                                SecondaryButton {
+                                    visible: leg.modelData.trailing
+                                    focusPolicy: Qt.NoFocus
+                                    enabled: legField.text.trim() !== ""
+                                    text: "Save Airport"
+                                    onClicked: legField.apply()
                                 }
 
                                 Text {
@@ -413,6 +427,13 @@ Item {
 
                         Item {
                             Layout.fillWidth: true
+                        }
+
+                        // Flies the closed loop the other way (D-316).
+                        SecondaryButton {
+                            visible: page.model.canReverse
+                            text: "Reverse Legs"
+                            onClicked: page.model.reverseLegs()
                         }
 
                         ColumnLayout {

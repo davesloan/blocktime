@@ -33,6 +33,17 @@ Item {
     // Back on Journeys: the page reads its journey again (a leg may have been planned or flown meanwhile).
     onVisibleChanged: if (page.visible && page.journeyOpen) page.journey.reload()
 
+    // The sidebar's Journeys (D-316): the list, closing a journey's page or the form (an unsaved form is dropped).
+    function showList() {
+        page.formOpen = false;
+        page.journeyOpen = false;
+    }
+
+    // Clone This Journey (D-316): New Journey filled from the journey.
+    function cloneJourney(journeyId) {
+        if (page.newJourney.cloneFrom(journeyId)) page.formOpen = true;
+    }
+
     function openJourney(journeyId) {
         if (page.journey.open(journeyId)) page.journeyOpen = true;
     }
@@ -127,6 +138,7 @@ Item {
             delegate: JourneyCard {
                 width: ListView.view.width
                 onClicked: journeyId => page.openJourney(journeyId)
+                onCloneRequested: journeyId => page.cloneJourney(journeyId)
             }
         }
     }

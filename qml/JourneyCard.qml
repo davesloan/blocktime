@@ -4,7 +4,7 @@
 //
 // One journey on the Journeys list (D-307, mockup m19 v4 screen 1): the name, the start badge and the layout, the leg
 // bar, the progress and where it stands; on the right the loop's mini map with the status pill under it. A click opens
-// the journey's page (19c, D-314).
+// the journey's page (19c, D-314); Clone This Journey under the pill opens New Journey filled from it (D-316).
 
 pragma ComponentBehavior: Bound
 
@@ -40,6 +40,7 @@ Rectangle {
     readonly property color legColour: card.journeyState === "complete" ? Theme.rotation : Theme.journey
 
     signal clicked(int journeyId)
+    signal cloneRequested(int journeyId)
 
     implicitHeight: Math.max(body.implicitHeight, side.implicitHeight) + 2 * Theme.gap14
     color: cardHover.hovered ? Theme.surfaceHover : Theme.surface
@@ -205,6 +206,13 @@ Rectangle {
                     font.weight: Font.Bold
                     font.letterSpacing: Theme.pillLetterSpacing
                 }
+            }
+
+            // The button takes its own press, so the card's TapHandler doesn't open the page too.
+            SecondaryButton {
+                Layout.fillWidth: true
+                text: "Clone This Journey"
+                onClicked: card.cloneRequested(card.journeyId)
             }
         }
     }

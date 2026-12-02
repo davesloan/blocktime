@@ -90,6 +90,10 @@ ApplicationWindow {
             currentIndex: window.startPage
 
             airlineName: window.airlineName
+            // Journeys in the sidebar always shows the list (D-316).
+            onNavClicked: index => {
+                if (index === 3) journeysPage.showList();
+            }
 
             Layout.fillHeight: true
         }
@@ -189,6 +193,8 @@ ApplicationWindow {
                 }
 
                 JourneysPage {
+                    id: journeysPage
+
                     journeys: window.journeys
                     newJourney: window.newJourney
                     journey: window.journey
