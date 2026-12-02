@@ -118,7 +118,7 @@ protected:
     // N814SX (a BBJ2) from KBFI to KSAN: a delivery, or a VIP flight with 20 passengers (costs to look at, D-287).
     std::int64_t planDelivery(FlightKind kind = FlightKind::Delivery) {
         NewPlannedFlight f;
-        f.airplaneId = loadFlightAirplane(db_, "N814SX")->airplaneId;
+        f.airplaneId = loadFlightAirplane(db_, test::kBbjShip)->airplaneId;
         f.originIcao = "KBFI";
         f.destinationIcao = "KSAN";
         f.flightNumber = "8";
@@ -151,7 +151,7 @@ protected:
     // A VIP flight of N814SX to KSAN with a plan of `rampFuelLb` and `extraFuelLb` extra fuel.
     std::int64_t planVipWithPlan(int rampFuelLb, int extraFuelLb = 0, const std::string& ofpJson = "{}") {
         NewPlannedFlight f;
-        f.airplaneId = loadFlightAirplane(db_, "N814SX")->airplaneId;
+        f.airplaneId = loadFlightAirplane(db_, test::kBbjShip)->airplaneId;
         f.originIcao = "KBFI";
         f.destinationIcao = "KSAN";
         f.flightNumber = "8";
@@ -298,10 +298,10 @@ TEST_F(Settlement, DeliveryFlight) {
     EXPECT_EQ(count("flight"), 1);
     EXPECT_EQ(count("planned_flight"), 0);
     EXPECT_EQ(text("SELECT p.icao_code FROM airplane a JOIN airport p ON p.airport_id = a.location_airport_id"
-                   " WHERE registration = 'N814SX'"),
+                   " WHERE airplane_id = 1"),
               "KSAN");
-    EXPECT_EQ(integer("SELECT fuel_on_board_lb FROM airplane WHERE registration = 'N814SX'"), 9400);
-    EXPECT_EQ(integer("SELECT awaiting_delivery FROM airplane WHERE registration = 'N814SX'"), 0);
+    EXPECT_EQ(integer("SELECT fuel_on_board_lb FROM airplane WHERE airplane_id = 1"), 9400);
+    EXPECT_EQ(integer("SELECT awaiting_delivery FROM airplane WHERE airplane_id = 1"), 0);
     EXPECT_EQ(cashCents(db_) - cashBefore, s->money.totalCents);
     EXPECT_EQ(count("flight_money_line"), 1);
     EXPECT_EQ(integer("SELECT COUNT(*) FROM ledger_line WHERE posted_at = '2026-11-23T13:20:41Z'"), 1);
@@ -312,7 +312,7 @@ TEST_F(Settlement, DeliveryFlight) {
 
 TEST_F(Settlement, FuelAddedNotBurned) {
     const auto id = planDelivery(FlightKind::Vip);
-    ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 12000 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 12000 WHERE airplane_id = 1"));
     writeLog({blockOut(kOut, id, 18000), blockIn(kOut, kIn, kSanLat, kSanLon, 9400)});
     std::string error;
     auto s = settleIfFlown(db_, dir_, Rates{}, &error);
@@ -324,7 +324,7 @@ TEST_F(Settlement, FuelAddedNotBurned) {
 // A $0 fuel line is shown but never posted: the ledger holds no $0 lines.
 TEST_F(Settlement, NoFuelPostedWhenNoneWasAdded) {
     const auto id = planDelivery(FlightKind::Vip);
-    ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 12000 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 12000 WHERE airplane_id = 1"));
     writeLog({blockOut(kOut, id, 11800), blockIn(kOut, kIn, kSanLat, kSanLon, 3000)});
     std::string error;
     auto s = settleIfFlown(db_, dir_, Rates{}, &error);
@@ -340,7 +340,7 @@ TEST_F(Settlement, NoFuelPostedWhenNoneWasAdded) {
 TEST_F(Settlement, DiversionMovesToWhereItParked) {
     // A VIP flight, so there are fares to compare with the preview.
     NewPlannedFlight f;
-    f.airplaneId = loadFlightAirplane(db_, "N738BT")->airplaneId;
+    f.airplaneId = loadFlightAirplane(db_, test::k738Ship)->airplaneId;
     f.originIcao = "KBFI";
     f.destinationIcao = "KSAN";
     f.flightNumber = "101";
@@ -360,7 +360,7 @@ TEST_F(Settlement, DiversionMovesToWhereItParked) {
     EXPECT_TRUE(s->diverted);
     EXPECT_EQ(lines(s->money.income), lines(preview.income));
     EXPECT_EQ(text("SELECT p.icao_code FROM airplane a JOIN airport p ON p.airport_id = a.location_airport_id"
-                   " WHERE registration = 'N738BT'"),
+                   " WHERE airplane_id = 2"),
               "KSHT");
     EXPECT_EQ(text("SELECT p.icao_code FROM flight f JOIN airport p ON p.airport_id = f.planned_destination_airport_id"),
               "KSAN");
@@ -552,7 +552,7 @@ TEST_F(Settlement, DeboardingAfterNewPlanStillRecorded) {
 
 TEST_F(Settlement, KeepsThePlanAndCabins) {
     NewPlannedFlight f;
-    f.airplaneId = loadFlightAirplane(db_, "N814SX")->airplaneId;
+    f.airplaneId = loadFlightAirplane(db_, test::kBbjShip)->airplaneId;
     f.originIcao = "KBFI";
     f.destinationIcao = "KSAN";
     f.flightNumber = "8";
@@ -588,7 +588,7 @@ TEST_F(Settlement, KeepsThePlanAndCabins) {
 // The replay shows a settled flight as it was planned (D-175).
 TEST_F(Settlement, FlownFlightViewMatchesThePlan) {
     NewPlannedFlight f;
-    f.airplaneId = loadFlightAirplane(db_, "N814SX")->airplaneId;
+    f.airplaneId = loadFlightAirplane(db_, test::kBbjShip)->airplaneId;
     f.originIcao = "KBFI";
     f.destinationIcao = "KSAN";
     f.flightNumber = "8";
@@ -621,7 +621,7 @@ TEST_F(Settlement, FlownFlightViewMatchesThePlan) {
     EXPECT_FALSE(flownFlightView(db_, "no such flight"));
     const auto flown = flownFlightView(db_, kOut);
     ASSERT_TRUE(flown.has_value());
-    EXPECT_EQ(flown->registration, planned.registration);
+    EXPECT_EQ(flown->airplaneId, planned.airplaneId);
     EXPECT_EQ(flown->typeCode, planned.typeCode);
     EXPECT_EQ(flown->airframeId, planned.airframeId);
     EXPECT_EQ(flown->origin, "KBFI");
@@ -684,7 +684,7 @@ TEST_F(Settlement, FailureWritesNothing) {
     EXPECT_EQ(count("flight"), 0);
     EXPECT_EQ(count("ledger_line"), linesBefore);
     EXPECT_EQ(count("planned_flight"), 1);
-    EXPECT_EQ(integer("SELECT awaiting_delivery FROM airplane WHERE registration = 'N814SX'"), 1);
+    EXPECT_EQ(integer("SELECT awaiting_delivery FROM airplane WHERE airplane_id = 1"), 1);
     (void)id;
 }
 
@@ -712,7 +712,7 @@ TEST_F(Settlement, LedgerTextForFlightLines) {
     ASSERT_FALSE(ledger.empty());
     EXPECT_EQ(ledger[0].postedAt, "2026-11-23T13:20:41Z");
     bool sawFuel = false;
-    for (const LedgerView& l : ledger) sawFuel |= l.text == "N814SX KBFI–KSAN · Fuel";
+    for (const LedgerView& l : ledger) sawFuel |= l.text == "Ship 1 KBFI–KSAN · Fuel";
     EXPECT_TRUE(sawFuel);
 }
 
@@ -727,7 +727,8 @@ TEST_F(Settlement, ListFlightsReadsLinesBack) {
     const FlightView& f = flights[0];
     EXPECT_EQ(f.logFlightId, kOut);
     EXPECT_EQ(f.flightNumber, "8");
-    EXPECT_EQ(f.registration, "N814SX");
+    EXPECT_EQ(f.airplaneId, test::kBbjShip);
+    EXPECT_EQ(f.layoutName, "737-800 BBJ2 VIP");
     EXPECT_EQ(f.typeCode, "737-800 BBJ2");
     EXPECT_EQ(f.kind, "vip");
     EXPECT_EQ(f.origin, "KBFI");
@@ -839,7 +840,7 @@ TEST_F(Settlement, RealLogSettlesTheMoneyFuelAndTimes) {
     EXPECT_EQ(settled->arrivalIcao, "KSAN");
     EXPECT_EQ(integer("SELECT fuel_out_lb FROM flight"), 10984);
     EXPECT_EQ(integer("SELECT fuel_in_lb FROM flight"), 5906);
-    EXPECT_EQ(integer("SELECT fuel_on_board_lb FROM airplane WHERE registration = 'N814SX'"), 5906);
+    EXPECT_EQ(integer("SELECT fuel_on_board_lb FROM airplane WHERE airplane_id = 1"), 5906);
     EXPECT_EQ(text("SELECT block_out_at || ' ' || block_in_at FROM flight"),
               "2026-11-24T23:53:16Z 2026-11-25T00:52:48Z");
     EXPECT_EQ(text("SELECT origin_parking || ' ' || arrival_parking FROM flight"), "Gate E7 Gate 5");
@@ -993,7 +994,7 @@ TEST_F(Settlement, AcceptedLinesSettleAsAccepted) {
 
 // Review Focus 3: more fuel on board than the plan's at Accept; the fuel really added still settles.
 TEST_F(Settlement, ZeroFuelToAdd) {
-    ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 25000 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 25000 WHERE airplane_id = 1"));
     const auto id = planVipWithPlan(21000);
     const Preview accepted = acceptNow(Rates{});
     ASSERT_NE(line(accepted, "fuel"), nullptr);
@@ -1037,7 +1038,7 @@ TEST_F(Settlement, CoordinatorSettles) {
     ASSERT_EQ(o.kind, SettlementCoordinator::Outcome::Kind::Settled) << o.waitingWhy;
     ASSERT_TRUE(o.settled.has_value());
     EXPECT_EQ(o.settled->logFlightId, kOut);
-    EXPECT_EQ(o.registration, "N814SX");
+    EXPECT_EQ(o.airplaneId, test::kBbjShip);
     EXPECT_FALSE(c.pending());
     EXPECT_EQ(count("flight"), 1);
 }

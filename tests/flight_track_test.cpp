@@ -193,7 +193,7 @@ std::int64_t settledFlight(db::Database& db, const std::string& logFlightId) {
         "  block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb)"
         " SELECT '" + logFlightId + "', airplane_id, '9', 'passenger', o.airport_id, d.airport_id, d.airport_id, 0, 4100,"
         "  '2026-11-23T10:00:00Z', '2026-11-23T11:00:00Z', '2026-11-23T13:00:00Z', 20000, 20000, 9000"
-        " FROM airplane, airport o, airport d WHERE registration = 'N738BT' AND o.icao_code = 'KBFI'"
+        " FROM airplane, airport o, airport d WHERE airplane_id = 2 AND o.icao_code = 'KBFI'"
         "  AND d.icao_code = 'KSAN'", &error)) << error;
     return db.lastInsertRowId();
 }

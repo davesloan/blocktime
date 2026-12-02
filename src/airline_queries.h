@@ -22,8 +22,8 @@
 namespace blocktime {
 
 struct AirplaneView {
-    std::int64_t airplaneId = 0;  // lease order
-    std::string registration, tailNumber /* "" = none */, typeCode, airframeName, locationIcao;
+    std::int64_t airplaneId = 0;  // lease order; the ship's number (D-304)
+    std::string typeCode, layoutName, locationIcao;
     int fuelOnBoardLb = 0;
     Cents hourlyLeaseCents = 0;  // per block hour (D-284)
     bool awaitingDelivery = false;
@@ -35,11 +35,11 @@ struct AirplaneView {
 
 struct LedgerView {
     std::string postedAt;  // UTC instant, YYYY-MM-DDTHH:MM:SSZ
-    std::string text;      // "N814SX KBFI–KSAN · Lease"
+    std::string text;      // "Ship 1 KBFI–KSAN · Lease"
     Cents amountCents = 0;
 };
 
-std::vector<AirplaneView> listAirplanes(db::Database& db);  // by registration
+std::vector<AirplaneView> listAirplanes(db::Database& db);  // by airplane_id
 std::vector<LedgerView> listLedger(db::Database& db);       // newest first, then the latest written first
 
 Cents cashCents(db::Database& db);                                // the sum of every ledger line
@@ -73,7 +73,8 @@ Cents cashAfterFlight(db::Database& db, std::string_view logFlightId);
 
 // A settled flight with its money, for the Flights screen and the summary (D-111).
 struct FlightView {
-    std::string logFlightId, flightNumber, registration, typeCode, kind;  // kind: planned_flight's codes
+    std::int64_t airplaneId = 0;                                        // the ship (D-304)
+    std::string logFlightId, flightNumber, layoutName, typeCode, kind;  // kind: planned_flight's codes
     std::string origin, plannedDestination, arrival;                     // ICAO codes
     double originLat = 0, originLon = 0, arrivalLat = 0, arrivalLon = 0;
     std::string blockOutAt, blockInAt;  // UTC instants

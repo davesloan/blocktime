@@ -115,7 +115,7 @@ LogEvent FlightTracker::altimeterEvent(const AltimeterSample& a) const {
 }
 
 nlohmann::json acceptedEventData(const FlightTarget& t, bool atBlockOut) {
-    return {{"planned_flight_id", t.plannedFlightId}, {"planned_at", t.plannedAt}, {"registration", t.registration},
+    return {{"planned_flight_id", t.plannedFlightId}, {"planned_at", t.plannedAt}, {"airplane_id", t.airplaneId},
             {"origin", t.originIcao},          {"destination", t.destinationIcao}, {"at_block_out", atBlockOut}};
 }
 

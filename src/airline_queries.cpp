@@ -5,34 +5,33 @@
 #include "airline_queries.h"
 
 #include "geo.h"
+#include "ship_name.h"
 
 namespace blocktime {
 
 std::vector<AirplaneView> listAirplanes(db::Database& db) {
     std::vector<AirplaneView> out;
     db::Statement q(db,
-                    "SELECT a.registration, COALESCE(a.tail_number, ''), t.code, a.airframe_name, p.icao_code,"
+                    "SELECT t.code, a.airframe_name, p.icao_code,"
                     " a.fuel_on_board_lb, a.awaiting_delivery, a.returned_on, COALESCE(a.return_reason, ''),"
                     " (SELECT COUNT(*) FROM flight WHERE airplane_id = a.airplane_id),"
                     " (SELECT COALESCE(SUM(unixepoch(block_in_at) - unixepoch(block_out_at)), 0) FROM flight"
                     "  WHERE airplane_id = a.airplane_id), a.airplane_id, a.hourly_lease_cents"
                     " FROM airplane a JOIN aircraft_type t USING (aircraft_type_id)"
-                    " JOIN airport p ON p.airport_id = a.location_airport_id ORDER BY a.registration");
+                    " JOIN airport p ON p.airport_id = a.location_airport_id ORDER BY a.airplane_id");
     while (q.next()) {
         AirplaneView a;
-        a.registration = q.text(0);
-        a.tailNumber = q.text(1);
-        a.typeCode = q.text(2);
-        a.airframeName = q.text(3);
-        a.locationIcao = q.text(4);
-        a.fuelOnBoardLb = static_cast<int>(q.integer(5));
-        a.awaitingDelivery = q.integer(6) != 0;
-        if (!q.isNull(7)) a.returnedOn = parseDate(q.text(7));
-        a.returnReason = q.text(8);
-        a.flights = static_cast<int>(q.integer(9));
-        a.blockHours = static_cast<double>(q.integer(10)) / 3600.0;
-        a.airplaneId = q.integer(11);
-        a.hourlyLeaseCents = q.integer(12);
+        a.typeCode = q.text(0);
+        a.layoutName = q.text(1);
+        a.locationIcao = q.text(2);
+        a.fuelOnBoardLb = static_cast<int>(q.integer(3));
+        a.awaitingDelivery = q.integer(4) != 0;
+        if (!q.isNull(5)) a.returnedOn = parseDate(q.text(5));
+        a.returnReason = q.text(6);
+        a.flights = static_cast<int>(q.integer(7));
+        a.blockHours = static_cast<double>(q.integer(8)) / 3600.0;
+        a.airplaneId = q.integer(9);
+        a.hourlyLeaseCents = q.integer(10);
         out.push_back(std::move(a));
     }
     return out;
@@ -41,18 +40,17 @@ std::vector<AirplaneView> listAirplanes(db::Database& db) {
 std::vector<LedgerView> listLedger(db::Database& db) {
     std::vector<LedgerView> out;
     db::Statement q(db,
-                    "SELECT l.posted_at, l.amount_cents, c.label, fa.registration, o.icao_code, d.icao_code"
+                    "SELECT l.posted_at, l.amount_cents, c.label, f.airplane_id, o.icao_code, d.icao_code"
                     " FROM ledger_line l JOIN ledger_category c ON c.code = l.category"
                     " LEFT JOIN flight_money_line fm ON fm.ledger_line_id = l.ledger_line_id"
                     " LEFT JOIN flight f ON f.flight_id = fm.flight_id"
-                    " LEFT JOIN airplane fa ON fa.airplane_id = f.airplane_id"
                     " LEFT JOIN airport o ON o.airport_id = f.origin_airport_id"
                     " LEFT JOIN airport d ON d.airport_id = f.arrival_airport_id"
                     " ORDER BY l.posted_at DESC, l.ledger_line_id DESC");
     while (q.next()) {
-        // Every line is a flight's since the reset (D-288): "N814SX KBFI–KSAN · Lease".
+        // Every line is a flight's since the reset (D-288): "Ship 1 KBFI–KSAN · Lease".
         LedgerView line{q.text(0), q.text(2), q.integer(1)};
-        if (!q.isNull(3)) line.text = q.text(3) + " " + q.text(4) + "\u2013" + q.text(5) + " \u00b7 " + line.text;
+        if (!q.isNull(3)) line.text = shipLabel(q.integer(3)) + " " + q.text(4) + "\u2013" + q.text(5) + " \u00b7 " + line.text;
         out.push_back(std::move(line));
     }
     return out;
@@ -124,10 +122,10 @@ Cents cashAfterFlight(db::Database& db, std::string_view logFlightId) {
 std::vector<FlightView> listFlights(db::Database& db) {
     std::vector<FlightView> out;
     db::Statement q(db,
-                    "SELECT f.flight_id, f.log_flight_id, f.flight_number, a.registration, t.code, f.kind,"
+                    "SELECT f.flight_id, f.log_flight_id, f.flight_number, a.airframe_name, t.code, f.kind,"
                     " o.icao_code, d.icao_code, r.icao_code, o.latitude, o.longitude, r.latitude, r.longitude,"
                     " f.block_out_at, f.block_in_at, unixepoch(f.block_in_at) - unixepoch(f.block_out_at),"
-                    " f.fuel_out_lb, f.fuel_in_lb, COALESCE(f.arrival_parking, ''), tr.distance_m, tr.max_alt_ft"
+                    " f.fuel_out_lb, f.fuel_in_lb, COALESCE(f.arrival_parking, ''), tr.distance_m, tr.max_alt_ft, f.airplane_id"
                     " FROM flight f JOIN airplane a USING (airplane_id) JOIN aircraft_type t USING (aircraft_type_id)"
                     " LEFT JOIN flight_track tr ON tr.flight_id = f.flight_id"
                     " JOIN airport o ON o.airport_id = f.origin_airport_id"
@@ -141,7 +139,8 @@ std::vector<FlightView> listFlights(db::Database& db) {
         FlightView f;
         f.logFlightId = q.text(1);
         f.flightNumber = q.text(2);
-        f.registration = q.text(3);
+        f.layoutName = q.text(3);
+        f.airplaneId = q.integer(21);
         f.typeCode = q.text(4);
         f.kind = q.text(5);
         f.origin = q.text(6);

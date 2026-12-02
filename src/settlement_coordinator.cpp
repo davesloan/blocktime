@@ -55,7 +55,7 @@ SettlementCoordinator::Outcome SettlementCoordinator::check(bool blockInSeen) {
     }
     pending_ = false;
     out.kind = Outcome::Kind::Settled;
-    out.registration = current->planned.registration;
+    out.airplaneId = current->planned.airplaneId;
     out.lines = std::move(current->flown.lines);
     out.settled = std::move(result);
     return out;

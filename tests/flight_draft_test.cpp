@@ -26,8 +26,8 @@ struct Rolls {
     }
 };
 
-FlightDraft draftFor(db::Database& db, const char* registration, Rolls& rolls) {
-    return FlightDraft(*loadFlightAirplane(db, registration), Rates{}, true, rolls.roll());
+FlightDraft draftFor(db::Database& db, std::int64_t airplaneId, Rolls& rolls) {
+    return FlightDraft(*loadFlightAirplane(db, airplaneId), Rates{}, true, rolls.roll());
 }
 
 }  // namespace
@@ -35,7 +35,7 @@ FlightDraft draftFor(db::Database& db, const char* registration, Rolls& rolls) {
 TEST(Draft, TogglingBellyCargoDoesNotReroll) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N738BT", rolls);
+    FlightDraft d = draftFor(db, test::k738Ship, rolls);
     EXPECT_EQ(rolls.calls, 3u);  // two cabins and the belly cargo
     ASSERT_TRUE(d.bellyCargoAvailable());
     EXPECT_TRUE(d.bellyCargo());
@@ -52,9 +52,9 @@ TEST(Draft, TogglingBellyCargoDoesNotReroll) {
 
 TEST(Draft, SwitchingKindKeepsEachKindsRoll) {
     db::Database db = test::testAirline();
-    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE airplane_id = 1"));
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N814SX", rolls);
+    FlightDraft d = draftFor(db, test::kBbjShip, rolls);
     EXPECT_EQ(d.kind(), FlightKind::Vip);
     EXPECT_FALSE(d.bellyCargoAvailable());
     const int vipPassengers = d.loads().cabins.at(0).passengers;
@@ -67,7 +67,7 @@ TEST(Draft, SwitchingKindKeepsEachKindsRoll) {
 TEST(Draft, DeliveryPreviewIsTheBonus) {  // D-287
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N814SX", rolls);
+    FlightDraft d = draftFor(db, test::kBbjShip, rolls);
     EXPECT_EQ(d.kind(), FlightKind::Delivery);
     EXPECT_FALSE(d.preview().has_value());  // no destination yet
     d.setDestination(checkDestination(db, d.airplane(), "KSAN"));
@@ -85,7 +85,7 @@ TEST(Draft, DeliveryPreviewIsTheBonus) {  // D-287
 TEST(Draft, PreviewHasTheLeaseLine) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N738BT", rolls);
+    FlightDraft d = draftFor(db, test::k738Ship, rolls);
     d.setDestination(checkDestination(db, d.airplane(), "KSAN"));
     const auto p = d.preview();
     ASSERT_TRUE(p.has_value());
@@ -97,14 +97,14 @@ TEST(Draft, PreviewHasTheLeaseLine) {
 TEST(Draft, FlightNumberStartsAsTheAirplanesDefault) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    EXPECT_EQ(draftFor(db, "N814SX", rolls).flightNumber(), "8");
-    EXPECT_EQ(draftFor(db, "N738BT", rolls).flightNumber(), "");
+    EXPECT_EQ(draftFor(db, test::kBbjShip, rolls).flightNumber(), "8");
+    EXPECT_EQ(draftFor(db, test::k738Ship, rolls).flightNumber(), "");
 }
 
 TEST(Draft, CannotPlanWithoutFlightNumber) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N738BT", rolls);
+    FlightDraft d = draftFor(db, test::k738Ship, rolls);
     d.setDestination(checkDestination(db, d.airplane(), "KSAN"));
     EXPECT_FALSE(d.canPlan());
     d.setFlightNumber("101");
@@ -119,7 +119,7 @@ TEST(Draft, CannotPlanWithoutFlightNumber) {
 TEST(Draft, ToNewCarriesTheChoices) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N738BT", rolls);
+    FlightDraft d = draftFor(db, test::k738Ship, rolls);
     d.setDestination(checkDestination(db, d.airplane(), "KSAN"));
     d.setFlightNumber("1414");
     d.setBellyCargo(false);
@@ -139,7 +139,7 @@ TEST(Draft, ToNewCarriesTheChoices) {
 TEST(Draft, HoldsSplitBagsAndCargo) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N738BT", rolls);
+    FlightDraft d = draftFor(db, test::k738Ship, rolls);
     int total = 0;
     for (const HoldLoad& h : d.holds()) total += h.weightLb;
     EXPECT_EQ(total, bagsLb(d.loads().cabins, d.airplane().limits) + d.loads().cargoLb);
@@ -172,13 +172,13 @@ TEST(Draft, PreviewMatchesThePlannedFlight) {
         ASSERT_TRUE(cancelPlannedFlight(db, &error)) << error;
     };
     Rolls rolls;
-    FlightDraft airliner = draftFor(db, "N738BT", rolls);  // passengers with belly cargo
+    FlightDraft airliner = draftFor(db, test::k738Ship, rolls);  // passengers with belly cargo
     same(airliner);
-    FlightDraft delivery = draftFor(db, "N814SX", rolls);
+    FlightDraft delivery = draftFor(db, test::kBbjShip, rolls);
     same(delivery);
-    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE airplane_id = 1"));
     for (FlightKind kind : {FlightKind::Vip, FlightKind::Charter}) {
-        FlightDraft d = draftFor(db, "N814SX", rolls);
+        FlightDraft d = draftFor(db, test::kBbjShip, rolls);
         d.setKind(kind);
         same(d);
     }
@@ -187,12 +187,12 @@ TEST(Draft, PreviewMatchesThePlannedFlight) {
 TEST(FlightDraft, FullyLoadedOnlyForPassengerAndCargo) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft airliner = draftFor(db, "N738BT", rolls);
+    FlightDraft airliner = draftFor(db, test::k738Ship, rolls);
     EXPECT_TRUE(airliner.fullyLoadedAvailable());
-    FlightDraft delivery = draftFor(db, "N814SX", rolls);
+    FlightDraft delivery = draftFor(db, test::kBbjShip, rolls);
     EXPECT_FALSE(delivery.fullyLoadedAvailable());
-    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE registration = 'N814SX'"));
-    FlightDraft vip = draftFor(db, "N814SX", rolls);
+    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE airplane_id = 1"));
+    FlightDraft vip = draftFor(db, test::kBbjShip, rolls);
     EXPECT_FALSE(vip.fullyLoadedAvailable());
     vip.setKind(FlightKind::Charter);
     EXPECT_FALSE(vip.fullyLoadedAvailable());
@@ -201,7 +201,7 @@ TEST(FlightDraft, FullyLoadedOnlyForPassengerAndCargo) {
 TEST(FlightDraft, FullyLoadedKeepsTheRandomRoll) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N738BT", rolls);
+    FlightDraft d = draftFor(db, test::k738Ship, rolls);
     const LoadRoll random = d.loads();
     d.setFullyLoaded(true);
     EXPECT_TRUE(d.fullyLoaded());
@@ -217,7 +217,7 @@ TEST(FlightDraft, FullyLoadedKeepsTheRandomRoll) {
 TEST(FlightDraft, ExtraFuelCarriedIntoToNew) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N738BT", rolls);
+    FlightDraft d = draftFor(db, test::k738Ship, rolls);
     EXPECT_EQ(d.additionalFuelLb(), 0);
     d.setAdditionalFuelLb(1500);
     d.setDestination(checkDestination(db, d.airplane(), "KSAN"));
@@ -227,7 +227,7 @@ TEST(FlightDraft, ExtraFuelCarriedIntoToNew) {
 TEST(FlightDraft, FromPlannedDoesNotRoll) {
     db::Database db = test::testAirline();
     Rolls rolls;
-    FlightDraft d = draftFor(db, "N738BT", rolls);
+    FlightDraft d = draftFor(db, test::k738Ship, rolls);
     d.setDestination(checkDestination(db, d.airplane(), "KSAN"));
     d.setFlightNumber("1414");
     d.setAdditionalFuelLb(1000);
@@ -240,7 +240,7 @@ TEST(FlightDraft, FromPlannedDoesNotRoll) {
         return 0.5;
     };
     const FlightDraft again =
-        FlightDraft::fromPlanned(*loadFlightAirplane(db, "N738BT"), Rates{}, *view, true, never);
+        FlightDraft::fromPlanned(*loadFlightAirplane(db, test::k738Ship), Rates{}, *view, true, never);
     EXPECT_EQ(again.kind(), FlightKind::Passenger);
     EXPECT_EQ(again.flightNumber(), "1414");
     EXPECT_EQ(again.additionalFuelLb(), 1000);

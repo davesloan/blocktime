@@ -43,7 +43,7 @@ SimbriefPlan plan() {
 }
 
 PlanKey key(const std::string& plannedAt = "2026-11-23T14:00:00Z") {
-    return {"KBFI", "KSAN", "730097_1790536204614", "N814SX", plannedAt};
+    return {"KBFI", "KSAN", "730097_1790536204614", "737-800 Economy", plannedAt};
 }
 
 }  // namespace
@@ -135,10 +135,16 @@ TEST(SimBrief, PlanMismatchAirports) {
     EXPECT_EQ(planMismatch(p, key()), "The latest SimBrief plan is KBFI–KSEA; this flight is KBFI–KSAN.");
 }
 
-TEST(SimBrief, PlanMismatchAirframe) {
+TEST(SimBrief, PlanFromAnotherProfile) {
     SimbriefPlan p = plan();
     p.airframeId = "80_1722530034323";
-    EXPECT_EQ(planMismatch(p, key()), "The latest SimBrief plan isn't for N814SX's SimBrief airframe.");
+    EXPECT_EQ(planMismatch(p, key()), "The latest SimBrief plan isn't for the 737-800 Economy's SimBrief profile.");
+}
+
+// D-305: the plan's registration is the shared profile's (the livery's default); BlockTime never reads or checks it.
+TEST(SimBrief, PlanRegistrationIgnored) {
+    const SimbriefPlan p = plan();  // the fixture's registration is nothing BlockTime knows
+    EXPECT_EQ(planMismatch(p, key()), std::nullopt);
 }
 
 TEST(SimBrief, PlanMismatchStale) {  // generated 14:02Z; stale when before plannedAt minus 5 minutes

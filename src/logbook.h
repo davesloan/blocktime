@@ -23,7 +23,9 @@ struct LogbookRow {
 };
 
 struct LongestFlight {
-    std::string originIcao, arrivalIcao /* where it parked */, typeCode, registration;
+    std::string originIcao, arrivalIcao /* where it parked */, typeCode;
+    std::int64_t airplaneId = 0;  // the ship (D-304)
+    std::string layoutName;
     std::int64_t blockSeconds = 0;
 };
 

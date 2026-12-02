@@ -28,7 +28,7 @@ public:
         std::string waitingWhy;  // "the block in isn't in the log yet. BlockTime tries again every minute."
         std::optional<SettledFlight> settled;
         std::vector<LogLine> lines;  // the settled flight's log lines, for Claude's review (read once, review 5.1)
-        std::string registration;    // the settled flight's airplane
+        std::int64_t airplaneId = 0;  // the settled flight's ship
     };
 
     // Settles the planned flight if the log shows it flown. `blockInSeen` marks it pending until it settles: the

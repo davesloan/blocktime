@@ -72,7 +72,7 @@ std::vector<RoutePoint> parseNavlog(std::string_view ofpJson);
 std::optional<SimbriefPlan> parseOfp(std::string_view json, std::string* error);
 
 struct PlanKey {
-    std::string origin, destination, airframeId, registration, plannedAt /* UTC instant */;
+    std::string origin, destination, airframeId, layoutName, plannedAt /* UTC instant */;
 };
 
 // The route as Navigraph Charts takes it: "KBFI/14R <route> KSAN/27". An airport without a planned runway is the

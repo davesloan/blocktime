@@ -57,7 +57,7 @@ FlightTarget target(bool accepted) {
     t.plannedFlightId = 7;
     t.plannedAt = "2026-11-25T18:00:00Z";
     t.simFolder = "pmdg 737-800";
-    t.registration = "N781CR";
+    t.airplaneId = 4;
     t.originIcao = "KSAN";
     t.destinationIcao = "KSJC";
     t.originLat = kGateLat;

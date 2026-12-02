@@ -38,7 +38,7 @@ std::int64_t flight(db::Database& db, const std::string& origin, const std::stri
         " block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb)"
         " SELECT '" + logId + "', a.airplane_id, '8', 'vip', o.airport_id, d.airport_id, d.airport_id, 0, 4100, '" +
         at(out - 600) + "', '" + at(out) + "', '" + at(out + blockS) + "', 0, 9000, 8000"
-        " FROM airplane a, airport o, airport d WHERE a.registration = 'N814SX' AND o.icao_code = '" + origin +
+        " FROM airplane a, airport o, airport d WHERE a.airplane_id = 1 AND o.icao_code = '" + origin +
         "' AND d.icao_code = '" + arrival + "'"));
     db::Statement id(db, "SELECT flight_id FROM flight WHERE log_flight_id = ?");
     id.bind(1, std::string_view(logId));

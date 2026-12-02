@@ -12,6 +12,7 @@
 #include "debrief_score.h"
 #include "debrief_store.h"
 #include "flight_events.h"
+#include "ship_name.h"
 
 using namespace blocktime;
 
@@ -72,7 +73,7 @@ void ReviewWriter::start(const QString& logFlightId, std::vector<LogLine> lines)
     for (const FlightView& f : listFlights(db_)) {
         if (f.logFlightId == id) {
             in.header = std::format("{} → {} · flight {} · {} ({}) · out {} in {}", f.origin, f.arrival, f.flightNumber,
-                                    f.registration, f.typeCode, hhmm(f.blockOutAt), hhmm(f.blockInAt));
+                                    shipLabel(f.airplaneId), f.typeCode, hhmm(f.blockOutAt), hhmm(f.blockInAt));
             earlier = true;
             continue;
         }

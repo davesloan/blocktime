@@ -28,7 +28,7 @@ namespace blocktime {
 // A parked airplane, with what New Flight needs to set up its next flight.
 struct FlightAirplane {
     std::int64_t airplaneId = 0;
-    std::string registration, typeCode, family, role, simbriefAirframeId, originIcao, originName, originTimeZone;
+    std::string layoutName, typeCode, family, role, simbriefAirframeId, originIcao, originName, originTimeZone;
     double originLat = 0, originLon = 0;
     int cruiseSpeedKt = 0;
     Cents hourlyLeaseCents = 0;  // the airplane's lease per block hour (D-284)
@@ -40,7 +40,7 @@ struct FlightAirplane {
 };
 
 // nullopt if the airplane is unknown, returned, or has no limits.
-std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::string_view registration);
+std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::int64_t airplaneId);
 
 // What the airplane may fly (design.md §13.1): only its delivery flight while awaiting delivery; VIP or charter for
 // an executive jet; passengers for an airliner; cargo for a freighter.
@@ -80,7 +80,8 @@ bool updatePlannedFlight(db::Database& db, std::int64_t id, const NewPlannedFlig
 
 struct PlannedFlightView {
     std::int64_t id = 0;
-    std::string registration, typeCode, airframeId, origin, originName, destination, destinationName, flightNumber;
+    std::int64_t airplaneId = 0;  // the ship (D-304)
+    std::string layoutName, typeCode, airframeId, origin, originName, destination, destinationName, flightNumber;
     // The airports' cities, or their names when OurAirports has no city (D-181).
     std::string originCity, destinationCity;
     FlightKind kind = FlightKind::Passenger;

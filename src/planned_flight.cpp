@@ -13,6 +13,7 @@
 #include "accepted_breakdown.h"
 #include "airline_queries.h"
 #include "geo.h"
+#include "ship_name.h"
 #include "taxi_history.h"
 
 namespace blocktime {
@@ -56,19 +57,19 @@ void bindText(db::Statement& q, int index, const std::string& text) {
 
 }  // namespace
 
-std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::string_view registration) {
+std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::int64_t airplaneId) {
     db::Statement q(db,
-                    "SELECT a.airplane_id, a.registration, t.code, t.family, t.role, a.simbrief_airframe_id,"
+                    "SELECT a.airplane_id, a.airframe_name, t.code, t.family, t.role, a.simbrief_airframe_id,"
                     " p.icao_code, p.name, p.time_zone, p.latitude, p.longitude, t.cruise_speed_kt,"
                     " a.awaiting_delivery, COALESCE(a.free_flight_number, ''), a.hourly_lease_cents"
                     " FROM airplane a JOIN aircraft_type t USING (aircraft_type_id)"
                     " JOIN airport p ON p.airport_id = a.location_airport_id"
-                    " WHERE a.registration = ? AND a.returned_on IS NULL");
-    q.bind(1, registration);
+                    " WHERE a.airplane_id = ? AND a.returned_on IS NULL");
+    q.bind(1, airplaneId);
     if (!q.next()) return std::nullopt;
     FlightAirplane a;
     a.airplaneId = q.integer(0);
-    a.registration = q.text(1);
+    a.layoutName = q.text(1);
     a.typeCode = q.text(2);
     a.family = q.text(3);
     a.role = q.text(4);
@@ -120,13 +121,13 @@ DestinationCheck checkDestination(db::Database& db, const FlightAirplane& a, std
         return c;
     }
     if (icao == a.originIcao) {
-        c.message = std::format("{} is already at {}.", a.registration, icao);
+        c.message = std::format("{} is already at {}.", shipLabel(a.airplaneId), icao);
         return c;
     }
     const int runway = static_cast<int>(q.integer(3));
     if (runway < a.limits.minRunwayFt) {
         c.message = std::format("{}'s longest runway is {} ft; {} needs {} ft.", icao, formatNumber(runway),
-                                a.registration, formatNumber(a.limits.minRunwayFt));
+                                shipLabel(a.airplaneId), formatNumber(a.limits.minRunwayFt));
         return c;
     }
     c.ok = true;
@@ -252,7 +253,7 @@ constexpr ViewTables kFlownTables{"flight", "flight_id", "planned_destination_ai
 std::optional<PlannedFlightView> readFlightView(db::Database& db, const ViewTables& t, const std::string& where,
                                                 std::string_view whereValue) {
     db::Statement q(db,
-                    std::string("SELECT f.") + t.key + ", a.registration, t.code, a.simbrief_airframe_id, o.icao_code,"
+                    std::string("SELECT f.") + t.key + ", a.airframe_name, t.code, a.simbrief_airframe_id, o.icao_code,"
                     " o.name, d.icao_code, d.name, f.flight_number, f.kind, t.family, t.role, t.cruise_speed_kt,"
                     " f.cargo_lb, f.fuel_price_cents_per_100lb, f.planned_at, COALESCE(f.origin_runway, ''),"
                     " COALESCE(f.destination_runway, ''), o.latitude, o.longitude, d.latitude, d.longitude,"
@@ -267,7 +268,7 @@ std::optional<PlannedFlightView> readFlightView(db::Database& db, const ViewTabl
     if (!q.next()) return std::nullopt;
     PlannedFlightView v;
     v.id = q.integer(0);
-    v.registration = q.text(1);
+    v.layoutName = q.text(1);
     v.typeCode = q.text(2);
     v.airframeId = q.text(3);
     v.origin = q.text(4);
@@ -292,6 +293,7 @@ std::optional<PlannedFlightView> readFlightView(db::Database& db, const ViewTabl
     v.additionalFuelLb = static_cast<int>(q.integer(27));
     v.hourlyLeaseCents = q.integer(28);
     const std::int64_t airplaneId = q.integer(22);
+    v.airplaneId = airplaneId;
     for (const Cabin& c : cabinsOf(db, airplaneId)) v.seatsInstalled += c.seats;
     v.limits = airplaneLimits(db, airplaneId).value_or(AirplaneLimits{});
     v.holds = holdsOf(db, airplaneId);
@@ -366,9 +368,9 @@ std::optional<PlannedFlightView> currentPlannedFlight(db::Database& db) {
     db::Statement last(db,
                        "SELECT COALESCE(l.arrival_parking, '') FROM flight l JOIN airport ap"
                        " ON ap.airport_id = l.arrival_airport_id JOIN airplane a ON a.airplane_id = l.airplane_id"
-                       " WHERE a.registration = ? AND ap.icao_code = ?"
+                       " WHERE a.airplane_id = ? AND ap.icao_code = ?"
                        " AND l.block_in_at = (SELECT max(block_in_at) FROM flight WHERE airplane_id = l.airplane_id)");
-    last.bind(1, std::string_view(v->registration));
+    last.bind(1, v->airplaneId);
     last.bind(2, std::string_view(v->origin));
     if (last.next()) v->loadInParking = last.text(0);
     if (const auto accepted = plannedAcceptance(db, v->id)) v->acceptedAt = accepted->acceptedAt;
@@ -458,7 +460,7 @@ std::optional<FlightTarget> flightTarget(db::Database& db, const PlannedFlightVi
     t.plannedAt = flight.plannedAt;
     t.simFolder = q.text(0);
     t.typeCode = flight.typeCode;
-    t.registration = flight.registration;
+    t.airplaneId = flight.airplaneId;
     t.originIcao = flight.origin;
     t.destinationIcao = flight.destination;
     t.originLat = q.real(1);

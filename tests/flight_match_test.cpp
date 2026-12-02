@@ -25,7 +25,7 @@ FlightTarget bbj2() {
     t.plannedAt = "2026-11-23T10:00:00Z";
     t.simFolder = "PMDG 737-800BBJ2";
     t.typeCode = "737-800 BBJ2";
-    t.registration = "N814SX";
+    t.airplaneId = 1;
     t.originIcao = "KBFI";
     t.originLat = kKbfiLat;
     t.originLon = kKbfiLon;
@@ -139,7 +139,7 @@ TEST(Match, SlotHandsTheTargetOver) {
     EXPECT_FALSE(slot.get().has_value());
     slot.set(bbj2());
     ASSERT_TRUE(slot.get().has_value());
-    EXPECT_EQ(slot.get()->registration, "N814SX");
+    EXPECT_EQ(slot.get()->airplaneId, 1);
     slot.set(std::nullopt);
     EXPECT_FALSE(slot.get().has_value());
 }

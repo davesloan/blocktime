@@ -82,6 +82,10 @@ inline SimbriefReading test77wReading() {
     return r;
 }
 
+// The test airline's ships (D-304): leased in this order, so their airplane_ids.
+inline constexpr std::int64_t kBbjShip = 1;  // the BBJ2
+inline constexpr std::int64_t k738Ship = 2;  // the 737-800 two-class
+
 // Migrates `db` and fills it: KBFI, KSAN and KSHT (a 5,000 ft runway), N814SX (BBJ2, awaiting delivery, flight
 // number 8) and N738BT (737-800 two-class, delivered, no flight number), both at KBFI.
 inline void setUpTestAirline(db::Database& db) {

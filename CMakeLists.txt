@@ -225,6 +225,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/geo_test.cpp
     tests/leasing_test.cpp
     tests/logbook_test.cpp
+    tests/ship_name_test.cpp
     tests/window_placement_test.cpp
     tests/loads_test.cpp
     tests/pricing_test.cpp

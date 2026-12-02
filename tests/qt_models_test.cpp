@@ -656,7 +656,7 @@ public:
 
 db::Database deliveredAirline() {
     db::Database db = test::testAirline();
-    EXPECT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE registration = 'N814SX'"));
+    EXPECT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE airplane_id = 1"));
     return db;
 }
 
@@ -667,7 +667,7 @@ blocktime::FlightTargetSlot g_target;  // the planning tests don't look at it
 
 void planVip(db::Database& db, const std::string& plannedAt) {
     NewPlannedFlight f;
-    f.airplaneId = loadFlightAirplane(db, "N814SX")->airplaneId;
+    f.airplaneId = loadFlightAirplane(db, test::kBbjShip)->airplaneId;
     f.originIcao = "KBFI";
     f.destinationIcao = "KSAN";
     f.flightNumber = "8";
@@ -749,7 +749,7 @@ protected:
     void SetUp() override {
         TempLog::SetUp();
         NewPlannedFlight f;
-        f.airplaneId = loadFlightAirplane(db_, "N814SX")->airplaneId;
+        f.airplaneId = loadFlightAirplane(db_, test::kBbjShip)->airplaneId;
         f.originIcao = "KBFI";
         f.destinationIcao = "KSAN";
         f.flightNumber = "8";
@@ -852,7 +852,7 @@ TEST_F(YourFlightRig, NotRecordingTexts) {
     bridge_.applyMatch(r);
     EXPECT_EQ(m->notRecording(), "Not recording: you're at KSAN; load in at KBFI.");
 
-    ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 5000 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db_.exec("UPDATE airplane SET fuel_on_board_lb = 5000 WHERE airplane_id = 1"));
     m->reload();
     r.problem = MatchProblem::FuelBelowRecord;
     r.minFuelLb = 4700;
@@ -3606,7 +3606,7 @@ db::Database airlineWithASlot() {
         " planned_destination_airport_id, arrival_airport_id, cargo_lb, fuel_price_cents_per_100lb, planned_at,"
         " block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb)"
         " SELECT 'ten', airplane_id, '1', 'vip', 1, 2, 2, 0, 4100, '2026-11-23T00:00:00Z',"
-        " '2026-11-23T01:00:00Z', '2026-11-23T11:00:00Z', 0, 20000, 5000 FROM airplane WHERE registration = 'N814SX'"));
+        " '2026-11-23T01:00:00Z', '2026-11-23T11:00:00Z', 0, 20000, 5000 FROM airplane WHERE airplane_id = 1"));
     return db;
 }
 
@@ -3842,7 +3842,7 @@ TEST(Aircraft, ReturnFailureIsShown) {
     AircraftModel m(db, shippedAircraft(), claude, day27);
     ASSERT_TRUE(m.open("N738BT"));
     ASSERT_TRUE(db.exec("UPDATE airplane SET returned_on = '2026-11-27', return_reason = 'unpaid'"
-                        " WHERE registration = 'N738BT'"));
+                        " WHERE airplane_id = 2"));
     EXPECT_FALSE(m.returnPlane());
     EXPECT_FALSE(m.returnError().isEmpty());
 }
@@ -4238,7 +4238,7 @@ TEST_F(Dispatch, CancelGoesBackToEmpty) {
 
 // A delivery flight's report is its bonus alone (D-287): one income row, no costs, a profit.
 TEST_F(Dispatch, DeliveryIsTheBonus) {
-    ASSERT_TRUE(db_.exec("UPDATE airplane SET awaiting_delivery = 1 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db_.exec("UPDATE airplane SET awaiting_delivery = 1 WHERE airplane_id = 1"));
     auto y = your();
     auto d = dispatchOn(*y);
     dispatchAndImport(*d);

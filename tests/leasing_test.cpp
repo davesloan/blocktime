@@ -108,10 +108,9 @@ TEST_F(Leasing, LeaseFromReadingWritesEverything) {
     const std::vector<AirplaneView> airplanes = listAirplanes(db_);
     ASSERT_EQ(airplanes.size(), 1u);
     const AirplaneView& a = airplanes[0];
-    EXPECT_EQ(a.registration, "N738SX");
-    EXPECT_EQ(a.tailNumber, "");
+    EXPECT_EQ(a.airplaneId, id);
     EXPECT_EQ(a.typeCode, "737-800");
-    EXPECT_EQ(a.airframeName, "737-800 Two-class");
+    EXPECT_EQ(a.layoutName, "737-800 Two-class");
     EXPECT_EQ(a.locationIcao, "KBFI");
     EXPECT_EQ(a.fuelOnBoardLb, 0);
     EXPECT_TRUE(a.awaitingDelivery);
@@ -159,7 +158,6 @@ TEST_F(Leasing, FinNumberIsTheTailAndFlightNumberIsKept) {
     LeaseRequest r = bbj("N814SX", "1_1", d(2026, 11, 22));
     r.flightNumber = "8";
     lease(r);
-    EXPECT_EQ(listAirplanes(db_)[0].tailNumber, "1001");
     EXPECT_EQ(count("SELECT CAST(free_flight_number AS INTEGER) FROM airplane"), 8);
     EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'forward'"), 7842);
     EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'aft'"), 9803);
@@ -385,7 +383,7 @@ TEST_F(Leasing, RereadLayoutChangeReplacesCabins) {
     EXPECT_EQ(applyReread(db_, catalog_, id, r, catalog_.airframe("737-800 All-economy"), "2026-11-27T10:00:00Z"), "");
     EXPECT_EQ(count("SELECT COUNT(*) FROM airplane_cabin"), 1);
     EXPECT_EQ(count("SELECT seats FROM airplane_cabin WHERE cabin_class = 'economy'"), 184);
-    EXPECT_EQ(listAirplanes(db_)[0].airframeName, "737-800 All-economy");
+    EXPECT_EQ(listAirplanes(db_)[0].layoutName, "737-800 All-economy");
 }
 
 TEST_F(Leasing, FirstReadOfAnOldAirplaneInsertsItsSimbriefRow) {

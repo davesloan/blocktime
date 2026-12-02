@@ -379,7 +379,7 @@ TEST(FlightTracker, BlockOutAcceptsAnUnacceptedTarget) {
     EXPECT_EQ(marker->data["at_block_out"], true);
     EXPECT_EQ(marker->data["planned_flight_id"], t.plannedFlightId);
     EXPECT_EQ(marker->data["planned_at"], t.plannedAt);
-    EXPECT_EQ(marker->data["registration"], t.registration);
+    EXPECT_EQ(marker->data["airplane_id"], t.airplaneId);
     EXPECT_EQ(marker->data["origin"], t.originIcao);
     EXPECT_EQ(marker->data["destination"], t.destinationIcao);
     EXPECT_FALSE(marker->data.contains("flight_id"));

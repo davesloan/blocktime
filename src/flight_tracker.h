@@ -38,7 +38,7 @@ inline constexpr double kTouchdownArmAglFt = 300;     // D-125
 inline constexpr double kTouchdownDisarmAglFt = 500;  // climbing back through this: a go-around
 inline constexpr double kRunwayRollKt = 40;           // the roll's samples, for naming the runway
 
-// The flight_accepted marker's data (D-236): {planned_flight_id, planned_at, registration, origin, destination,
+// The flight_accepted marker's data (D-236): {planned_flight_id, planned_at, airplane_id, origin, destination,
 // at_block_out}. No flight_id: the flight doesn't exist until block out.
 nlohmann::json acceptedEventData(const FlightTarget& target, bool atBlockOut);
 

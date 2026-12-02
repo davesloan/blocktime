@@ -16,7 +16,7 @@ using namespace blocktime;
 namespace {
 
 std::int64_t planTo(db::Database& db, const char* destination = "KSAN") {
-    const auto a = loadFlightAirplane(db, "N738BT");
+    const auto a = loadFlightAirplane(db, test::k738Ship);
     EXPECT_TRUE(a.has_value());
     NewPlannedFlight f;
     f.airplaneId = a ? a->airplaneId : 0;
@@ -146,7 +146,7 @@ TEST(AcceptedBreakdown, MovesToTheFlight) {
 
 TEST(PlannedFlight, ExtraFuelStored) {
     db::Database db = test::testAirline();
-    const auto a = loadFlightAirplane(db, "N738BT");
+    const auto a = loadFlightAirplane(db, test::k738Ship);
     ASSERT_TRUE(a.has_value());
     NewPlannedFlight f;
     f.airplaneId = a->airplaneId;

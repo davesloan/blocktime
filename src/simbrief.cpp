@@ -273,7 +273,7 @@ std::optional<std::string> planMismatch(const SimbriefPlan& plan, const PlanKey&
                            plan.destinationIcao, flight.origin, flight.destination);
     }
     if (plan.airframeId != flight.airframeId) {
-        return std::format("The latest SimBrief plan isn't for {}'s SimBrief airframe.", flight.registration);
+        return std::format("The latest SimBrief plan isn't for the {}'s SimBrief profile.", flight.layoutName);
     }
     const auto generated = instant(plan.generatedAt), planned = instant(flight.plannedAt);
     if (!generated || !planned || *generated < *planned - std::chrono::minutes(5)) {

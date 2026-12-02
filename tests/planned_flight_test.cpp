@@ -34,7 +34,7 @@ SimbriefPlan fixturePlan() {
 }
 
 NewPlannedFlight vipToKsan(db::Database& db) {
-    const auto a = loadFlightAirplane(db, "N814SX");
+    const auto a = loadFlightAirplane(db, test::kBbjShip);
     EXPECT_TRUE(a.has_value());
     NewPlannedFlight f;
     f.airplaneId = a ? a->airplaneId : 0;
@@ -59,17 +59,17 @@ std::int64_t count(db::Database& db, const char* sql) {
 
 TEST(Planned, KindsByRole) {
     db::Database db = test::testAirline();
-    EXPECT_EQ(allowedKinds(*loadFlightAirplane(db, "N814SX")), (std::vector<FlightKind>{FlightKind::Delivery}));
-    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE registration = 'N814SX'"));
-    EXPECT_EQ(allowedKinds(*loadFlightAirplane(db, "N814SX")),
+    EXPECT_EQ(allowedKinds(*loadFlightAirplane(db, test::kBbjShip)), (std::vector<FlightKind>{FlightKind::Delivery}));
+    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE airplane_id = 1"));
+    EXPECT_EQ(allowedKinds(*loadFlightAirplane(db, test::kBbjShip)),
               (std::vector<FlightKind>{FlightKind::Vip, FlightKind::Charter}));
-    EXPECT_EQ(allowedKinds(*loadFlightAirplane(db, "N738BT")), (std::vector<FlightKind>{FlightKind::Passenger}));
-    EXPECT_FALSE(loadFlightAirplane(db, "N999ZZ").has_value());
+    EXPECT_EQ(allowedKinds(*loadFlightAirplane(db, test::k738Ship)), (std::vector<FlightKind>{FlightKind::Passenger}));
+    EXPECT_FALSE(loadFlightAirplane(db, 99).has_value());
 }
 
 TEST(Planned, LoadsTheAirplane) {
     db::Database db = test::testAirline();
-    const auto a = loadFlightAirplane(db, "N814SX");
+    const auto a = loadFlightAirplane(db, test::kBbjShip);
     ASSERT_TRUE(a.has_value());
     EXPECT_EQ(a->typeCode, "737-800 BBJ2");
     EXPECT_EQ(a->role, "executive");
@@ -85,12 +85,12 @@ TEST(Planned, LoadsTheAirplane) {
 
 TEST(Planned, DestinationChecks) {
     db::Database db = test::testAirline();
-    const FlightAirplane a = *loadFlightAirplane(db, "N814SX");
+    const FlightAirplane a = *loadFlightAirplane(db, test::kBbjShip);
     EXPECT_EQ(checkDestination(db, a, "").message, "Type a 4-letter ICAO code.");
     EXPECT_EQ(checkDestination(db, a, "KS").message, "Type a 4-letter ICAO code.");
     EXPECT_EQ(checkDestination(db, a, "KXYZ").message, "KXYZ isn't in the airport data.");
-    EXPECT_EQ(checkDestination(db, a, "kbfi").message, "N814SX is already at KBFI.");
-    EXPECT_EQ(checkDestination(db, a, "KSHT").message, "KSHT's longest runway is 5,000 ft; N814SX needs 7,000 ft.");
+    EXPECT_EQ(checkDestination(db, a, "kbfi").message, "Ship 1 is already at KBFI.");
+    EXPECT_EQ(checkDestination(db, a, "KSHT").message, "KSHT's longest runway is 5,000 ft; Ship 1 needs 7,000 ft.");
     const DestinationCheck ok = checkDestination(db, a, " ksan ");
     EXPECT_TRUE(ok.ok);
     EXPECT_EQ(ok.message, "");
@@ -114,7 +114,8 @@ TEST(Planned, CreateLoadCancel) {
     ASSERT_TRUE(createPlannedFlight(db, vipToKsan(db), &error).has_value()) << error;
     const auto f = currentPlannedFlight(db);
     ASSERT_TRUE(f.has_value());
-    EXPECT_EQ(f->registration, "N814SX");
+    EXPECT_EQ(f->airplaneId, test::kBbjShip);
+    EXPECT_EQ(f->layoutName, "737-800 BBJ2 VIP");
     EXPECT_EQ(f->origin, "KBFI");
     EXPECT_EQ(f->originName, "Boeing Field");
     EXPECT_EQ(f->destination, "KSAN");
@@ -139,7 +140,7 @@ TEST(Planned, OnlyOneAtATime) {
     std::string error;
     ASSERT_TRUE(createPlannedFlight(db, vipToKsan(db), &error).has_value()) << error;
     NewPlannedFlight other = vipToKsan(db);
-    other.airplaneId = loadFlightAirplane(db, "N738BT")->airplaneId;
+    other.airplaneId = loadFlightAirplane(db, test::k738Ship)->airplaneId;
     other.kind = FlightKind::Passenger;
     EXPECT_FALSE(createPlannedFlight(db, other, &error).has_value());
     EXPECT_EQ(error, "Flight 101 KBFI–KSAN is already planned.");
@@ -189,7 +190,7 @@ TEST(Planned, SurvivesReopening) {
 
 TEST(Planned, PriceInputUsesThePlanOnceImported) {
     db::Database db = test::testAirline();
-    ASSERT_TRUE(db.exec("UPDATE airplane SET fuel_on_board_lb = 3300 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db.exec("UPDATE airplane SET fuel_on_board_lb = 3300 WHERE airplane_id = 1"));
     std::string error;
     const auto id = createPlannedFlight(db, vipToKsan(db), &error);
     ASSERT_TRUE(id.has_value()) << error;
@@ -214,7 +215,7 @@ TEST(Planned, PriceInputUsesThePlanOnceImported) {
 // D-284: the airplane's hourly lease reaches the price input, so the preview has a Lease line.
 TEST(PlannedFlight, PriceInputCarriesHourlyLease) {
     db::Database db = test::testAirline();
-    const auto a = loadFlightAirplane(db, "N738BT");
+    const auto a = loadFlightAirplane(db, test::k738Ship);
     ASSERT_TRUE(a.has_value());
     EXPECT_EQ(a->hourlyLeaseCents, 94'000);
     NewPlannedFlight f;
@@ -269,7 +270,7 @@ void flownTo(db::Database& db, const std::string& logId, const std::string& arri
         " block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb, arrival_parking)"
         " SELECT '" + logId + "', a.airplane_id, '8', 'vip', o.airport_id, d.airport_id, d.airport_id, 0, 4100,"
         " '2026-11-20T10:00:00Z', '2026-11-20T11:00:00Z', '" + in + "', 0, 9000, 8000, " + spot +
-        " FROM airplane a, airport o, airport d WHERE a.registration = 'N814SX' AND o.icao_code = 'KSAN'"
+        " FROM airplane a, airport o, airport d WHERE a.airplane_id = 1 AND o.icao_code = 'KSAN'"
         " AND d.icao_code = '" + arrival + "'"));
 }
 
@@ -357,7 +358,7 @@ void flownWithTaxi(db::Database& db, const std::string& logId, const std::string
         " block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb)"
         " SELECT '" + logId + "', a.airplane_id, '8', 'vip', o.airport_id, d.airport_id, d.airport_id, 0, 4100,"
         " '2026-11-20T09:00:00Z', '" + out + "', '" + in + "', 0, 9000, 8000"
-        " FROM airplane a, airport o, airport d WHERE a.registration = 'N814SX' AND o.icao_code = '" + origin +
+        " FROM airplane a, airport o, airport d WHERE a.airplane_id = 1 AND o.icao_code = '" + origin +
         "' AND d.icao_code = 'KSHT'"));
     ASSERT_TRUE(db.exec("INSERT INTO flight_phase (flight_id, seq, phase, started_at) SELECT flight_id, 0, 'takeoff', '" +
                         takeoff + "' FROM flight WHERE log_flight_id = '" + logId + "'"));
@@ -395,7 +396,7 @@ TEST(Planned, FlownViewUsesTheFlightsFuelOnRecord) {
     db::Database db = test::testAirline();
     flownTo(db, "flown", "KBFI", "2026-11-20T12:00:00Z", "");
     ASSERT_TRUE(db.exec("UPDATE flight SET fuel_on_record_lb = 2100 WHERE log_flight_id = 'flown'"));
-    ASSERT_TRUE(db.exec("UPDATE airplane SET fuel_on_board_lb = 7777 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db.exec("UPDATE airplane SET fuel_on_board_lb = 7777 WHERE airplane_id = 1"));
     EXPECT_EQ(flownFlightView(db, "flown")->fuelOnRecordLb, 2100);
 }
 
@@ -410,7 +411,7 @@ TEST(Planned, FlownViewTaxiTimesExcludeItself) {
 
 TEST(PlannedFlight, UpdateDropsPlanAndAcceptance) {
     db::Database db = test::testAirline();
-    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE airplane_id = 1"));
     std::string error;
     const auto id = createPlannedFlight(db, vipToKsan(db), &error);
     ASSERT_TRUE(id.has_value()) << error;
@@ -458,7 +459,7 @@ TEST(PlannedFlight, NoTargetWithoutAPlan) {
 // The report's badge and the load card need the stored OFP's EXTRA fuel and the screenshot's weights.
 TEST(PlannedFlight, ViewHasExtraFuelAndWeights) {
     db::Database db = test::testAirline();
-    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE registration = 'N814SX'"));
+    ASSERT_TRUE(db.exec("UPDATE airplane SET awaiting_delivery = 0 WHERE airplane_id = 1"));
     std::string error;
     const auto id = createPlannedFlight(db, vipToKsan(db), &error);
     ASSERT_TRUE(id.has_value()) << error;
@@ -471,4 +472,15 @@ TEST(PlannedFlight, ViewHasExtraFuelAndWeights) {
     EXPECT_EQ(v->plan->extraFuelLb, 1000);
     EXPECT_EQ(v->emptyWeightLb, 102187);  // N814SX was leased from a screenshot
     EXPECT_EQ(v->mtowLb, 174700);
+}
+
+TEST(PlannedFlight, LoadsByAirplaneId) {
+    db::Database db = test::testAirline();
+    const auto a = loadFlightAirplane(db, test::k738Ship);
+    ASSERT_TRUE(a);
+    EXPECT_EQ(a->airplaneId, test::k738Ship);
+    EXPECT_EQ(a->layoutName, "737-800 Two-class");
+    EXPECT_FALSE(loadFlightAirplane(db, 99));
+    ASSERT_EQ(returnAirplane(db, test::k738Ship, test::testAirlineConfig().foundedOn), "");
+    EXPECT_FALSE(loadFlightAirplane(db, test::k738Ship));
 }
