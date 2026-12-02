@@ -1,0 +1,248 @@
+# Journeys: rotations in the making (milestones 19a–19c)
+
+Designed with Dave on 2026-12-01 (milestone 19's brainstorm). Supersedes the Journeys part of design.md §16 (D-144,
+D-298, D-303). Mockups: `docs/mockups/m19-journeys.html` (the version Dave approved, v4).
+
+## Intent
+
+A journey and a rotation are **the same object in two states** (Dave, 2026-12-01). A journey is a loop of legs in one
+layout that Dave plans in full and then flies himself, a leg at a time, at full load. Flying it measures everything a
+background flight on that loop will need: block, taxi and airborne times, fuel, distance, and each GSX service on the
+ground. When every leg has been flown the journey is **complete**, and later (the background-flying milestone) it can
+be assigned to inactive ships of its layout as a **rotation**.
+
+Full loads on every leg give **worst-case** times and fuel, so background legs, which roll lighter loads, never run
+late or short (Dave). Journeys also group a series of flights into one trip, like around the world, with a map that
+records it.
+
+## Goals
+
+- **Plan a journey in full:** a name, a layout, a start-and-end airport and the legs in order. Rules: **at least 4
+  legs**, **at least 2,000 nm** in total (great-circle), and the last leg **ends back at the start**. A leg can come
+  back through an airport already visited (KSAN–KSLC–KABQ–KSLC–KSAN is fine).
+- **Connecting legs**, marked when planning: the load stays the same as the previous leg's, and only catering and
+  refuelling happen between them, not deboarding and boarding. For fuel stops (KBOS → CYYR → BIKF → EIDW: the last
+  three are a connecting chain). The first leg can't be connecting.
+- **Fly it a leg at a time** with one ship of the layout, at full load. Days or weeks between legs are fine. It can
+  be **started at any leg's origin**, not only the start airport (Dave): it's a loop, so it carries on round, through
+  the start airport, back to where it began.
+- **Flight numbers** made by BlockTime from a starting number, digits to skip and each leg's direction; fixed, and
+  unique across the airline (below).
+- **Edit** the legs not flown yet, with the same rules.
+- **Pause** and **resume** with any ship of the same layout parked where the journey stopped.
+- **Delete** a journey (Dave): its flights stay; the ship stays parked where it is.
+- **Every leg's measurements** kept and shown, with gaps in the GSX services filled in and marked as estimated.
+- **Screens:** a Journeys sidebar screen (the list), New Journey (also Edit legs), and each journey's page with its
+  legs, a flown leg's summary and a leg-to-come's preview. The Fleet card's **Continue Journey**.
+
+## Non-goals
+
+- Assigning a complete journey as a rotation, background flying, catch-up and the Flight Board (the milestones after).
+  This design records what they will use (below) but builds none of it.
+- Mixed-type journeys (a 737 to Iceland, a 777 onwards). A journey is one layout (Dave). A trip like that is a series
+  of free flights.
+- Extra money: no bonus, no cost to start (Dave: full loads, hours and the slots they unlock are reward enough).
+- Re-measuring a complete journey or averaging several runs of it.
+
+## Anti-goals
+
+- **Changing history.** Flights, their measurements and the ledger are written once. A journey only points at them.
+- **A journey leg that isn't a real flight:** every flown leg is an ordinary settled flight with its money, logbook
+  hours and slots. Nothing about recording or settling changes beyond knowing which leg it was.
+- **Blocking Dave for a GSX hiccup:** a missing service never makes him re-fly a leg.
+
+## Constraints
+
+- The database rules (CLAUDE.md, D-078, D-090): no copied facts, relations as foreign keys, history never updated.
+- One planned flight at a time per airplane (`planned_flight.airplane_id UNIQUE`) stays.
+- The layout owns seats, holds and limits (D-304): full load means the layout's seats and its cargo limit.
+- The MVP is for Dave (D-099): happy path for planning; careful tests for settling and the leg ↔ flight link (money
+  and history, D-174).
+
+## Approaches considered
+
+1. **Journeys store the plan; the measurements stay in the flights** (Dave picked this). `journey` and `journey_leg`
+   hold the plan; a flown leg points at its settled `flight`, whose `flight_phase`, `flight_service`, fuel and times
+   already hold every measurement (D-137). Gaps are worked out when read. Nothing copied.
+2. As 1, plus a frozen measurement row per leg written at completion. Rejected for now: it copies facts the flight rows
+   already hold, and can't be final until the last leg (gaps are filled from the other legs). If background flying
+   ever needs a frozen template, that milestone adds it.
+3. Separate journey and rotation tables, copied at completion. Rejected: against "the same object".
+
+## How it works
+
+### Lifecycle
+
+| State | Means | Ship |
+|---|---|---|
+| **Planned** | No leg flown, no ship | none |
+| **Flying** | A ship is on it | one ship of the layout, **On journey** |
+| **Paused** | At least one leg flown, no ship | none; the journey waits at the next leg's origin |
+| **Complete** | Every leg has its counted flight | none |
+
+The state follows from the data (a ship attached, legs flown); it isn't a stored column.
+
+- **Start** (a planned journey's page): pick an inactive ship of the layout parked at the origin of any leg that
+  isn't connecting (a connecting leg's load comes from its chain's first leg, so a chain is entered at its start).
+  The journey's first leg to fly is that leg; after the last leg it wraps round to leg 1 and goes on until every leg
+  is flown, ending where it began. No planned flight may be pending on the ship. With no ship anywhere suitable, the
+  page says which ships of the layout exist and where they are.
+- **Next leg:** the first unflown leg after the last flown one, wrapping round. Legs are flown in loop order.
+- **On journey:** the ship flies only its journey's next leg. New Flight isn't offered for it; Continue Journey is.
+- **Pause** (the journey's page, between legs, never with a leg planned): the ship goes back to Inactive where it is.
+- **Resume** (a paused journey's page): pick an inactive ship of the layout parked at the next leg's origin.
+- **Complete:** when the last leg settles, the ship is released (Inactive where it parked, which is where the journey
+  began).
+- **Delete** (any state, with a confirmation; not while a leg is planned: cancel that flight first): the journey, its
+  legs and its links to flights go. The flights themselves stay (money, logbook, Flights). The ship becomes Inactive
+  where it's parked; Dave free-flies it on or starts another journey from there.
+
+### Flying a leg
+
+**Continue Journey** (Fleet card, and the journey's page) opens New Flight for that ship with the next leg filled in:
+the destination fixed and **full load**, nothing rolled:
+
+- **Passenger airliners:** every seat of every cabin; belly cargo always on, to the limit: the hold space left after
+  bags, trimmed to max payload (design.md §9 step 5).
+- **Freighters:** cargo to the layout's limit.
+- **Executive (BBJ2):** a VIP flight with every seat (Claude's call: charter earnings don't depend on the load, so
+  only VIP measures anything).
+- **A connecting leg:** the previous leg's load as flown: the same passengers per cabin and the cargo of the previous
+  leg's settled flight. If SimBrief trims cargo on a leg (D-297), that leg flies the trimmed amount and every later
+  leg of the chain carries it.
+- **SimBrief's cuts are accepted on journey legs** (Dave): if SimBrief offloads passengers as well as cargo for its
+  weight limits (a long, takeoff-weight-limited leg), the import takes its passenger count instead of refusing (today
+  only cargo cuts are taken, D-297), shows it on the dispatch report, and later connecting legs of the chain carry
+  the reduced load. The leg's numbers are then the worst case that leg can actually carry. Free flights keep D-297.
+
+Everything after that is today's flow (dispatch, SimBrief, block out, settling). Fares, cargo and costs are priced
+like any flight, per leg on its own distance. When the flight settles, in the same transaction, it's linked to its
+leg.
+
+**A diversion** (the flight parks somewhere other than the leg's destination): the flight settles normally but isn't
+linked to the leg; the leg isn't flown. The journey **pauses** at that leg's origin and the ship goes back to Inactive
+at the diversion airport. Dave flies it (or another ship of the layout) back to the leg's origin as a free flight and
+resumes. (Claude's call: it reuses pausing instead of new rules. Diversions are rare.)
+
+An interrupted flight is already discarded (D-072): nothing to link.
+
+### Flight numbers (Dave, 2026-12-01)
+
+A journey has a **starting flight number** and **last digits to skip** (any of 0–9, none by default). BlockTime numbers
+the legs in order, leg 1 first: each leg gets the lowest number **above the previous leg's** (leg 1: the starting
+number or above) whose last digit isn't skipped and whose parity matches the leg's direction, like the FAA's cruise
+altitude rule (14 CFR 91.159): **odd for a course of 000–179°, even for 180–359°.** The course is the leg's initial
+great-circle course, true (Claude's call: BlockTime has no magnetic variation, and true and magnetic differ only for
+legs pointing almost due north or south).
+
+Example: start 1200, skip 3 and 9, legs east, east, east, east, east, east, south-west, east, east → 1201, 1205, 1207,
+1211, 1215, 1217, 1218, 1221, 1225.
+
+- Numbers can't be typed or changed. They're shown in the New Journey form as soon as a leg is known.
+- **Unique across the airline:** no two journey legs share a number, and no ship's free-flight number (or a free
+  flight's typed number in New Flight) may be a journey leg's. So two flights with one callsign are never in the air at
+  once. Journey leg numbers are **3 or 4 digits, no letters** (Dave): the starting number is 100–9999. A journey that
+  would pass 9999, or would collide with a number already in use, can't be created; the form says which leg and why.
+  Free flights keep D-102's 1–4 digits (Claude's call; not asked).
+- **Editing** renumbers the unflown legs from the last flown leg's number with the same rule; flown legs keep theirs.
+- A deleted journey frees its numbers. Settled flights keep the number they flew with (history).
+
+### Editing
+
+**Edit legs** opens the New Journey form with the flown legs locked. Unflown legs can be changed, added, removed and
+their connecting tick changed; the rules still apply to the whole loop. A leg that's planned (New Flight done, not yet
+flown) is locked too. The layout and the start can't change once a leg is flown.
+
+### Measurements, per leg
+
+From the leg's flight, nothing stored again:
+
+- **Block** (`block_out_at` → `block_in_at`), **taxi out** (`taxi_out` → `takeoff`), **taxi in** (`taxi_in` →
+  `arrived`), **airborne** (`takeoff` → the first `landing`), **fuel used**, **fuel added**, the
+  **great-circle distance**, the **cargo carried**.
+- **Ground services before the leg:** the previous leg's deboarding (after its block in), then this leg's catering,
+  refuelling and boarding (`flight_service`). "Previous" is in loop order (leg 1's is the last leg), whenever each was
+  flown. A **connecting** leg expects only catering and refuelling.
+
+**Filling a missing service** (shown with ESTIMATED):
+
+- **Boarding, deboarding, catering:** the average of the same service on the journey's other legs that have it (same
+  layout, full load, so it's close to the same everywhere).
+- **Refuelling:** a rate: the other legs' fuel added ÷ refuelling minutes, averaged, × this leg's fuel added.
+- **No leg has it:** a fixed fallback per type, in the aircraft file (new `ground_min` values next to the turnaround
+  minutes): **737 family: catering 5, refuelling 5, boarding 10, deboarding 8; 777 family: catering 5, refuelling 8,
+  boarding 20, deboarding 10** (Claude's proposal, rounded up from Dave's flights to 2026-12-01: 737s catering 1–3.5,
+  refuelling 2–4, boarding 5–9, deboarding 2–7 min; 777-300ER at 352–370 passengers catering 4, refuelling 6–7,
+  boarding 18–19, deboarding 5–9 min).
+- A service that ran twice on one leg (a refuel GSX stopped and restarted, or a top-up after a new plan) counts its
+  total time. None of Dave's flights has one so far.
+
+### What rotations will use (recorded here, built later)
+
+- **Ground time between legs:** a normal stop is deboarding + **the longer of catering and refuelling** + boarding
+  (they run at the same time, Dave). A connecting stop is only the longer of catering and refuelling.
+- **A connecting chain's cargo limit** is the lowest cargo any leg of the chain carried: the background flight loads
+  that at the chain's start and carries it through (Dave's KBOS–CYYR–BIKF–EIDW example: 8,000 then 7,000 lb, so
+  7,000 from Boston).
+- **Loads** are rolled at a chain's first leg and carried through its connecting legs.
+- **Curfew** applies only to a chain's first departure; connecting departures go any time, through the night (Dave).
+- D-075's per-leg unlock and averaged leg templates are superseded: a rotation is a complete journey, and its legs'
+  numbers are that journey's.
+
+### Data (approach 1; the plan settles names and migration number)
+
+- **`journey`**: name (unique), layout (FK), start airport (FK), the ship on it (FK, nullable, unique: one journey
+  per ship), the starting flight number and the skipped last digits (a lookup row per skipped digit, or a 10-bit
+  mask: the plan picks), created at.
+- **`journey_leg`**: journey (FK, `ON DELETE CASCADE`), order, destination airport (FK), connecting (0/1, `CHECK`
+  not on the first leg), flight number (`UNIQUE` across all legs; against ships' free-flight numbers it's checked in
+  code with a test, since SQLite can't make one index across two tables).
+  A leg's origin is the previous leg's destination (the journey's start for the first): not stored.
+- **The leg ↔ flight link**: one settled flight per leg, one leg per flight, written in the settle transaction. It
+  goes with its leg when a journey is deleted; the flight (`ON DELETE RESTRICT` from the link) never does. Edit legs
+  leaves flown legs alone (code, with a test).
+- **The planned flight knows its leg** (nullable, unique), so settling and Live know it's a journey leg.
+- Validation of the rules (4 legs, 2,000 nm, a closed loop, a connecting first leg) lives in core with tests; the
+  schema enforces what it can (order unique per journey, connecting not on leg 1).
+
+## Screens (mockup v4)
+
+- **Journeys** (a new sidebar screen, after Fleet): New Journey, then a card per journey: the name, the start-and-end
+  airport badge ("⟲ KBOS Boston"), the layout, a **leg bar** (one segment per leg, width by distance; flown filled,
+  the next striped, a connecting chain fused into one block), "13 of 32 legs · 11,770 of 22,125 nm", where the ship
+  is and the next leg. On the right a mini map of the loop, with the status under it, the same width, centred:
+  FLYING · SHIP 4, COMPLETE · READY FOR ROTATION, PAUSED AT KBOI, PLANNED. Order: flying, paused, planned, complete
+  (Claude's call).
+- **A journey's page:** the name, start badge and status; tiles Legs, Block, Profit; Edit legs; Continue Journey (or
+  Start, Resume, Pause by state). A scrolling **leg list** on the left that opens at the next leg: "Whole journey"
+  first (the loop's map), flown legs before the last few folded into one "show" row, each connecting chain grouped
+  under an amber heading. On the right the selected leg:
+  - **flown:** a mini map of its track coloured by altitude, then times, ground services before it (ESTIMATED marked),
+    money, and "Open in Flights" for the replay and debrief;
+  - **to fly:** the preview, with no map: the load (from the chain's first leg for a connecting one), the estimated
+    block time (distance and cruise speed, D-104), the ground time type, and the money preview at full load.
+- **New Journey / Edit legs:** name, layout, start and end (with the ships of that layout parked there); a row per
+  leg: #, From (the row above's To), To (typed), the airport's name, the distance, Connecting. "Close the loop → KBOS"
+  adds the last leg. A leg into an airport whose longest runway is under the layout's minimum gets a warning, not a
+  block, and so does a leg longer than the type's **range fully loaded** (Dave; a new `max_range_nm` in each aircraft
+  file: 737-800 airliner and BCF 2,900 nm, BBJ2 5,500, 777-300ER 7,350, 777F 4,900, 777-200ER 7,000). A
+  Starting flight no. and Skip last digits field sit above the rows, and each row shows its flight number. The footer: legs and nm, then one rule per line (✓ / ✕),
+  smaller text; Create disabled until all pass.
+- **Fleet:** an On journey ship's card has the journey border and ribbon (`Theme.journey`, already there) and
+  Continue Journey as its main button.
+
+## Left to the builder
+
+Table and column names, the migration, the models' shapes, the exact fold rule for flown legs, the mini maps'
+rendering (the SummaryMap's), how Live shows that a flight is a journey leg (a line in the header is enough).
+
+## Milestones
+
+- **19a — Foundation:** the migration and the core (rules, states, start/pause/resume, full and connecting loads,
+  the settle link, diversions, measurements and gap filling) with tests; `AirlineSession` calls; Continue Journey on
+  the Fleet card; a bare Journeys sidebar entry and empty page so the screens have a home.
+- **19b — The Journeys list and New Journey / Edit legs.**
+- **19c — A journey's page.**
+
+One after another, each in its own session (D-121), on `main` (D-038): 19b and 19c share the build, the app's
+wiring and the test run, so running them in parallel would need worktrees (Dave, 2026-12-01).

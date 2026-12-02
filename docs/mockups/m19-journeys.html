@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Journeys mockups v4</title>
+<style>
+:root{--bg:#0E1116;--surface:#161B22;--raised:#1C222B;--border:#262D37;--text:#E6EAF0;--text2:#8B95A3;--muted:#5B6573;--accent:#3B82F6;--good:#22C55E;--warn:#F59E0B;--bad:#EF4444;--journey:#A78BFA;--rotation:#2DD4BF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;padding:28px 36px 80px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:20px;margin:44px 0 4px}
+.sub{color:var(--text2);margin:0 0 18px;font-size:14px;max-width:1150px;line-height:1.5}
+.screen{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:20px;display:flex}
+.side{width:150px;flex:none;border-right:1px solid var(--border);margin:-20px 20px -20px -20px;padding:20px 0;color:var(--text2);font-size:14px}
+.side div{padding:9px 18px}.side .on{color:var(--text);border-left:3px solid var(--accent);background:var(--raised)}
+.main{flex:1;min-width:0}
+.ptitle{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.ptitle b{font-size:20px}
+.btn{background:var(--accent);color:#fff;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;display:inline-block;white-space:nowrap}
+.btn.off{background:#24324d;color:#8ea2c4}
+.btn2{border:1px solid var(--border);color:var(--text);border-radius:8px;padding:7px 13px;font-size:13px;display:inline-block;white-space:nowrap}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px;display:flex;gap:16px;align-items:stretch}
+.card.j{border-left:3px solid var(--journey)}.card.r{border-left:3px solid var(--rotation)}.card.p{border-left:3px solid var(--warn)}
+.cbody{flex:1;min-width:0}
+.row{display:flex;align-items:center;gap:12px}
+.name{font-size:17px;font-weight:600}.meta{color:var(--text2);font-size:13px}
+.mono{font-family:Consolas,monospace}
+.home{font-family:Consolas,monospace;font-size:13px;color:var(--text);background:var(--raised);border:1px solid var(--border);border-radius:6px;padding:2px 8px;white-space:nowrap}
+.home small{color:var(--text2);font-family:"Segoe UI";font-size:12px}
+.pill{font-size:11px;font-weight:700;letter-spacing:.06em;border-radius:6px;padding:3px 8px;text-transform:uppercase;white-space:nowrap}
+.p-fly{background:#241d3d;color:var(--journey)}.p-done{background:#0f2a28;color:var(--rotation)}.p-pause{background:#2A2112;color:var(--warn)}
+.segbar{display:flex;height:12px;margin:12px 0 6px}
+.sg{height:100%;background:#2a313c;border-radius:2px;margin-right:3px}
+.sg.c{margin-right:0;border-radius:0}
+.sg.f{background:var(--journey)}.sg.n{background:repeating-linear-gradient(45deg,var(--journey) 0 4px,#3a2f63 4px 8px)}.sg.done{background:var(--rotation)}
+.tcol{width:230px;flex:none;display:flex;flex-direction:column;gap:8px}.tcol .pill{display:block;text-align:center;padding:5px 8px}
+.thumb{width:230px;flex:1;min-height:90px;border-radius:8px;background:#0a0d11;overflow:hidden}.thumb svg{display:block;width:100%;height:100%}
+.dhead{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:16px}
+.stats{display:flex;gap:10px;align-items:center}
+.st{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 14px;min-width:92px}
+.st .v{font-size:20px;font-weight:600}.st .k{color:var(--text2);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.money{color:var(--good)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:10px}
+.split{display:flex;gap:16px}
+.list{width:330px;flex:none;max-height:560px;overflow-y:auto}
+.leg{display:grid;grid-template-columns:24px 1fr auto;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);font-size:13px}
+.leg .n{color:var(--muted);font-family:Consolas,monospace;font-size:12px}
+.leg .rt{font-family:Consolas,monospace;font-size:14px}.leg.todo .rt{color:var(--text2)}
+.leg.next{background:#1d1830;border-left:3px solid var(--journey)}.leg.sel{background:var(--raised);border-left:3px solid var(--accent)}
+.chain{border-left:2px solid var(--warn);margin-left:8px}
+.chainh{padding:6px 12px;font-size:11px;color:var(--warn);letter-spacing:.06em;border-bottom:1px solid var(--border)}
+.ctag{font-size:10px;font-weight:700;color:var(--warn);border:1px solid #5a4210;border-radius:4px;padding:1px 5px;margin-left:6px}
+.r2{color:var(--text2);text-align:right;font-size:12px}
+.collapsed{padding:9px 12px;color:var(--text2);font-size:12px;border-bottom:1px solid var(--border);background:#12161c}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 20px;font-size:13px;margin-top:12px}.kv .k{color:var(--text2)}
+.est{color:var(--warn);font-size:11px;margin-left:6px}
+.note{color:var(--text2);font-size:12px;margin-top:10px;font-style:italic}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:12px}
+.sec{font-size:11px;color:var(--text2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+/* form */
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text2)}
+.inp{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:14px;min-width:120px}
+.inp.code{font-family:Consolas,monospace;width:84px;min-width:0;text-transform:uppercase}
+.frow{display:grid;grid-template-columns:30px 70px 22px 96px 1fr 90px 120px 28px;gap:8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--border);font-size:13px}
+.frow.h{color:var(--text2);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.frow .from{font-family:Consolas,monospace;color:var(--text2)}
+.chk{display:flex;align-items:center;gap:6px;color:var(--text2)}.box{width:16px;height:16px;border:1px solid var(--muted);border-radius:4px;display:inline-block}.box.on{background:var(--warn);border-color:var(--warn)}
+.x{color:var(--muted);text-align:center}
+.warnl{color:var(--warn);font-size:12px}
+.foot{display:flex;justify-content:space-between;align-items:center;padding:12px;gap:16px}
+.check{font-size:12px;line-height:1.6;display:flex;flex-direction:column}.ok{color:var(--good)}.no{color:var(--bad)}
+</style></head><body>
+
+<h1>Journeys: v4</h1>
+<p class="sub">v4: each card's status sits under its mini map, the same width and centred; the New Journey checklist has one rule per line in smaller text.</p>
+
+<h2>1 · The Journeys list</h2>
+<div class="screen"><div class="side"><div>Live</div><div>Flights</div><div>Fleet</div><div class="on">Journeys</div><div>Money</div></div>
+<div class="main"><div class="ptitle"><b>Journeys</b><span class="btn">New Journey</span></div>
+<div class="card j"><div class="cbody">
+ <div class="row"><span class="name">Around the World</span><span class="home">⟲ KBOS <small>Boston</small></span><span class="meta" style="margin-left:auto">737-800 Premium</span></div>
+ <div class="segbar" id="barA"></div>
+ <div class="row meta"><span><b style="color:var(--text)">13 of 32 legs</b> · <span id="nmA"></span></span><span style="margin-left:auto">At <span class="mono">RCTP</span> Taipei · next <span class="mono">RCTP → RJTT</span></span></div>
+</div><div class="tcol"><div class="thumb"><svg id="thumbA" viewBox="0 0 640 260"></svg></div><span class="pill p-fly">Flying · Ship 4</span></div></div>
+<div class="card r"><div class="cbody">
+ <div class="row"><span class="name">West Coast</span><span class="home">⟲ KSAN <small>San Diego</small></span><span class="meta" style="margin-left:auto">737-800 Economy</span></div>
+ <div class="segbar" id="barW"></div>
+ <div class="row meta"><span><b style="color:var(--text)">5 of 5 legs</b> · 2,140 nm · 8:55 block</span><span style="margin-left:auto">KSAN · KSLC · KPDX · KOAK · KLAS</span></div>
+</div><div class="tcol"><div class="thumb"><svg viewBox="0 0 640 260"><path d="M330 230 Q360 160 400 120 Q300 60 210 40 Q170 110 160 150 Q260 200 330 230" stroke="#2DD4BF" stroke-width="5" fill="none"/></svg></div><span class="pill p-done">Complete · ready for rotation</span></div></div>
+<div class="card p"><div class="cbody">
+ <div class="row"><span class="name">Rockies</span><span class="home">⟲ KDEN <small>Denver</small></span><span class="meta" style="margin-left:auto">737-800 Premium</span></div>
+ <div class="segbar" id="barR"></div>
+ <div class="row meta"><span><b style="color:var(--text)">2 of 4 legs</b> · 2,060 nm</span><span style="margin-left:auto">Any 737-800 Premium at KBOI can resume it</span></div>
+</div><div class="tcol"><div class="thumb"><svg viewBox="0 0 640 260"><path d="M420 180 Q360 130 300 110 Q240 100 220 90" stroke="#A78BFA" stroke-width="5" fill="none"/><path d="M220 90 Q300 60 360 70 Q420 120 420 180" stroke="#8B95A3" stroke-width="4" stroke-dasharray="2 10" stroke-linecap="round" fill="none"/></svg></div><span class="pill p-pause">Paused at KBOI</span></div></div>
+</div></div>
+
+<h2>2 · A journey's page, flown leg selected</h2>
+<p class="sub">Leg 12 (Singapore → Hong Kong) is selected. Its panel starts with the mini map of the flown track, then the
+summary: times, ground services with the estimated one marked, and money. A leg still to fly shows the preview as in v2,
+without a map.</p>
+<div class="screen"><div class="side"><div>Live</div><div>Flights</div><div>Fleet</div><div class="on">Journeys</div><div>Money</div></div>
+<div class="main">
+<div class="dhead"><div><div class="meta">‹ Journeys</div><b style="font-size:22px">Around the World</b> <span class="home">⟲ KBOS</span> <span class="pill p-fly">Flying · Ship 4</span><div class="meta">737-800 Premium · 160 seats, always full</div></div>
+<div class="stats"><div class="st"><div class="v">13 / 32</div><div class="k">Legs</div></div><div class="st"><div class="v">27:40</div><div class="k">Block</div></div><div class="st"><div class="v money">$214k</div><div class="k">Profit</div></div><span class="btn2">Edit legs</span><span class="btn">Continue Journey</span></div></div>
+<div class="split"><div class="panel list" id="listA"></div>
+<div class="panel" style="flex:1;padding:18px">
+ <svg viewBox="0 0 640 170" style="display:block;width:100%;background:#0a0d11;border-radius:8px;margin-bottom:14px">
+  <path d="M190 150 C 230 120, 270 90, 300 75 S 380 40, 440 30" stroke="#22C55E" stroke-width="3" fill="none"/>
+  <path d="M440 30 C 455 26, 462 24, 470 22" stroke="#F59E0B" stroke-width="3" fill="none"/>
+  <path d="M175 158 L190 150" stroke="#F59E0B" stroke-width="3"/>
+  <g fill="#E6EAF0" font-family="Consolas" font-size="14"><circle cx="175" cy="158" r="5"/><text x="120" y="150">WSSS</text><circle cx="470" cy="22" r="5"/><text x="482" y="27">VHHH</text></g>
+  <text x="560" y="160" fill="#5B6573" font-size="11" font-family="Segoe UI">track by altitude</text></svg>
+ <div class="meta">LEG 12 OF 32 · FLOWN 26 NOV · FLIGHT 4</div>
+ <h3 style="margin:2px 0">Singapore → Hong Kong</h3><div class="meta mono">WSSS → VHHH · 1,390 nm · FL370 · Gate 23 → Gate N12</div>
+ <div class="cols">
+  <div><div class="sec">Times</div><div class="kv" style="margin-top:4px">
+   <span class="k">Block</span><span>3:26</span><span class="k">Taxi out / in</span><span>14 / 9 min</span><span class="k">Airborne</span><span>3:03</span><span class="k">Fuel used</span><span>15,840 lb</span></div>
+   <div class="sec" style="margin-top:14px">Ground before it</div><div class="kv" style="margin-top:4px">
+   <span class="k">Deboarding (leg 11)</span><span>17 min</span><span class="k">Catering</span><span>21 min<span class="est">ESTIMATED</span></span><span class="k">Refuelling</span><span>24 min</span><span class="k">Boarding</span><span>26 min</span></div></div>
+  <div><div class="sec">Money</div><div class="kv" style="margin-top:4px">
+   <span class="k">Fares (160 seats)</span><span class="money">$32,780</span><span class="k">Cargo 7,400 lb</span><span class="money">$4,100</span><span class="k">Fuel</span><span>−$8,705</span><span class="k">Crew, fees, lease</span><span>−$13,140</span><span class="k"><b>Profit</b></span><span class="money"><b>$15,035</b></span></div>
+   <div class="note" style="margin-top:14px">Open in Flights › (the full summary, replay and debrief)</div></div>
+ </div></div></div></div></div>
+
+<h2>3 · New Journey</h2>
+<p class="sub">Pick the layout and the start, then type one code per leg; each row's From is the row above's To. "Close the
+loop" adds the leg back to the start. Connecting is ticked per leg (not on the first). The footer checks the rules; Create
+is disabled until they pass. Shown part-way: 5 legs typed, loop not closed yet.</p>
+<div class="screen"><div class="side"><div>Live</div><div>Flights</div><div>Fleet</div><div class="on">Journeys</div><div>Money</div></div>
+<div class="main">
+<div class="ptitle"><b>New Journey</b><span class="btn2">Cancel</span></div>
+<div class="row" style="gap:16px;margin-bottom:14px;align-items:flex-end">
+ <div class="field">Name<div class="inp" style="width:240px">Around the World</div></div>
+ <div class="field">Layout<div class="inp" style="width:220px">737-800 Premium ▾</div></div>
+ <div class="field">Start and end<div class="inp code">KBOS</div></div>
+ <div class="meta" style="padding-bottom:9px">Boston Logan · Ships 4 and 6 parked here</div>
+</div>
+<div class="panel">
+ <div class="frow h"><span>#</span><span>From</span><span></span><span>To</span><span>Airport</span><span>Distance</span><span>Connecting</span><span></span></div>
+ <div class="frow"><span class="mono">1</span><span class="from">KBOS</span><span>→</span><div class="inp code">CYYR</div><span>Goose Bay</span><span>790 nm</span><span class="chk" style="opacity:.35"><span class="box"></span></span><span class="x">✕</span></div>
+ <div class="frow"><span class="mono">2</span><span class="from">CYYR</span><span>→</span><div class="inp code">BIKF</div><span>Keflavík</span><span>1,180 nm</span><span class="chk"><span class="box on"></span>yes</span><span class="x">✕</span></div>
+ <div class="frow"><span class="mono">3</span><span class="from">BIKF</span><span>→</span><div class="inp code">EIDW</div><span>Dublin</span><span>770 nm</span><span class="chk"><span class="box on"></span>yes</span><span class="x">✕</span></div>
+ <div class="frow"><span class="mono">4</span><span class="from">EIDW</span><span>→</span><div class="inp code">LFPG</div><span>Paris Charles de Gaulle</span><span>420 nm</span><span class="chk"><span class="box"></span></span><span class="x">✕</span></div>
+ <div class="frow"><span class="mono">5</span><span class="from">LFPG</span><span>→</span><div class="inp code">OMDB</div><span>Dubai <span class="warnl">· 2,840 nm, past the layout's range</span></span><span>2,840 nm</span><span class="chk"><span class="box"></span></span><span class="x">✕</span></div>
+ <div class="frow"><span class="mono">6</span><span class="from">OMDB</span><span>→</span><div class="inp code" style="color:var(--muted)">····</div><span class="meta">next airport</span><span></span><span></span><span></span></div>
+ <div class="foot">
+  <div><span class="btn2">Close the loop → KBOS</span></div>
+  <div class="check"><span style="color:var(--text)">5 legs · 6,000 nm</span><span class="ok">✓ 4 legs or more</span><span class="ok">✓ 2,000 nm or more</span><span class="no">✕ Ends back at KBOS</span></div>
+  <span class="btn off">Create Journey</span>
+ </div>
+</div>
+<div class="note">Edit legs (on a journey's page) opens this same form with the flown legs locked.</div>
+</div></div>
+
+<script>
+const AP={KBOS:[42.36,-71.01],CYYR:[53.32,-60.42],BIKF:[63.98,-22.61],EIDW:[53.42,-6.27],LFPG:[49.01,2.55],LIRF:[41.80,12.25],LGAV:[37.94,23.94],HECA:[30.12,31.41],OMDB:[25.25,55.36],VIDP:[28.57,77.10],VTBS:[13.69,100.75],WSSS:[1.36,103.99],VHHH:[22.31,113.91],RCTP:[25.08,121.23],RJTT:[35.55,139.78],RJCC:[42.78,141.69],UHPP:[53.17,158.45],PASY:[52.71,174.11],PANC:[61.17,-149.99],CYVR:[49.19,-123.18],KSEA:[47.45,-122.31],KSFO:[37.62,-122.38],KLAX:[33.94,-118.41],KPHX:[33.43,-112.01],KDEN:[39.86,-104.67],KDFW:[32.90,-97.04],KMSY:[29.99,-90.26],KATL:[33.64,-84.43],KMIA:[25.79,-80.29],KCLT:[35.21,-80.94],KDCA:[38.85,-77.04],KJFK:[40.64,-73.78]};
+const R=["KBOS","CYYR","BIKF","EIDW","LFPG","LIRF","LGAV","HECA","OMDB","VIDP","VTBS","WSSS","VHHH","RCTP","RJTT","RJCC","UHPP","PASY","PANC","CYVR","KSEA","KSFO","KLAX","KPHX","KDEN","KDFW","KMSY","KATL","KMIA","KCLT","KDCA","KJFK","KBOS"];
+const CONN=new Set([2,3,17,18]),FLOWN=13,NEXT=14,SEL=12;
+function nm(a,b){const r=Math.PI/180,[la1,lo1]=AP[a],[la2,lo2]=AP[b];const d=Math.sin((la2-la1)*r/2)**2+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin((lo2-lo1)*r/2)**2;return Math.round(3440*2*Math.asin(Math.sqrt(d)))}
+const legs=[];for(let i=0;i<32;i++){const d=nm(R[i],R[i+1]);legs.push({n:i+1,o:R[i],d:R[i+1],nm:d,conn:CONN.has(i+1),flown:i+1<=FLOWN,blk:Math.round(25+d/7.3)})}
+const fmt=m=>Math.floor(m/60)+":"+String(m%60).padStart(2,"0");
+const total=legs.reduce((s,l)=>s+l.nm,0),flownNm=legs.filter(l=>l.flown).reduce((s,l)=>s+l.nm,0);
+document.getElementById("nmA").textContent=flownNm.toLocaleString()+" of "+total.toLocaleString()+" nm";
+function bar(el,ls,cls){ls.forEach((l,i)=>{const s=document.createElement("div");s.className="sg "+(cls?cls(l):(l.flown?"f":l.n===NEXT?"n":""));if(ls[i+1]&&ls[i+1].conn)s.classList.add("c");s.style.flex=l.nm;el.appendChild(s)})}
+bar(document.getElementById("barA"),legs);
+bar(document.getElementById("barW"),[400,520,470,360,230].map((nm,i)=>({n:i+1,nm})),()=>"done");
+bar(document.getElementById("barR"),[{n:1,nm:340,flown:1},{n:2,nm:250,flown:1},{n:3,nm:300},{n:4,nm:480}],l=>l.flown?"f":l.n===3?"n":"");
+function proj(c,w,h){let [la,lo]=AP[c];if(lo<-40)lo+=360;return[(lo+40)/360*w*0.93+w*0.035,(75-la)/85*h]}
+(function(){const svg=document.getElementById("thumbA"),w=640,h=260,sw=4;let g="";legs.forEach(l=>{const[x1,y1]=proj(l.o,w,h),[x2,y2]=proj(l.d,w,h),mx=(x1+x2)/2,my=(y1+y2)/2-Math.abs(x2-x1)*0.08;const st=l.flown?`stroke="#A78BFA" stroke-width="${sw}"`:`stroke="#8B95A3" stroke-width="${sw*0.7}" stroke-dasharray="2 ${sw*2.5}" stroke-linecap="round"`;g+=`<path d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}" fill="none" ${st}/>`});
+const[hx,hy]=proj("KBOS",w,h);g+=`<circle cx="${hx}" cy="${hy}" r="9" fill="none" stroke="#E6EAF0" stroke-width="3"/>`;const[cx,cy]=proj("RCTP",w,h);g+=`<circle cx="${cx}" cy="${cy}" r="9" fill="#A78BFA" stroke="#fff" stroke-width="2"/>`;svg.innerHTML=g})();
+function legRow(l){const cls=l.flown?"":"todo";const nx=l.n===NEXT?" next":"";const s=l.n===SEL?" sel":"";return `<div class="leg ${cls}${nx}${s}"><span class="n">${l.n}</span><div><span class="rt">${l.o} → ${l.d}</span>${l.conn?'<span class="ctag">CONN</span>':''}<div class="meta">${l.flown?"Flown · "+fmt(l.blk):l.n===NEXT?"Next · ~"+fmt(l.blk):"~"+fmt(l.blk)} · ${l.nm.toLocaleString()} nm</div></div><div class="r2 ${l.flown?'money':''}">${l.flown?"+$"+(8+l.n%7)+"."+(l.n%10)+"k":""}</div></div>`}
+let h=`<div class="leg" style="color:var(--text2)"><span class="n">◎</span><div>Whole journey</div><div class="r2">map ›</div></div><div class="collapsed">▸ Legs 1–10 flown (incl. Boston → Dublin via Goose Bay, Keflavík) · show</div>`;
+let i=10;while(i<32){const l=legs[i];if(!l.conn&&legs[i+1]&&legs[i+1].conn){let j=i+1;while(legs[j]&&legs[j].conn)j++;h+=`<div class="chainh">CONNECTING · ${l.o} → ${legs[j-1].d} via ${legs.slice(i+1,j).map(x=>x.o).join(", ")}</div><div class="chain">`+legs.slice(i,j).map(legRow).join("")+`</div>`;i=j}else{h+=legRow(l);i++}}
+document.getElementById("listA").innerHTML=h;
+</script>
+</body></html>

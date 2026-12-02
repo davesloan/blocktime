@@ -300,10 +300,15 @@ its own plan in `docs/plans/` first.
    its saved configuration; airplanes named "Ship N (layout)" by their id; no registrations or tail numbers; the
    layout owns seats, holds, weights and limits; 737-800 Premium and Economy; the 737-600 removed. **Done** (0.25.0,
    2026-12-01).
-9. **Milestone 19 — Journeys** (design.md §16), without the Flight Board. Planned in full before the first leg, then
-   flown a leg at a time, with the remaining legs editable (D-303, superseding D-298's legs added as you go); mainly a
-   template for rotations and a way to group flights (around the world). On their own screen (D-298); whether they
-   must be loops and the rest is for its brainstorm.
+9. **Milestone 19 — Journeys** (`docs/journeys.md`, D-307, D-308), without the Flight Board. A journey is a rotation in
+   the making: a loop in one layout, planned in full, flown by Dave at full load so every leg is measured, then
+   (later) assignable as a rotation. Connecting legs for fuel stops, generated flight numbers. Three milestones, one
+   after another, each in its own session:
+   - **19a — Foundation:** migration 19, the rules and numbers, start/pause/resume/delete, Continue Journey, SimBrief's
+     passenger cuts, settling's link, measurements, an empty Journeys page (plan
+     `docs/plans/2026-12-01-milestone-19a-journeys-foundation.md`, D-309).
+   - **19b — The Journeys list, New Journey and Edit legs.**
+   - **19c — A journey's page.**
 10. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
    settings screen and the MCP server for Claude (D-186), timing open.
 

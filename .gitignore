@@ -431,3 +431,6 @@ FodyWeavers.xsd
 # Claude Code local settings; the project's skills are shared (D-280)
 /.claude/*
 !/.claude/skills/
+
+# Brainstorm mockup companion
+.superpowers/

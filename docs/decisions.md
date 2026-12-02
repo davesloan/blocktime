@@ -1017,7 +1017,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-075 — Rotations are unlocked by flying their legs
 - Date: 2026-11-22
-- Status: Accepted (fuel scaling confirmed by Dave, 2026-11-22)
+- Status: Superseded by D-307 (a rotation is a complete journey; its legs' numbers are that journey's). Was: Accepted (fuel scaling confirmed by Dave, 2026-11-22)
 - Decided by: Dave (rule, family), Claude (template details)
 - Area: design
 - Decision: A rotation can be assigned for background flying only after Dave has flown every leg in it, in that
@@ -2141,7 +2141,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-144 — Flight Board and Journeys, after the MVP
 - Date: 2026-11-24
-- Status: Accepted (marked parts approved by Dave on 2026-11-28); the journeys' planning form and one-way legs superseded by D-298
+- Status: Accepted (marked parts approved by Dave on 2026-11-28); the journeys' planning form and one-way legs superseded by D-298; the rest of its Journeys part superseded by D-307 (the Flight Board part stands)
 - Decided by: Dave + Claude
 - Area: design
 - Decision:
@@ -4982,7 +4982,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-298 — Journeys are loops built as you go, on their own screen
 - Date: 2026-11-30
-- Status: Accepted (Dave's answers while milestone 19's scope was asked about); "legs added as he goes" superseded by D-303
+- Status: Superseded by D-307 (loops kept; legs planned up front, D-303)
 - Decided by: Dave
 - Area: design
 - Decision: For milestone 19 (Journeys):
@@ -5106,7 +5106,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-303 — Journeys are planned in full, then flown; the remaining legs can be edited
 - Date: 2026-12-01
-- Status: Accepted (the rest waits for milestone 19's brainstorm)
+- Status: Accepted; completed by D-307 (milestone 19's brainstorm)
 - Decided by: Dave
 - Area: design
 - Decision: A journey is planned in full before its first leg, then flown a leg at a time. Its remaining legs can be
@@ -5168,3 +5168,64 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: one place for a fact (D-078); the rest is what D-304 and D-305 leave for the screens.
 - Alternatives considered: keeping `aircraft_type_id` on the airplane with a CHECK trigger matching it to the layout's;
   keeping the reread picker for layouts of the same seats.
+
+## D-307 — Journeys are rotations in the making (milestone 19's design)
+- Date: 2026-12-01
+- Status: Accepted
+- Decided by: Dave
+- Area: design, data
+- Decision: `docs/journeys.md`. A journey and a rotation are one object in two states. A journey is a loop in one
+  **layout** (at least 4 legs and 2,000 nm, ending back at its start), planned in full, flown by Dave a leg at a time at
+  **full load** so every measurement is worst case; when every leg is flown it's complete and later becomes assignable
+  as a rotation. Measurements stay in the flights (approach A: no copied rows). A leg missing a GSX service still
+  counts; the gap is filled from the journey's other legs (refuelling as a rate) or a per-type fallback, marked
+  estimated. **Connecting legs** (fuel stops) keep the previous leg's load and only cater and refuel between them; their
+  cargo limit for a rotation is the chain's lowest; the curfew applies only to a chain's first departure; they're priced
+  like any flight. SimBrief's passenger and cargo cuts are accepted on journey legs. Rotation ground time: deboarding +
+  the longer of catering and refuelling + boarding. Pausing and resuming with any ship of the layout; start at any
+  non-connecting leg's origin; delete keeps the flights and leaves the ship parked. **Flight numbers** generated from a
+  starting number (3–4 digits) and skipped last digits, odd for courses 000–179° and even for 180–359° (FAA 91.159),
+  fixed, unique across the airline (free flights can't use them). A range per type for the form's warning (737-800 and
+  BCF 2,900 nm, BBJ2 5,500, 777-200ER 7,000, 777-300ER 7,350, 777F 4,900). No extra money. Screens per mockup
+  `docs/mockups/m19-journeys.html` (v4). Three milestones, one after another: 19a foundation, 19b the list and New
+  Journey, 19c a journey's page.
+- Why: Dave: a rotation built from a journey flown in full has real, worst-case times and fuel for its background
+  legs; connecting legs let narrowbodies cross oceans; unique numbers so two flights never share a callsign in the air.
+- Alternatives considered: journeys and rotations as separate things (D-075's per-leg unlock, D-144); a frozen
+  measurement row per leg; separate journey and rotation tables; mixed-type journeys; re-flying a leg with a missing
+  GSX service; through fares for connecting legs; journeys by type rather than layout; 19b and 19c in parallel
+  worktrees.
+
+## D-308 — Claude's calls in the Journeys design
+- Date: 2026-12-01
+- Status: Accepted (approved by Dave, 2026-12-01), except the GSX fallback minutes: Proposed
+- Decided by: Claude
+- Area: design, data
+- Decision: A diverted leg isn't counted: the journey pauses at the leg's origin, the ship stays at the diversion
+  airport. A connecting chain is entered at its first leg. No deleting a journey while a leg is planned. BBJ2 journey
+  legs are VIP flights with every seat. Flight numbers use the leg's initial great-circle course, true. Free flights
+  keep D-102's 1–4 digits. A service run twice on one leg counts its total time. List order: flying, paused,
+  planned, complete; Journeys after Fleet in the sidebar. GSX fallback minutes (737: catering 5, refuelling 5,
+  boarding 10, deboarding 8; 777: 5, 8, 20, 10), rounded up from Dave's flights to 2026-12-01.
+- Why: the simplest rule that keeps measurements honest; diversions are rare, so pausing is reused instead of new rules.
+- Alternatives considered: a recovery flight that counts; magnetic course; the first fallback minutes (15–40), which
+  were far longer than Dave's GSX times.
+
+## D-309 — Milestone 19a's plan: link tables, derived next leg, economy trimmed first
+- Date: 2026-12-01
+- Status: Proposed
+- Decided by: Claude
+- Area: data, app
+- Decision: Plan `docs/plans/2026-12-01-milestone-19a-journeys-foundation.md`. Migration 19 adds tables and changes
+  none: `journey`, `journey_skipped_digit` (a row per skipped digit rather than a list or a bit mask),
+  `journey_leg` (flight numbers TEXT like every other flight number, `UNIQUE`), `journey_leg_flight` (the leg ↔
+  flight link) and `planned_flight_journey_leg` (a planned flight's leg). A journey's state and next leg are derived:
+  with nothing flown, the first non-connecting leg whose origin is the ship's location; after that, the first unflown
+  leg after the most recently flown one, wrapping. When SimBrief cuts a journey leg's passengers, economy loses seats
+  first, then business, then first. A ship on a journey can't be returned until the journey is paused. 19a ends with an
+  empty Journeys page in the sidebar and a demo journey.
+- Why: link tables keep `flight` and `planned_flight` as they are (no rebuild, no nullable columns on history); a
+  derived next leg can't disagree with the flights; premium passengers pay most, so they're the last off.
+- Alternatives considered: `flight.journey_leg_id` and `planned_flight.journey_leg_id` columns; a stored next-leg
+  pointer; a 10-bit mask for skipped digits; trimming every cabin in proportion.
+

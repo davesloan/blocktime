@@ -670,9 +670,9 @@ Clicking a flight takes it over (section 7, "Taking over legs"):
 BlockTime knows the flight belongs to a rotation: after an At Gate Turnaround it queues the rotation's next leg for
 Dave. "Done for now" hands the plane back to its rotation from where it's parked.
 
-> **Changed by D-298 (2026-11-30), ahead of milestone 19's brainstorm:** a journey is a **loop**, complete when it
-> returns to its first origin, and its legs are added as Dave goes, not planned up front, so the planning form below
-> goes. Journeys get their own sidebar screen. The rest of this section stands until the brainstorm.
+> **Superseded for Journeys by `docs/journeys.md` (D-307, 2026-12-01).** A journey is a rotation in the making: a
+> loop in one layout, planned in full, flown at full load, complete when every leg is flown. The Journeys text below
+> is kept for history only; the Flight Board part above stands.
 
 **Journeys.** A one-way sequence of legs that only Dave flies (an around-the-world trip in a BBJ2, say), with an end.
 Unlike a rotation it isn't flown in the background, so the unlock rule (D-075) and the curfew don't apply. Its legs

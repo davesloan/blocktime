@@ -22,6 +22,34 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-01 — Milestone 19 designed (Journeys); 19a planned
+
+**Done:**
+- Milestone 19's brainstorm with Dave: `docs/journeys.md` (D-307, Dave; D-308, Claude's calls, approved except the GSX
+  fallback minutes). A journey and a rotation are one object: a loop in one layout (4+ legs, 2,000+ nm), planned in
+  full, flown at full load so every leg is measured worst case, complete when every leg is flown, later assignable as
+  a rotation. Connecting legs (fuel stops) carry the load; SimBrief's passenger and cargo cuts accepted; generated
+  flight numbers (odd east, even west, FAA 91.159; skipped last digits; unique across the airline); start at any
+  leg; pause, resume with any ship of the layout, delete. Supersedes D-075 and the Journeys part of D-144 and D-298.
+- Mockups with Dave (v1–v4); v4 approved: `docs/mockups/m19-journeys.html`.
+- A fresh reviewer read the design; its three questions went to Dave (passenger cuts, delete, flight numbers).
+- Split into 19a (foundation), 19b (list and New Journey), 19c (a journey's page), one after another (Dave).
+- The plan: `docs/plans/2026-12-01-milestone-19a-journeys-foundation.md` (9 tasks, migration 19, version 0.26.0),
+  with its own calls in D-309 (Proposed).
+- `.superpowers/` (the mockup companion's files) added to `.gitignore`.
+
+**For comparison** (Dave's GSX times so far, from the database): 737s catering 1–3.5 min, refuelling 2–4, boarding
+5–9, deboarding 2–7; 777-300ER at 352–370 passengers catering 4, refuelling 6–7, boarding 18–19, deboarding 5–9. No
+flight has two runs of one service.
+
+**Waiting on Dave:**
+- The GSX fallback minutes (D-308, Proposed): 737 family catering 5, refuelling 5, boarding 10, deboarding 8; 777
+  family 5, 8, 20, 10.
+- D-309 (the plan's calls): link tables instead of new columns, a derived next leg, economy trimmed first when
+  SimBrief cuts passengers, no returning a ship on a journey.
+
+**Next step:** a new session (D-121) builds 19a from the plan.
+
 ## 2026-12-01 — Milestone 18c built: ships (0.25.0)
 
 **Done:**
