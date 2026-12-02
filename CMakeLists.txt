@@ -8,7 +8,7 @@ cmake_minimum_required(VERSION 3.25)
 # SimConnect itself is still linked statically, so no SimConnect.dll ships; the VC++ runtime comes with MSFS.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 
-project(blocktime VERSION 0.25.0 LANGUAGES CXX)
+project(blocktime VERSION 0.26.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -90,6 +90,7 @@ add_library(blocktime-core STATIC
   src/flight_settlement.cpp
   src/flight_stages.cpp
   src/flight_tracker.cpp
+  src/demo_journeys.cpp
   src/geo.cpp
   src/journey_measure.cpp
   src/journey_rules.cpp
@@ -334,6 +335,7 @@ set(BLOCKTIME_QML_FILES
   qml/ScreenshotDrop.qml
   qml/AirplaneGlyph.qml
   qml/HoldBar.qml
+  qml/JourneysPage.qml
   qml/MoneyPage.qml
   qml/RouteMap.qml
   qml/TrackDot.qml
@@ -404,6 +406,7 @@ qt_add_qml_module(blocktime-app
     src/fleet_model.h src/fleet_model.cpp
     src/add_aircraft_model.h src/add_aircraft_model.cpp
     src/aircraft_model.h src/aircraft_model.cpp
+    src/journey_list_model.h src/journey_list_model.cpp
     src/ledger_model.h src/ledger_model.cpp
     src/planner.h
     src/qt_planner.h src/qt_planner.cpp
@@ -479,6 +482,7 @@ if(BLOCKTIME_BUILD_TESTS)
     src/fleet_model.h src/fleet_model.cpp
     src/add_aircraft_model.h src/add_aircraft_model.cpp
     src/aircraft_model.h src/aircraft_model.cpp
+    src/journey_list_model.h src/journey_list_model.cpp
     src/ledger_model.h src/ledger_model.cpp
     src/planner.h
     src/your_flight_model.h src/your_flight_model.cpp

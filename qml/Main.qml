@@ -18,6 +18,7 @@ ApplicationWindow {
     required property AddAircraftModel addAircraft
     required property AircraftModel aircraft
     required property LedgerModel ledger
+    required property JourneyListModel journeys
     required property DispatchModel dispatch
     required property YourFlightModel plannedFlight
     required property DashboardHeader dashboard
@@ -179,6 +180,10 @@ ApplicationWindow {
                     onContinueJourneyRequested: airplaneId => {
                         if (window.dispatch.openForJourneyLeg(airplaneId)) sidebar.currentIndex = 0;
                     }
+                }
+
+                JourneysPage {
+                    journeys: window.journeys
                 }
 
                 MoneyPage {

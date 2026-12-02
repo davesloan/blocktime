@@ -306,7 +306,7 @@ its own plan in `docs/plans/` first.
    after another, each in its own session:
    - **19a — Foundation:** migration 19, the rules and numbers, start/pause/resume/delete, Continue Journey, SimBrief's
      passenger cuts, settling's link, measurements, an empty Journeys page (plan
-     `docs/plans/2026-12-01-milestone-19a-journeys-foundation.md`, D-309).
+     `docs/plans/2026-12-01-milestone-19a-journeys-foundation.md`, D-309). **Done** (0.26.0, 2026-12-02, D-310).
    - **19b — The Journeys list, New Journey and Edit legs.**
    - **19c — A journey's page.**
 10. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The

@@ -175,6 +175,10 @@ Aircraft refuses a new lease until a flight brings it back.
    rewrite the sim's. Or make a new shared profile and use **New screenshot** on one ship of that layout.
 3. A layout with no profile yet asks for its screenshot at its first lease.
 
+**Upgrading to 0.26.0 (milestone 19a, the journeys foundation):** start BlockTime. On first open it copies your
+airline to `blocktime.before-schema-19.db` and adds the journey tables; nothing else changes. Journeys sits after
+Fleet in the sidebar, so `--page 3` is now Journeys and Money is `--page 4`.
+
 ## Run
 
 ```powershell

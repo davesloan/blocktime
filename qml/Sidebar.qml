@@ -13,18 +13,20 @@ import QtQuick.Layouts
 Rectangle {
     id: sidebar
 
-    // 0 = Your Flight, 1 = Flights, 2 = Fleet, 3 = Money
+    // 0 = Your Flight, 1 = Flights, 2 = Fleet, 3 = Journeys, 4 = Money
     property int currentIndex: 0
     // The airline's name under the brand; "" shows none.
     property string airlineName
     // Page names, in the same order, for the header.
     readonly property var pageNames: entries.map(e => e.text)
 
-    // Glyphs are Segoe Fluent Icons code points: SpeedHigh, History, Airplane, Money (E8C7).
+    // Glyphs are Segoe Fluent Icons code points: SpeedHigh, History, Airplane, World (E909),
+    // Money (E8C7).
     readonly property var entries: [
         { glyph: "", text: "Your Flight" },
         { glyph: "", text: "Flights" },
         { glyph: "", text: "Fleet" },
+        { glyph: "", text: "Journeys" },
         { glyph: "", text: "Money" }
     ]
 

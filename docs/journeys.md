@@ -231,6 +231,25 @@ From the leg's flight, nothing stored again:
 - **Fleet:** an On journey ship's card has the journey border and ribbon (`Theme.journey`, already there) and
   Continue Journey as its main button.
 
+## As built in 19a (0.26.0, D-309, D-310)
+
+- **Tables** (migration 19, `docs/database.md`): `journey`, `journey_skipped_digit`, `journey_leg`, and two link
+  tables, `journey_leg_flight` (a flown leg's settled flight) and `planned_flight_journey_leg` (the planned flight that
+  is a leg). `flight` and `planned_flight` are unchanged.
+- **Code:** the rules and flight numbers in `src/journey_rules.*`; the store (create, list, start, pause, resume,
+  delete, the next leg's plan, settling's link) in `src/journey_store.*`; measurements and gap filling in
+  `src/journey_measure.*`; `AirlineSession::journeys()` and `journeyMeasurements(id)`.
+- **Settling** (`settleFlight`, one transaction): a flown leg is linked to its flight, and the ship is released after
+  the last leg; a diverted leg links nothing and takes the ship off the journey (paused, or planned again if nothing
+  was flown). The Live notice says "Around the World: leg 3 of 32 flown.", "... is complete." or "... is paused: the
+  flight diverted to KSHT. Fly a 737-800 Premium to KBFI to resume."
+- **Refuelling gaps** use minutes per lb (the other legs' refuelling minutes ÷ fuel added, averaged) × this leg's fuel
+  added; a leg that added no fuel needs no refuelling (0, not estimated).
+- **Screens:** Continue Journey on the Fleet card opens the form with the leg fixed (destination, number, kind and
+  loads read-only, the journey line above). Journeys in the sidebar shows only a count until 19b.
+- **`--demo`** adds two journeys to its scratch copy (`src/demo_journeys.*`): "Demo North Atlantic" flying with two
+  legs flown, and "Demo West" planned.
+
 ## Left to the builder
 
 Table and column names, the migration, the models' shapes, the exact fold rule for flown legs, the mini maps'

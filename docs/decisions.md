@@ -5229,3 +5229,29 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: `flight.journey_leg_id` and `planned_flight.journey_leg_id` columns; a stored next-leg
   pointer; a 10-bit mask for skipped digits; trimming every cabin in proportion.
 
+
+## D-310 — Claude's calls while building milestone 19a
+- Date: 2026-12-02
+- Status: Proposed
+- Decided by: Claude
+- Area: app, data
+- Decision:
+  - **A diversion on the journey's first flown leg** leaves nothing flown, so the journey is Planned again with no
+    ship (it can start at any chain's start). The settle notice still says "Fly a <layout> to <leg origin> to resume".
+  - **Refuelling gaps** are filled at the other legs' mean minutes per lb of fuel added, times this leg's fuel added
+    (`docs/journeys.md` said "fuel added ÷ minutes … × fuel added", which has the wrong units). A missing refuelling on
+    a leg that added no fuel is 0 and not estimated. Gaps are filled from the journey's flown legs only.
+  - **Fuel added** on a leg is `fuel_out_lb − fuel_on_record_lb`, floored at 0 (what settling charges for).
+  - **A journey leg's flight number is guarded in code** in leasing (a ship's free-flight number), planning and
+    Change flight. The aircraft screen has no free-flight-number field to guard.
+  - **"Cancel the planned flight XLY 1205 first."** needs the airline code from `airline.yaml`, so pause and delete
+    take it as an optional parameter.
+  - **The settle notice** for a journey leg goes in Live's notice line, where "interrupted and discarded" goes, until
+    the next block out.
+  - **Journeys is page 3** in the sidebar, after Fleet (D-308); Money moves to `--page 4`. Its glyph is Segoe Fluent's
+    World (E909).
+  - **`--demo` seeds two journeys** into its scratch copy, with two made-up settled flights (no money lines) for the
+    flying one's flown legs, numbered from the first free hundred from 8000.
+- Why: each is the smallest step that keeps to D-307–D-309; none changes stored history.
+- Alternatives considered: a diversion on the first leg leaving the ship on the journey; refuelling as a fixed
+  per-type time when some legs have it; a demo built from Dave's own flights.

@@ -55,6 +55,8 @@
 #include "flight_list_model.h"
 #include "flight_track.h"
 #include "airline_db.h"
+#include "demo_journeys.h"
+#include "journey_list_model.h"
 #include "ledger_model.h"
 #include "dispatch_model.h"
 #include "your_flight_model.h"
@@ -422,7 +424,7 @@ int main(int argc, char* argv[]) {
     bool demo = false;
     bool dev = false;   // --dev: Live's flight tiles and event feed (D-211)
     QString grabFile;   // --grab <png>: a developer check of the screens; saves the window after 6 s and quits
-    int startPage = 0;  // --page <n>: the page shown first (0 Your Flight, 1 Flights, 2 Fleet, 3 Money)
+    int startPage = 0;  // --page <n>: the page shown first (0 Your Flight, 1 Flights, 2 Fleet, 3 Journeys, 4 Money)
     int flyShip = 0;  // --fly <ship number>: opens the dispatch form at startup, as Fleet's Fly does
     blocktime::RecorderOptions recorderOptions;  // --probe (D-116)
     ReplayOptions replay;                        // --replay (D-175)
@@ -526,7 +528,14 @@ int main(int argc, char* argv[]) {
     // The airline: the database and the config files (docs/database.md). --demo opens its scratch copy (D-226).
     // Nothing is charged by the calendar since milestone 18: the lease is a line on each flight (D-284).
     blocktime::AirlineSession airline = blocktime::AirlineSession::open(blocktime::defaultAirlinePaths());
+    if (demo && airline.database()) {  // two journeys in the scratch copy, to look at their screens (D-307)
+        std::string demoError;
+        if (!blocktime::seedDemoJourneys(*airline.database(), &demoError)) {
+            std::cerr << "--demo journeys: " << demoError << std::endl;  // errors.log
+        }
+    }
     LedgerModel ledger(airline.ledger(), airline.cash());
+    JourneyListModel journeys(airline.journeys());
 
     // Planning (design.md §13.1-13.3): New Flight and the planned flight before departure. Without a database the
     // models work on an empty one, so the screens still open.
@@ -620,6 +629,7 @@ int main(int argc, char* argv[]) {
     QObject::connect(&plannedFlight, &YourFlightModel::settled, [&](const QString& logFlightId) {
         fleet.reset(fleetState());
         ledger.reset(airline.ledger(), airline.cash());
+        journeys.reset(airline.journeys());  // a leg flown, a journey complete or paused (D-307)
         flights.reload();
         reviews.onSettled(logFlightId, plannedFlight.takeSettledLines());
     });
@@ -680,6 +690,7 @@ int main(int argc, char* argv[]) {
                             {"addAircraft", QVariant::fromValue(&addAircraft)},
                             {"aircraft", QVariant::fromValue(&aircraft)},
                             {"ledger", QVariant::fromValue(&ledger)},
+                            {"journeys", QVariant::fromValue(&journeys)},
                             {"dispatch", QVariant::fromValue(&dispatch)},
                             {"plannedFlight", QVariant::fromValue(&plannedFlight)},
                             {"dashboard", QVariant::fromValue(header)},

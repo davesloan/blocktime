@@ -92,9 +92,9 @@ event feed as `WARNING` lines, through the observer.
 ## Checking the screens without showing a window (`--grab`)
 
 `BlockTime.exe --grab <file.png> [--page <n>]` renders the app, saves the window to the PNG after 6 s and quits
-(`--page`: 0 Live, 1 Flights, 2 Fleet, 3 Money). With the offscreen platform nothing appears on the desktop, which
-matters when Dave is using the machine. Point `LOCALAPPDATA` at a scratch copy of the data folder so the real airline
-isn't touched:
+(`--page`: 0 Live, 1 Flights, 2 Fleet, 3 Journeys, 4 Money). With the offscreen platform nothing appears on the
+desktop, which matters when Dave is using the machine. Point `LOCALAPPDATA` at a scratch copy of the data folder so
+the real airline isn't touched:
 
 ```powershell
 $env:LOCALAPPDATA = "C:\path\to\scratch"; $env:QT_QPA_PLATFORM = "offscreen"; $env:QT_QUICK_BACKEND = "software"; $env:QT_QPA_PLATFORM_PLUGIN_PATH = "C:\Qt\6.12.0\msvc2022_64\plugins\platforms"; $env:QT_QPA_FONTDIR = "C:\Windows\Fonts"; build\x64-release\BlockTime.exe --grab C:\path\to\live.png --page 0

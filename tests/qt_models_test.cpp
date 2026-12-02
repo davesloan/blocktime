@@ -39,6 +39,8 @@
 #include "add_aircraft_model.h"
 #include "aircraft_model.h"
 #include "fleet_model.h"
+#include "demo_journeys.h"
+#include "journey_list_model.h"
 #include "journey_store.h"
 #include "ledger_model.h"
 #include "money_lines_qml.h"
@@ -509,6 +511,40 @@ TEST(FleetModel, Buttons) {
     EXPECT_EQ(role(m, 1, "leg").toString(), "XLY 12 \u00b7 KSAN \u2192 KLAX");
     EXPECT_EQ(role(m, 0, "button").toString(), "Fly Delivery");
     EXPECT_FALSE(role(m, 0, "buttonEnabled").toBool());  // one flight at a time
+}
+
+// The Journeys page's model in 19a (D-307): the count and the empty text; 19b grows it into the list.
+TEST(JourneyListModel, EmptyAndCount) {
+    db::Database db = test::testAirline();
+    JourneyListModel m(listJourneys(db));
+    EXPECT_EQ(m.count(), 0);
+    EXPECT_EQ(m.emptyText(), "No journeys yet. New Journey comes in the next version.");
+
+    test::addJourneyAirports(db);
+    std::string error;
+    ASSERT_TRUE(seedDemoJourneys(db, &error)) << error;
+    m.reset(listJourneys(db));
+    EXPECT_EQ(m.count(), 2);
+    EXPECT_EQ(m.emptyText(), "2 journeys");
+    EXPECT_EQ(m.rowCount(), 2);
+}
+
+// --demo's journeys (D-307): one flying with two legs flown and its ship at the next leg's origin, one planned.
+TEST(JourneyListModel, DemoSeed) {
+    db::Database db = test::testAirline();
+    test::addJourneyAirports(db);
+    std::string error;
+    ASSERT_TRUE(seedDemoJourneys(db, &error)) << error;
+    const auto journeys = listJourneys(db);
+    ASSERT_EQ(journeys.size(), 2u);
+    const JourneyView& flying = journeys[0];
+    EXPECT_EQ(flying.state, JourneyState::Flying);
+    EXPECT_EQ(flying.legsFlown(), 2);
+    ASSERT_TRUE(flying.airplaneId.has_value());
+    ASSERT_TRUE(flying.nextLeg.has_value());
+    const auto plan = nextLegPlan(db, *loadFlightAirplane(db, *flying.airplaneId), &error);
+    EXPECT_TRUE(plan.has_value()) << "Continue Journey works on the demo: " << error;
+    EXPECT_EQ(journeys[1].state, JourneyState::Planned);
 }
 
 // A ship on a journey (D-307): the journey border, Continue Journey, and the journey's next leg; its planned leg
