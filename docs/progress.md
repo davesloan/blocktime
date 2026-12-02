@@ -22,6 +22,38 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — Milestone 19b built: the Journeys list and New Journey (0.27.0)
+
+**Done** (plan `docs/plans/2026-12-02-milestone-19b-journeys-list-and-new-journey.md`, D-311–D-313):
+- One check for drafts (`journey_draft.h`): the rules, unknown airports, range warnings, refusals and the flight
+  numbers as typed. `createJourney` and the new `updateJourney` (Edit legs) both go through it.
+- Journeys page: a card per journey, flying first, with its leg bar, loop mini map, state pill and where it is.
+- New Journey form (`NewJourneyModel`, `NewJourneyPage.qml`): name, layout, start, starting number, skipped digits,
+  legs typed one after another, connecting boxes, Close the loop, live checks; Create makes a real journey.
+- `--demo` seeds a journey in every state (flying, paused, planned, complete); `--new-journey` opens the form (with
+  the mockup's legs under `--demo`).
+- Review fixes (D-313): new legs can't split the flown ones into two runs; unflown legs are numbered above every
+  flown one; focus moves to the next row after a code.
+
+**Working / verified:** debug and release build with no warnings; 1505 tests pass in both; qmllint reports only
+ReplayBar's old info line. Release `--demo --grab` of the list and of `--new-journey` checked by eye.
+
+**On your next run you should see** (no sim test needed):
+1. Journeys lists your journeys as cards; a new airline shows the empty text.
+2. New Journey: type a name, a start, and legs (Enter or Tab after each code moves to the next row); the checks turn
+   green at 4 legs, 2,000 nm and the loop closed; Create returns to the list with a Planned card.
+3. Its flight numbers start from the hundred above your highest journey number and are odd east, even west.
+
+**Unverified or broken:**
+- Deferred minors: clicking ✕, a skip digit or Connecting while a To field holds an unapplied code drops it (or needs a
+  second click); the ship refusal shows only after Save; a round-the-world mini map draws as an open strip.
+- Edit legs has no button until 19c's journey page (D-311); it's tested through the model only.
+
+**Waiting on Dave:** D-313 (Proposed) — locked legs (flown + planned) must stay one run; unflown legs are renumbered
+above every locked number; editing a complete journey is allowed (19c decides if the button shows).
+
+**Next step:** a new session (D-121) plans 19c, the journey page.
+
 ## 2026-12-02 — Milestone 19b planned: the Journeys list, New Journey and Edit legs
 
 **Done:**
