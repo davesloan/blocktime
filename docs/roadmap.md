@@ -298,7 +298,8 @@ its own plan in `docs/plans/` first.
 8. **Milestone 18c — Ships** (`docs/ships.md`, D-304, D-305; plan `docs/plans/2026-12-01-milestone-18c-ships.md`).
    One SimBrief profile and livery per layout, so SayIntentions never rewrites the sim's registration and PMDG keeps
    its saved configuration; airplanes named "Ship N (layout)" by their id; no registrations or tail numbers; the
-   layout owns seats, holds, weights and limits; 737-800 Premium and Economy; the 737-600 removed. Version 0.25.0.
+   layout owns seats, holds, weights and limits; 737-800 Premium and Economy; the 737-600 removed. **Done** (0.25.0,
+   2026-12-01).
 9. **Milestone 19 — Journeys** (design.md §16), without the Flight Board. Planned in full before the first leg, then
    flown a leg at a time, with the remaining legs editable (D-303, superseding D-298's legs added as you go); mainly a
    template for rotations and a way to group flights (around the world). On their own screen (D-298); whether they

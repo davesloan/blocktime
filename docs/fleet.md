@@ -16,6 +16,12 @@ Designed with Dave in the brainstorm of 2026-11-27, before milestone 16. The loo
 > `lease_per_block_hour` and no `delivery_fee_per_nm`; `airline.yaml` has no `starting_cash`. The sections below say
 > so where they describe the old money.
 
+> **Milestone 18c made ships of the airplanes** (`docs/ships.md`, D-304, D-305). One SimBrief profile per layout,
+> shared by its airplanes; each airplane is "Ship N (layout)" by its `airplane_id`, with no registration or tail
+> number. Add Aircraft starts from the layout and asks for a screenshot only for a layout's first ship; New screenshot
+> updates the layout's profile for every ship of it, and a ship never changes layout. The 737-800 layouts are
+> **Premium** (was Two-class) and **Economy** (was All-economy); the 737-600 is gone. The sections below say so.
+
 ## Intent
 
 The MVP is done, and adding an airplane still means hand-editing `airline.yaml`: typing the registration, the
@@ -79,8 +85,10 @@ gives the labels without the values (the form's inputs aren't copied). SimBrief 
 ## Terms
 
 - **Aircraft** and **airplane** mean the same: one leased plane (D-091).
-- **Airframe** stays the catalog's term for a type in one layout ("737-800 Two-class"); in the files below it's a
-  **layout**. A **SimBrief airframe** is SimBrief's saved aircraft profile, one per airplane (D-087).
+- **Airframe** stays the catalog's term for a type in one layout ("737-800 Premium"); in the files below it's a
+  **layout**. A **SimBrief airframe** is SimBrief's saved aircraft profile: one per layout since milestone 18c, its
+  **SimBrief profile**, shared by the layout's ships (D-304; one per airplane until then, D-087).
+- **Ship**: one airplane, named "Ship 4 (737-800 Economy)" by its `airplane_id` (D-304).
 
 ## Slots
 
@@ -89,7 +97,7 @@ gives the labels without the values (the form's inputs aren't copied). SimBrief 
   growing steps. `slotsEarned` and `hoursForSlot` in `leasing.h` change; nothing else counts slots.
 - Slots cap the airplanes in the fleet (not returned). Returning one frees its slot.
 - **Slots aren't numbered or stored** (Claude's call). The cards are the airplanes in lease order, then the empty
-  slots, then the locked ones. The aircraft screen's title is the registration.
+  slots, then the locked ones. The aircraft screen's title is the ship ("Ship 4").
 
 ## The Fleet screen
 
@@ -103,7 +111,7 @@ file, no airport data) stay on this screen, one line each, above the cards.
 **The pilot logbook** (milestone 18b, D-293, D-299; Dave picked the stat tiles of `docs/mockups/m18b-logbook.html`)
 replaces the "Hours flown" line. Under a LOGBOOK label: three small tiles, Flights, Hours and Avg block, in total; a
 thin bar split by each family's share of the hours (737 then 777, two greys) with "737 · 11.7 h" and "777 · 6.7 h"
-under it; then "Longest  KSAN–KSLC  1:59" with the airplane ("777-300ER · N916SX") under it, hidden until the first
+under it; then "Longest  KSAN–KSLC  1:59" with the ship ("Ship 2 (777-300ER Standard)") under it, hidden until the first
 flight. It counts every `flight` row (each one Dave flew himself, flown deliveries included; instant deliveries make
 no row); a returned airplane's flights stay. Hours are tenths, averages and the longest h:mm (minutes rounded to the
 nearest), an average with no flights "—". The Total's block seconds are what `hoursFlown()` sums, so it always
@@ -113,8 +121,9 @@ a tie goes to the earlier flight. `readLogbook` (`src/logbook.h`) reads it; `Fle
 
 **Right: the slots.**
 
-- **A card per airplane**, in lease order. Top line: the type and layout ("737-800 Two-class"); under it the
-  registration (Dave picks by type, not registration). Then where it is and its fuel on board, and its current leg
+- **A card per airplane**, in lease order. Top line: the type and layout ("737-800 Premium"); under it the ship
+  ("Ship 7"; Dave picks by type, not number). A ship whose layout has no SimBrief profile reads "Needs SimBrief
+  profile" instead of Fly, disabled (0.25.0). Then where it is and its fuel on board, and its current leg
   when it has one (the planned flight today; a rotation leg or journey leg later). Two buttons: the main one and
   **Manage** (the aircraft screen).
 - **The glyph's colour** says whether Dave can fly it: green ready, amber awaiting delivery, grey in the air
@@ -141,41 +150,43 @@ New colours (teal, violet, the accent glyph) go in `Theme.qml`.
 
 Opened by Manage. Layout as `3-aircraft-screen.html` B.
 
-**Left: the airplane.** The glyph large, the registration, tail number and flight number, type and layout, its status
+**Left: the airplane.** The glyph large, the ship and flight number, type and layout, its status
 ("Ready at KSAN"), a bar through the current lease month ("5 of 30 days"), and two buttons: **New screenshot** and
 **Return airplane**. A back button returns to Fleet.
 
 **Right: four cards**, each saying where its values come from:
 
 - **Layout** (catalog): the layout's name, seats per class, the holds' total and each hold's maximum, drawn as a bar.
-  (The 777-300ER Standard is 12 first, 42 business, 316 economy from 0.21.0, D-269; the 737-800 Two-class 12 first,
+  (The 777-300ER Standard is 12 first, 42 business, 316 economy from 0.21.0, D-269; the 737-800 Premium 12 first,
   148 economy, D-302.)
 - **Weights** (SimBrief, with the date read): empty weight, MZFW, MTOW, MLW, max fuel, passenger and bag weight.
 - **SimBrief**: Internal ID, base type, min runway, max payload (MZFW − empty weight).
 - **Record & lease**: fuel on board, flights and hours, and the lease ("$940 per block hour", milestone 18).
 
-An airplane leased before 15b has no screenshot yet: its Weights and SimBrief cards show what the database has and
-say "No screenshot yet", and New screenshot fills them.
+A ship whose layout has no SimBrief profile yet (a layout migrated without one) shows "No screenshot yet" and "—" on
+its Weights and SimBrief cards, can't be flown ("Ship N needs its layout's SimBrief profile: use New screenshot on the
+aircraft screen."), and New screenshot fills them.
 
 ### New screenshot
 
-A drop area (drag a PNG or JPEG in, or Ctrl+V). Claude reads it as in Add Aircraft and the same checks run, with
+A drop area (drag a PNG or JPEG in, or Ctrl+V): "Drop the 737-800 Economy's SimBrief profile screenshot here. It
+updates every ship of this layout." (milestone 18c). Claude reads it as in Add Aircraft and the same checks run, with
 these differences:
 
+- It replaces the **layout's** profile, so every ship of the layout flies the new values (D-304).
 - The type can't change. A screenshot of another type is refused: return the plane and lease a new one.
-- The registration can't change: a screenshot with another registration is refused (Claude's call). Flights, the
-  ledger and the debrief show `airplane.registration`, so a rename would relabel every past flight; a plane with a new
-  registration is a new lease. The Internal ID may change (Dave rebuilt the SimBrief airframe), but not to one another
-  airplane in the fleet uses.
-- If Max Passengers changed, Dave picks another layout of the same type whose seats match; the cabins change with it.
+- The layout can't change either: a screenshot whose Max Passengers isn't the layout's seats is refused. A different
+  layout is a new lease. (Until 0.25.0 Dave picked another layout of the same type here.)
+- The Internal ID may change (Dave rebuilt the SimBrief profile), but not to another layout's.
 - Only the changes are shown, old → new (the hold split recomputed), with Cancel and **Save changes**. Nothing is
   written until Save.
-- Greyed while the plane has a flight planned or in progress. Settled flights keep their own figures.
+- Refused while this ship, or any ship of its layout, has a flight planned or in progress. Settled flights keep their
+  own figures.
 
 ### Return airplane
 
 A confirmation: "The lease ends today. Its slot becomes empty. Its flights stay in your history. This can't be
-undone." Buttons **Keep it** and **Return N814SX**.
+undone." Buttons **Keep it** and **Return Ship 1** (the question reads "Return Ship 1?").
 
 - Nothing comes back (milestone 18, D-284): the lease is charged per block hour flown, so nothing was paid ahead. Until
   0.22.0 a prorated refund for the unused days of the month was posted here.
@@ -184,22 +195,25 @@ undone." Buttons **Keep it** and **Return N814SX**.
 
 ## Add Aircraft
 
-Opened by an empty slot. Layout as `4-add-aircraft.html`. Before a screenshot: a large drop area (drag, Ctrl+V or a
-file picker). After Claude has read it, five parts:
+Opened by an empty slot. Since milestone 18c (D-304) it starts from the layout, in five parts:
 
-1. **From SimBrief**: registration (Civil Registration), tail number (Fin Number; empty means none), Internal ID,
-   base type, max passengers, passenger weight, bag weight, empty weight, MZFW, MTOW, MLW, max fuel, max cargo, min
-   runway. Each in an editable field, so Dave can fix a misread; the card says the values must match SimBrief.
-2. **Type and layout**: the checks with ✓ or ✗, then the layouts to pick from (below), then the hold split.
+1. **Layout**: every layout in the aircraft files, with "160 seats · profile read 2026-12-01" or "needs a SimBrief
+   screenshot" (freighters "Freighter · …"). Dave picks one.
+2. **SimBrief profile**: for a layout with its profile, what it is ("SimBrief profile 730097_…, read 1 Dec 2026") and
+   the holds; nothing to drop. For one without, a drop area (drag, Ctrl+V or a file picker) for the shared profile's
+   screenshot; after Claude has read it, the checks against that layout (its type's base types, its seats) with ✓ or
+   ✗, the fields (Internal ID, base type, max passengers, passenger weight, bag weight, empty weight, MZFW, MTOW, MLW,
+   max fuel, max cargo, min runway; each editable so Dave can fix a misread), then the hold split. No registration
+   or Fin Number (D-305).
 3. **Yours**: the flight number for free flights (optional, 1–4 digits, unique: D-106).
 4. **Delivery**: fly it from the factory, or instant delivery to an airport Dave types.
 5. **Lease**: the first month charged today, instant delivery if chosen, and the cash after.
 
 **Lease** is greyed, with the reason shown, while any of these holds:
 
-- No supported type accepts the base type.
-- No layout of those types has exactly SimBrief's Max Passengers.
-- The registration or Internal ID belongs to an airplane in the fleet.
+- No layout is picked, or its profile's screenshot isn't read yet.
+- The layout's type doesn't accept the base type, or SimBrief's Max Passengers isn't the layout's seats.
+- The Internal ID is another layout's profile.
 - No slot is open (can't happen from an empty slot, but checked in the core).
 - Instant delivery's airport isn't in the airport data, or its longest runway is shorter than the min runway.
 - Cash is less than the first month plus instant delivery.
@@ -207,6 +221,8 @@ file picker). After Claude has read it, five parts:
 Pressing Lease writes everything in one transaction (below) and returns to Fleet, where the new card is.
 
 ### Matching the type and layout
+
+Since milestone 18c Dave picks the layout first and the screenshot is checked against it. Until then:
 
 - Each aircraft file lists the SimBrief base types it accepts. The candidate layouts are every layout of every type
   that accepts the screenshot's base type.
@@ -247,11 +263,11 @@ separate from each hold's maximum.
 
 ### The lease transaction
 
-One transaction: insert the airplane (registration, tail, type, layout name, SimBrief ID, leased today, the type's
-monthly rate, location, fuel, awaiting delivery, flight number), its cabins from the layout, its holds from the split,
-its limits and SimBrief values from the screenshot; charge the first month (as `leasing.cpp` does now); post instant
-delivery if chosen. If any check fails inside the transaction (cash, slots, a duplicate registration or Internal ID),
-nothing is written and the form shows why.
+One transaction: insert the airplane (its layout, leased today, the type's hourly rate, location, fuel, awaiting
+delivery, flight number), and for a layout's first lease its SimBrief profile from the screenshot; the instant
+delivery's row if chosen. If any check fails inside the transaction (cash, slots, the profile, the flight number),
+nothing is written and the form shows why. (Until 0.25.0 it also wrote the airplane's registration, tail, cabins,
+holds and limits.)
 
 ## Reading the screenshot
 
@@ -259,7 +275,7 @@ nothing is written and the form shows why.
   `claude_api_key` as the debrief (`claude_reviewer.cpp`, D-156). Model `claude-opus-5-5` (Claude's call: a few cents a
   read, done rarely, and a misread costs more). The answer is a fixed JSON shape (structured output), one field per
   value in "From SimBrief" plus the base type, each a string or number, or null when the field isn't on the image.
-- **The prompt** names each field by its label on SimBrief's page (Civil Registration, Fin Number, Internal ID, Base
+- **The prompt** names each field by its label on SimBrief's page (Internal ID, Base
   Type, Max Passengers, Passenger Weight, Baggage Weight, Empty Weight, Max Zero Fuel Weight, Max Takeoff Weight, Max
   Landing Weight, Max Fuel Capacity, Max Cargo Weight, Min Runway) and says the weights are in pounds. If the page's
   Weight Units isn't LBS, the read is refused with "Set SimBrief's weight units to LBS" (Claude's call; Dave's are).
@@ -293,13 +309,13 @@ wingspan_m: 35.8          # the arrival gate's size (D-147)
 simbrief_base_types: [B738]
 factory: KBFI             # where a factory delivery starts (design.md §6)
 layouts:
-  - name: 737-800 Two-class
+  - name: 737-800 Premium
     cabins: { first: 12, economy: 148 }
     holds:                                 # each hold's share of SimBrief's Max Cargo, and the loading ratio
       - { hold: forward, share_lb: 7846, ratio: 4 }
       - { hold: aft, share_lb: 9799, ratio: 5 }
     fuel_burn_lb_per_nm: 9.5               # optional (D-119)
-  - name: 737-800 All-economy
+  - name: 737-800 Economy
     cabins: { economy: 184 }
     holds:
       - { hold: forward, share_lb: 7500, ratio: 4 }
@@ -307,9 +323,10 @@ layouts:
 # recorder: later, the SimVars this aircraft is read with (after probe flights); not read yet
 ```
 
-- At each start every file's type is written to `aircraft_type`, as the catalog's types are now (D-093).
+- At each start every file's type is written to `aircraft_type`, as the catalog's types are now (D-093), and since
+  milestone 18c every layout to `layout` with its seats and hold shares (D-304).
 - A file that doesn't parse is skipped with a notice (happy path otherwise, D-099).
-- The seven types and their layouts in today's `catalog.yaml` become seven files.
+- The seven types and their layouts in today's `catalog.yaml` become seven files. Six since 0.25.0: the 737-600 went (D-304).
 
 ## `airline.yaml` and the database
 

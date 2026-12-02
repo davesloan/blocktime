@@ -286,6 +286,7 @@ TEST_F(ShipsTest, LeasedShipWithoutProfile) {
     EXPECT_EQ(flyRefusal(db_, test::k738Ship),
               "Ship 2 needs its layout's SimBrief profile: use New screenshot on the aircraft screen.");
     EXPECT_EQ(flyRefusal(db_, test::kBbjShip), "");
+    for (const AirplaneView& a : listAirplanes(db_)) EXPECT_EQ(a.hasProfile, a.airplaneId != test::k738Ship);
     // New screenshot writes it again.
     EXPECT_EQ(applyReread(db_, catalog_, test::k738Ship, test::test738Reading(), "2026-11-27T10:00:00Z"), "");
     EXPECT_TRUE(loadFlightAirplane(db_, test::k738Ship));

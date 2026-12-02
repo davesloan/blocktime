@@ -142,6 +142,23 @@ number instead.
   without one.
 - Which tests change for the renamed layouts and the removed 737-600.
 
+## As built (0.25.0)
+
+- **`airplane` keeps no type either** (Proposed, D-306): its type is its layout's, so `aircraft_type_id` went with
+  `airframe_name` in migration 18 (third normal form; the plan had kept it).
+- **The schema:** `layout`, `layout_cabin` (seats), `layout_hold` (`share_lb`, `ratio`) and `simbrief_profile` (one
+  row per layout, the Internal ID unique), in `database.md`'s milestone 18c section. `layouts.h` reads and writes them.
+- **Add Aircraft** lists every layout with "160 seats · profile read 2026-12-01" or "needs a SimBrief screenshot". A
+  layout with its profile is leased as it is; one without shows the screenshot drop, then the fields, checked against
+  that layout's type and seats.
+- **New screenshot** on the aircraft screen has no layout picker: its prompt names the layout and says every ship of
+  it is updated. Refused while any ship of the layout has a planned flight.
+- **Fly** on a ship whose layout has no profile says "Ship N needs its layout's SimBrief profile: use New screenshot on
+  the aircraft screen."
+- **The feed's** start line reads "STARTED RECORDING  Ship 2  KBFI → KPDX"; an old line's registration isn't shown.
+- **`resetFlightMoney`** (migration 16) still reads the old per-airplane tables: it runs inside migration 16, before
+  18 exists.
+
 ## Documents to update when it's built
 
 design.md §3 (airframes and airplanes), fleet.md (cards, the aircraft screen, Add Aircraft), database.md (`layout`,

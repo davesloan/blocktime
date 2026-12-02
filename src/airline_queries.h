@@ -31,6 +31,7 @@ struct AirplaneView {
     std::string returnReason;        // "" while leased, "returned" ("unpaid" only before milestone 18)
     int flights = 0;                 // settled flights (D-097 undone: counted from the database now)
     double blockHours = 0;           // their block time
+    bool hasProfile = true;          // its layout has a SimBrief profile; without one it can't be flown (D-304)
 };
 
 struct LedgerView {

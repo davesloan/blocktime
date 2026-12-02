@@ -115,7 +115,7 @@ From top to bottom:
     booking: your +1,000 lb extra fuel") and "Charged on the actual block time" on crew and maintenance. Accept
     flight (green) and Cancel flight (red outline) sit at the bottom.
 - **The two cards** under the report are the same height, each one's content at its top (0.21.0, R1).
-- **Load card:** "LOAD · registration, type, kind"; a strip of seats (filled ones lit); seats, bags and the holds;
+- **Load card:** "LOAD · Ship 4 · type · KIND" (the ship since 0.25.0, D-304); a strip of seats (filled ones lit); seats, bags and the holds;
   zero fuel, takeoff and landing weight as bars against their limits (the limit marked in red).
 - **Plan card:** "PLAN · GENERATED <time>Z"; the two airports with an altitude-coloured line between them; runways,
   SID and STAR; cruise, distance, block, block fuel, burn and arrival time; then **Open SimBrief again ↗** and
@@ -183,6 +183,8 @@ Flights shows it too.
   pounds added × locked price) so the report, the summary and their deltas are all worked out in C++. The accepted
   breakdown is stored (D-222), so the summary can compare against it after a restart.
 - **The import check** against the rolled loads (review 4.7), and Re-import refused after block out (review 4.6).
+  Since 0.25.0 the plan must be for the layout's SimBrief profile (its Internal ID): "The latest SimBrief plan isn't
+  for the 737-800 Economy's SimBrief profile." The plan's registration is never read (D-305).
 - **Additional fuel** on the planned flight, sent to SimBrief.
 - **The log at Accept** (D-236): the `flight_accepted` marker and snapshot. Built in milestone 16b (0.19.0, D-237,
   D-250, D-253, D-259): one log file per flight written by the recorder, the readers moved to it, the old daily logs
@@ -269,4 +271,4 @@ What the build settled (D-251, D-252):
 - **The money card** has three columns in a maximized window; narrower, the working goes under the ring and board.
 - **Accept needs a readable rates.yaml**; with it unreadable block out stores no breakdown and settlement waits for
   it. Fleet's Fly clears a summary still showing. Cancel flight asks first.
-- Developer check: `--fly <registration>` opens the form at startup, for `--grab` pictures (`docs/notes/qt-setup.md`).
+- Developer check: `--fly <ship number>` opens the form at startup, for `--grab` pictures (`docs/notes/qt-setup.md`).

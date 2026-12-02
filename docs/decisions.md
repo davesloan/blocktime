@@ -5153,3 +5153,18 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   D-304.
 - Alternatives considered: per-ship copies rewritten on each re-read; keeping the Fin Number per ship, typed by hand;
   seeding the BBJ2's profile from returned Ship 5.
+
+## D-306 — Building milestone 18c: the airplane row and the screens
+- Date: 2026-12-01
+- Status: Proposed
+- Decided by: Claude
+- Area: data, app
+- Decision: The `airplane` table drops `aircraft_type_id`: a ship's type is its layout's, read through
+  `layout.aircraft_type_id`, so the two can't disagree. The aircraft screen's New screenshot has no layout picker
+  (the layout can't change, D-305); a ship whose layout has no profile shows "—" for its weights and can't be flown
+  until New screenshot fills it. Add Aircraft's button reads "Lease a 737-800 Economy". `resetFlightMoney` stays on the
+  schema-16 tables it was written for (it runs only inside migration 16). The feed's "STARTED RECORDING" line names
+  the ship when the marker has `airplane_id`; older markers read as before, without their registration.
+- Why: one place for a fact (D-078); the rest is what D-304 and D-305 leave for the screens.
+- Alternatives considered: keeping `aircraft_type_id` on the airplane with a CHECK trigger matching it to the layout's;
+  keeping the reread picker for layouts of the same seats.

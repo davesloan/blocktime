@@ -509,6 +509,19 @@ TEST(FleetModel, Buttons) {
     EXPECT_FALSE(role(m, 0, "buttonEnabled").toBool());  // one flight at a time
 }
 
+// A ship whose layout has no SimBrief profile can't be flown: the card says so instead of a Fly that does nothing.
+TEST(FleetModel, ShipWithoutProfileCantFly) {
+    FleetState s = sampleFleetState();
+    for (auto& a : s.airplanes) {
+        if (a.airplaneId == 2) a.hasProfile = false;
+    }
+    FleetModel m(s);
+    EXPECT_EQ(role(m, 1, "button").toString(), "Needs SimBrief profile");
+    EXPECT_FALSE(role(m, 1, "buttonEnabled").toBool());
+    EXPECT_EQ(role(m, 0, "button").toString(), "Fly Delivery");
+    EXPECT_TRUE(role(m, 0, "buttonEnabled").toBool());
+}
+
 TEST(FleetModel, ResetEmitsChanged) {
     FleetModel m(sampleFleetState());
     int changes = 0;

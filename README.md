@@ -39,8 +39,9 @@ set up, and there's no support — but you're welcome to clone it and play.
 - **SimBrief-native.** Aircraft weights and limits come from your SimBrief airframes; fuel is tracked in pounds, plane
   by plane, between flights.
 
-Supported fleet (hand-picked to match what the author flies): PMDG 737-600, 737-800, 737-800 BBJ2, 737-800 BCF,
-777-200ER, 777-300ER and 777F.
+Supported fleet (hand-picked to match what the author flies): PMDG 737-800, 737-800 BBJ2, 737-800 BCF, 777-200ER,
+777-300ER and 777F. Every airplane of a layout (737-800 Premium, 737-800 Economy, 777-300ER Standard…) is a "ship"
+that flies the layout's one SimBrief profile and livery.
 
 ## Architecture
 
@@ -163,6 +164,16 @@ Aircraft refuses a new lease until a flight brings it back.
 4. Start BlockTime. On first open it copies your airline to `blocktime.before-schema-16.db`, then starts its money
    again from $0: the lease moves to a per-block-hour line, and every settled flight is priced again under the new
    rules (D-288). The Money page then starts with flight 1's $1,000 Self-Delivery Bonus.
+
+**Upgrading to 0.25.0 (milestone 18c, ships):**
+
+1. Start BlockTime. On first open it copies your airline to `blocktime.before-schema-18.db`, then makes ships of your
+   airplanes: each keeps its number and flights ("Ship 4 (737-800 Economy)"), and each layout takes its SimBrief
+   profile from its newest airplane. Registrations and tail numbers are gone; the 737-800 Two-class is now
+   **737-800 Premium**, All-economy **737-800 Economy**, and the 737-600 is gone.
+2. In SimBrief, make sure each layout's profile carries its livery's default registration, or SayIntentions will
+   rewrite the sim's. Or make a new shared profile and use **New screenshot** on one ship of that layout.
+3. A layout with no profile yet asks for its screenshot at its first lease.
 
 ## Run
 

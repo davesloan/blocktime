@@ -54,8 +54,10 @@ QVariant FleetModel::data(const QModelIndex& index, int role) const {
     case Leg: return mine ? state_.plannedLeg : QString();
     case Glyph: return mine ? QStringLiteral("current") : a.awaitingDelivery ? QStringLiteral("delivery") : QStringLiteral("ready");
     case Button:
-        return mine ? QStringLiteral("Continue Flight") : a.awaitingDelivery ? QStringLiteral("Fly Delivery") : QStringLiteral("Fly");
-    case ButtonEnabled: return mine || !anyPlanned;
+        if (mine) return QStringLiteral("Continue Flight");
+        if (!a.hasProfile) return QStringLiteral("Needs SimBrief profile");  // New screenshot on its aircraft screen
+        return a.awaitingDelivery ? QStringLiteral("Fly Delivery") : QStringLiteral("Fly");
+    case ButtonEnabled: return mine || (!anyPlanned && a.hasProfile);
     case Group: return QString();
     default: return {};
     }

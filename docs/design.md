@@ -37,19 +37,23 @@ file and log the decision in `decisions.md`.
 
 Three layers:
 
-1. **Aircraft type** — what the plane is (737-600, 737-800, 777-200ER…): cruise speed, range, lease cost,
+1. **Aircraft type** — what the plane is (737-800, 737-800 BBJ2, 777-200ER…): cruise speed, range, lease cost,
    turnaround time.
-2. **Airframe** — a template in the catalog: a type in one configuration (737-800 two-class, 737-800 all-economy,
-   777F…): seats per class or cargo capacity, max weight per hold, hold split ratio. The type's role (airliner,
+2. **Airframe (layout)** — a type in one configuration (737-800 Premium, 737-800 Economy, 777F…): seats per class
+   or cargo capacity, each hold's share of Max Cargo, hold split ratio, and one **SimBrief profile** shared by every
+   airplane of the layout (its weights and limits, read from a screenshot; D-304). The type's role (airliner,
    executive or freighter) decides the kind of flight and whether belly cargo can be carried (only airliners; D-089,
    D-090). The type carries what identifies it in the sim (D-088).
-3. **Airplane** — one leased plane, made from an airframe (D-091): registration, optional tail number, its own
-   SimBrief airframe (D-087), livery, current location, status, fuel on board, hours. Leased in the app from a
-   screenshot of its SimBrief airframe page (D-242, `docs/fleet.md`).
+3. **Airplane (ship)** — one leased plane of a layout (D-091), named "Ship 4 (737-800 Economy)" by its number in
+   the database (D-304): current location, status, fuel on board, hours and its lease rate. No registration or tail
+   number of its own (D-305): every ship of a layout flies the layout's SimBrief profile and livery, whose
+   registration is the livery's default, so SayIntentions never rewrites the sim's. Leased in the app (Add Aircraft,
+   `docs/fleet.md`); a layout's first lease reads its profile from a screenshot (D-242).
 
-In software terms the airframe is the class and the airplane the object. When an airplane is leased, its airframe's
-values are copied into the database with it (D-082). "SimBrief airframe" is SimBrief's own name for a saved aircraft
-profile; each airplane has one, carrying its registration.
+In software terms the layout is the class and the ship the object. The layout's seats, holds and profile live in the
+database with the layout (`layout`, `simbrief_profile`), and every ship of it reads them; the lease rate is copied onto
+the ship (D-082). "SimBrief airframe" is SimBrief's own name for a saved aircraft profile; BlockTime keeps one per
+layout (`docs/ships.md`).
 
 The catalog is shipped with the app as one YAML file per type in `data/aircraft/` (D-243): the type's values, the
 SimBrief base types it accepts, its factory, its lease per block hour and its layouts (seats per class, each
@@ -59,10 +63,8 @@ hold's share of SimBrief's Max Cargo, the loading ratio). Supporting a new aircr
 
 | Type | Configuration | Notes |
 |---|---|---|
-| 737-600 | Two-class | ~112 seats (verify in PMDG) |
-| 737-600 | All-economy | ~130 seats |
-| 737-800 | Two-class | ~160 seats |
-| 737-800 | All-economy | ~184 seats |
+| 737-800 | Premium | 12 first, 148 economy (D-302) |
+| 737-800 | Economy | 184 economy |
 | 737-800 BBJ2 | VIP, 48 seats, aux tanks | Extended range / ETOPS; see Executive jets |
 | 737-800 BCF | Freighter | |
 | 777-200ER | Trent 895 engines, heavier weight variant | One cabin layout |
@@ -73,13 +75,13 @@ Exact seats per class, hold maximums and hold ratios are taken from the PMDG loa
 
 ### SimBrief is the source of truth
 
-Each airplane stores its SimBrief airframe ID (D-087). SimBrief has no airframe API, so Add Aircraft reads a
-screenshot of the airplane's SimBrief airframe page with Claude (D-242): the registration, Fin Number, Internal ID,
+Each layout stores its SimBrief profile's Internal ID (D-087, D-304). SimBrief has no airframe API, so Add Aircraft
+reads a screenshot of the profile's SimBrief page with Claude (D-242), for a layout's first ship only: Internal ID,
 base type, Max Passengers, passenger and bag weight, empty weight, MZFW, MTOW, MLW, max fuel, Max Cargo and Min
-Runway. Max Passengers must equal a layout's seats exactly, which picks the layout; Max Cargo is the holds' total,
-split in the layout's shares. New Flight uses the **minimum runway, MLW, passenger weight, bag weight and max payload**
-(MZFW − empty weight) before any plan exists. A new screenshot updates an airplane later (its type and registration
-can't change). The plan itself is SimBrief's. SimBrief OFP data is
+Runway (no registration or Fin Number, D-305). Max Passengers must equal the layout's seats exactly; Max Cargo is the
+holds' total, split in the layout's shares. New Flight uses the **minimum runway, MLW, passenger weight, bag weight
+and max payload** (MZFW − empty weight) before any plan exists. A new screenshot from any ship updates the layout's
+profile later, for every ship of it (its type and layout can't change). The plan itself is SimBrief's. SimBrief OFP data is
 available via `https://www.simbrief.com/api/xml.fetcher.php?userid=<id>&json=v2`; SimBrief deletes old OFPs after a
 few days, so store a copy of each plan when a flight is filed.
 
@@ -123,7 +125,6 @@ exists (D-119). SimBrief always decides the actual fuel loaded.
 
 | Type | Lease / block hour |
 |---|---|
-| 737-600 | $500 |
 | BBJ2 | $600 |
 | 737-800 | $940 |
 | 737-800 BCF | $340 |
@@ -165,7 +166,7 @@ The airline's name, ICAO code, callsign, founding date and preferred gates come 
 Fleet is the slots screen: the airline as a character sheet on the left (slots open, the bar to the next slot,
 the pilot logbook, cash) and its slots on the right: a card per airplane in lease order, then the empty slots
 ("+ Add aircraft") and the locked ones with the hours that open them. A card leads with its layout, then the
-registration, where it is and its fuel, and its current leg. Its main button is Continue Flight, Fly Delivery,
+ship ("Ship 4"), where it is and its fuel, and its current leg. Its main button is Continue Flight, Fly Delivery,
 Continue Journey, Fly This Leg or Fly, first that applies; Manage opens the aircraft screen (New screenshot, Return
 airplane). The glyph is green when Dave can fly the plane, amber awaiting delivery, blue for the current flight, grey
 in the air; rotation and journey planes get a teal or violet border (later). One flight at a time: while one plane
@@ -442,10 +443,10 @@ A flight is only recorded if the sim matches the planned flight:
 - it has at least the **fuel on record** for the airplane, less 300 lb (D-110): fuel stays in the tanks (section
   11), so loading less than the last flight left is refused.
 
-The registration isn't checked: it comes from the livery, and one livery serves many registrations (D-087, D-088).
+The registration isn't checked: it comes from the livery, the layout's one livery (D-087, D-088, D-305).
 The type is read from the folder of the loaded aircraft (D-112).
 If either doesn't match, the dashboard shows a clear **Not recording** banner saying what's wrong (for example
-"You're in a 777-300ER at KSEA; this flight expects the 737-800 BBJ2 N738BT at KBFI"), and the brake release doesn't open a flight. Once
+"You're in a 777-300ER at KSEA; this flight expects the 737-800 BBJ2, Ship 1, at KBFI"), and the brake release doesn't open a flight. Once
 the sim matches, the banner goes away.
 
 ### 13.5 During the flight: stages and sub-events

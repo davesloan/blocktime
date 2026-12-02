@@ -4,7 +4,7 @@ The schema of `%LOCALAPPDATA%\BlockTime\blocktime.db`, the one SQLite file that 
 It follows the database rules in `CLAUDE.md` (D-078), applied for what they protect (D-090). Keep this file true: a
 schema change updates it in the same commit.
 
-**Status:** built through fix step 4 (schema version 17, `src/airline_db.cpp`).
+**Status:** built through milestone 18c (schema version 18, `src/airline_db.cpp`).
 
 ## Conventions
 
@@ -26,27 +26,29 @@ Connection settings: `foreign_keys = ON`, `journal_mode = WAL` (the UI can read 
 `synchronous = FULL` (money is never lost to a power cut; the cost is a few milliseconds per transaction).
 
 **What the schema guards, and what tests guard (D-090).** The schema enforces what protects against real bugs:
-relations between real entities, unique registrations and ICAO codes, money in $5 steps, and a lease month never
-charged twice. Values written by a single, validated code path (an airplane's cabins and holds, copied from the
-catalog when it's leased) are checked by that code and its tests, not by extra tables or triggers.
+relations between real entities, unique layout names, SimBrief Internal IDs and ICAO codes, and money in $5 steps.
+Values written by a single, validated code path (a layout's cabins and holds, written from the aircraft files at
+start) are checked by that code and its tests, not by extra tables or triggers.
 
-**Template copied at lease time (D-082, D-091, D-243).** The aircraft files in `data/aircraft/` hold **layouts**
-(airframes): templates, each a type in one configuration (737-800 two-class). An **airplane** is one leased plane made
-from a layout, like an object made from a class. When an airplane is leased, its layout's seats, its holds (SimBrief's
-Max Cargo split in the layout's shares) and the type's lease rate are copied into the database with it, along with the
-values read from its SimBrief airframe (D-242). Types themselves are reference data, refreshed from the catalog (D-093). From then on the database
-is the source of truth: editing the catalog changes future leases, never airplanes already in the fleet.
+**Layouts and ships (D-091, D-243, D-304).** The aircraft files in `data/aircraft/` hold **layouts** (airframes): a
+type in one configuration (737-800 Premium). Each layout is a `layout` row, written from the files at every start like
+the types, with its seats and hold shares. A layout has at most one **SimBrief profile** (`simbrief_profile`): the
+values read from a screenshot of its shared SimBrief airframe, which every airplane of the layout flies. An
+**airplane** (a ship, named "Ship N (layout)" by its `airplane_id`) points at its layout and keeps only its own state
+and lease terms: where it is, its fuel, the hourly lease rate copied from its type when it was leased (D-082), and its
+flight number. Until migration 18 each airplane carried its own copy of the seats, holds, limits and SimBrief values.
 
 ## Entity diagram
 
 ```mermaid
 erDiagram
-    aircraft_type ||--o{ airplane : "is a"
+    aircraft_type ||--o{ layout : "in a configuration (m18c)"
+    layout ||--o{ airplane : "is a"
+    layout ||--o{ layout_cabin : "seats by class"
+    layout ||--o{ layout_hold : "hold shares"
+    layout ||--o| simbrief_profile : "its SimBrief profile"
     airport ||--o{ airplane : "parked at"
-    airplane ||--o{ airplane_cabin : "seats by class"
-    airplane ||--o{ airplane_hold : "cargo holds"
     ledger_category ||--o{ ledger_line : classifies
-    airplane ||--o| airplane_limits : "limits (m5)"
     airplane ||--o| planned_flight : "planned (m5)"
     airport ||--o{ planned_flight : "from / to (m5)"
     planned_flight ||--o{ planned_flight_cabin : "passengers by class"
@@ -73,7 +75,6 @@ erDiagram
     flight_kind ||--o{ planned_flight : "kind (m10)"
     flight_kind ||--o{ flight : "kind (m10)"
     return_reason ||--o{ airplane : "why returned (m10)"
-    airplane ||--o| airplane_simbrief : "its SimBrief values (m15b)"
     airplane ||--o| instant_delivery : "bought delivery (m15b)"
     airport ||--o{ instant_delivery : "from / to (m15b)"
     accepted_breakdown ||--o{ accepted_line : "its lines (m16)"
@@ -101,8 +102,9 @@ Named groups of airplanes until milestone 15b, when rotations took over that job
 ### `aircraft_type`
 
 What a plane is (737-800, 737-800 BBJ2, 777F). Reference data: every type in the catalog is written here at each
-start, and edits to a type in the catalog update its row (D-093). Terms of a lease (rate, seats, holds) are copied
-onto each airplane instead, so a catalog edit never changes an airplane already leased (D-082).
+start, and edits to a type in the catalog update its row (D-093). The lease rate is copied onto each airplane, so
+a catalog edit never changes an airplane already leased (D-082). A type no layout uses may be deleted (migration 18
+deleted the 737-600's).
 
 | Column | Type | Rules |
 |---|---|---|
@@ -116,62 +118,38 @@ onto each airplane instead, so a catalog edit never changes an airplane already 
 
 ### `airplane`
 
-One leased plane, its lease terms, and where it is now.
+One leased plane (a ship), its lease terms, and where it is now. Rebuilt in migration 18: everything that describes
+it is its layout's (D-304), and it has no registration or tail number (D-305).
 
 | Column | Type | Rules |
 |---|---|---|
-| `airplane_id` | INTEGER PK | |
-| `registration` | TEXT | unique among airplanes in the fleet (a partial unique index `WHERE returned_on IS NULL`, migration 11, D-246), so a returned plane can be leased again as a new row; capitals, digits and `-`. Read from the airplane's SimBrief airframe (D-242). Not read from the sim: a livery's ATC ID won't match every registration |
-| `tail_number` | TEXT NULL | optional (design.md §3); NULL means the airplane has none. `CHECK` not empty when set |
-| `aircraft_type_id` | INTEGER | FK → `aircraft_type`, `ON DELETE RESTRICT` |
-| `airframe_name` | TEXT | the catalog airframe it was made from (`737-800 Two-class`), for display |
-| `simbrief_airframe_id` | TEXT | unique among airplanes in the fleet (partial unique index, migration 11); SimBrief's Internal ID, read from the screenshot (D-242). Each airplane has its own custom SimBrief airframe carrying its registration (D-087). A new screenshot may change it |
+| `airplane_id` | INTEGER PK | the ship number: "Ship 4" (`ship_name.h`). Kept through every rebuild |
+| `layout_id` | INTEGER | FK → `layout`, `ON DELETE RESTRICT`; its type is the layout's |
 | `leased_on` | TEXT | calendar date the lease started |
 | `hourly_lease_cents` | INTEGER | > 0, multiple of 500; the type's lease per block hour at lease time, kept for the life of the lease (D-082, D-284). `monthly_lease_cents` until migration 16 |
 | `location_airport_id` | INTEGER | FK → `airport`, `ON DELETE RESTRICT`; **current state**, moves after each flight |
 | `fuel_on_board_lb` | INTEGER | ≥ 0; **current state** (design.md §11, fuel stays in the tanks) |
 | `awaiting_delivery` | INTEGER | boolean; **current state**: 1 until the factory delivery flight is settled (milestone 6) |
-| `free_flight_number` | TEXT NULL | added in schema 3 (D-106): the default flight number of its free flights, 1–4 digits, unique (a unique index; several NULLs are allowed). NULL means none is set, and New Flight's field starts empty. Set at Add Aircraft (unique among airplanes in the fleet since migration 11) |
+| `free_flight_number` | TEXT NULL | added in schema 3 (D-106): the default flight number of its free flights, 1–4 digits, unique among airplanes in the fleet (a partial unique index). NULL means none is set, and New Flight's field starts empty. Set at Add Aircraft |
 | `returned_on` | TEXT NULL | calendar date the lease ended; NULL while the airplane is still leased |
 | `return_reason` | TEXT NULL | FK → `return_reason`, `ON DELETE RESTRICT` (schema 10; a `CHECK` before); set together with `returned_on` (`CHECK ((returned_on IS NULL) = (return_reason IS NULL))`). `'returned'` (Dave returns it from the aircraft screen) since migration 11; `'unpaid'` only on airplanes returned before migration 16, when a lease month could go unpaid |
 
-Indexes: `aircraft_type_id`, `location_airport_id` (New Flight lists what's parked at an airport), `return_reason`,
-and the partial unique indexes on `registration`, `simbrief_airframe_id` and `free_flight_number` (migration 11).
+Indexes: `layout_id`, `location_airport_id` (New Flight lists what's parked at an airport), `return_reason`, and the
+partial unique index on `free_flight_number` (`WHERE returned_on IS NULL`).
 
-An airplane is **in the fleet** while `returned_on` is NULL. A returned airplane stays in the database: its lease
-charges (and later its flights) point at it.
+Until migration 18 the table also had `registration` and `simbrief_airframe_id` (each unique in the fleet),
+`tail_number`, `aircraft_type_id` and `airframe_name` (the layout's name as text).
+
+An airplane is **in the fleet** while `returned_on` is NULL. A returned airplane stays in the database: its flights
+point at it, and it keeps its number. A new lease is a new row with the next number.
 
 The current-state columns, and `returned_on` and `return_reason` once, are the only columns in the database that are
-ever updated. Everything that changes them (a settled flight, an unpaid month) also writes the facts behind the
-change.
+ever updated. Everything that changes them (a settled flight) also writes the facts behind the change.
 
-One airplane row is one lease. Leasing the same registration again after a return makes a new row (migration 11); the old row keeps its flights and lease lines.
+### `airplane_cabin` and `airplane_hold` (dropped in migration 18)
 
-### `airplane_cabin`
-
-Seats per cabin class. Airliners and executive jets have rows; freighters have none (the lease code copies cabins
-only for those roles, and a test checks it).
-
-| Column | Type | Rules |
-|---|---|---|
-| `airplane_id` | INTEGER | FK → `airplane`, `ON DELETE CASCADE` |
-| `cabin_class` | TEXT | `CHECK (cabin_class IN ('economy', 'business', 'first'))` |
-| `seats` | INTEGER | > 0 |
-
-Primary key `(airplane_id, cabin_class)`.
-
-### `airplane_hold`
-
-Cargo holds, for every airplane (bags and belly cargo on airliners, bags on the BBJ2, cargo on freighters).
-
-| Column | Type | Rules |
-|---|---|---|
-| `airplane_id` | INTEGER | FK → `airplane`, `ON DELETE CASCADE` |
-| `hold` | TEXT | `CHECK (hold IN ('forward', 'aft', 'bulk', 'main_deck'))` |
-| `max_lb` | INTEGER | > 0 |
-| `ratio` | INTEGER | > 0; the hold's share of the split (4 and 5 for the 737's 4:5) |
-
-Primary key `(airplane_id, hold)`.
+Each airplane's seats per cabin class and its holds (`max_lb`, `ratio`), copied from its layout when it was leased.
+Migration 18 moved them to the layout (`layout_cabin`, `layout_hold`).
 
 ### `ledger_category`
 
@@ -243,13 +221,13 @@ ICAO code, at least one open paved runway of 4,000 ft or more, and a time zone i
 **Types from the catalog (D-093).** At each start, every type in the catalog is inserted or updated in
 `aircraft_type`, before any leasing.
 
-**Leasing (milestone 15b, D-242).** Airplanes are leased in the app from a SimBrief reading (Add Aircraft,
-`leaseAirplane` in `leasing.h`), in one transaction: the airplane, its layout's cabins, its holds (SimBrief's Max Cargo
-in the layout's shares), its limits and `airplane_simbrief` row, its type's `hourly_lease_cents`, and an instant
-delivery's row. Nothing is posted (D-284). Every check runs again inside the transaction (slots, seats against the
-layout, the registration, Internal ID and flight number free in the fleet, the delivery airport and its runway, cash
-not below zero); if one fails nothing is written. Until milestone 15b, airplanes were leased from `airline.yaml` at
-start.
+**Leasing (milestone 15b, D-242; layouts since milestone 18c, D-304).** Airplanes are leased in the app (Add Aircraft,
+`leaseAirplane` in `leasing.h`), in one transaction: the airplane on its layout, its type's `hourly_lease_cents`, an
+instant delivery's row, and for a layout's first lease its `simbrief_profile` from the screenshot. Nothing is posted
+(D-284). Every check runs again inside the transaction (a screenshot only when the layout has no profile, its seats
+against the layout, its Internal ID not another layout's profile, the flight number free in the fleet, slots, the
+delivery airport and its runway, cash not below zero); if one fails nothing is written. Until milestone 15b, airplanes
+were leased from `airline.yaml` at start.
 
 **Monthly lease charges (until migration 16).** The app charged every lease month whose start had passed, in date
 order, and returned an airplane (reason `unpaid`) when cash couldn't cover one. Since milestone 18 the lease is a line
@@ -268,22 +246,11 @@ lock (`busy_timeout`), and a transaction that can't begin writes nothing (D-098)
 
 Migration 3 adds four tables and one column, `airplane.free_flight_number` (D-106, in the `airplane` table above).
 
-### `airplane_limits`
+### `airplane_limits` (dropped in migration 18)
 
-The values New Flight needs before a SimBrief plan exists (D-100): since milestone 15b, read from the airplane's
-SimBrief airframe when it's leased (max payload is MZFW − empty weight) and replaced by a new screenshot (D-242). A separate table rather than new `airplane`
-columns because SQLite can only add a `NOT NULL` column with a default, and there's no right default for an airplane
-already leased: such an airplane gets its row at the next start, from its airframe. Until then it has no row, and New
-Flight says so.
-
-| Column | Type | Rules |
-|---|---|---|
-| `airplane_id` | INTEGER PK | FK → `airplane`, `ON DELETE CASCADE` |
-| `min_runway_ft` | INTEGER | > 0; compared with the destination's `longest_runway_ft` |
-| `mlw_lb` | INTEGER | > 0; the landing fee (design.md §11) and the landing-weight warning |
-| `passenger_weight_lb` | INTEGER | > 0; to cap cargo at max payload |
-| `bag_weight_lb` | INTEGER | ≥ 0; bags per passenger |
-| `max_payload_lb` | INTEGER | > 0; MZFW − empty weight |
+The values New Flight needs before a SimBrief plan exists (D-100): min runway, MLW, passenger and bag weights and max
+payload, one row per airplane. Since migration 18 they come from the layout's `simbrief_profile` (`airplaneLimits`,
+max payload being MZFW − empty weight).
 
 ### `planned_flight`
 
@@ -584,20 +551,11 @@ Every other column, rule and index is as before, in the same column order; the t
 `airplane` is rebuilt without `fleet_id`, and the `fleet` table is dropped (D-244). `return_reason` gains
 `'returned'`; `ledger_category` gains `delivery_fee` and `lease_refund`.
 
-### `airplane_simbrief`
+### `airplane_simbrief` (dropped in migration 18)
 
-The values read from the airplane's SimBrief airframe that `airplane_limits` doesn't hold (D-242, D-246). One row per
-airplane; **no row means no screenshot yet** (the airplanes leased before milestone 15b), so no column needs a NULL
-for "unknown". A new screenshot replaces the row (current state, like location and fuel).
-
-| Column | Type | Rules |
-|---|---|---|
-| `airplane_id` | INTEGER PK | FK → `airplane`, `ON DELETE CASCADE` |
-| `read_at` | TEXT | UTC instant of the reading |
-| `base_type` | TEXT | not empty; SimBrief's Base Type (`B738`, `BBJ2`) |
-| `max_passengers` | INTEGER | ≥ 0; equals the layout's seats when read |
-| `empty_weight_lb`, `mtow_lb`, `max_fuel_lb`, `max_cargo_lb` | INTEGER | > 0 |
-| `mzfw_lb` | INTEGER | > `empty_weight_lb` (`airplane_limits.max_payload_lb` is their difference) |
+The rest of an airplane's SimBrief screenshot (read time, base type, max passengers, empty weight, MZFW, MTOW, max
+fuel, max cargo), one row per airplane; no row meant no screenshot yet. Migration 18 seeded each layout's
+`simbrief_profile` from it.
 
 ### `instant_delivery` and `instant_delivery_line` (the lines dropped in migration 16)
 
@@ -632,10 +590,8 @@ at most. Only a month already charged is refunded, and a $0 refund writes no lin
 
 - **Returning** (`returnAirplane`): `returned_on` today with reason `returned`. Refused while the airplane has a
   planned flight. Until milestone 18 it also posted a refund for the unused days of a month already charged.
-- **A new screenshot** (`applyReread`): in one transaction, the limits, `airplane_simbrief`, the holds, the tail and
-  Internal ID, and the cabins and `airframe_name` when the layout changed. The type and registration can't change
-  (a rename would relabel past flights, D-246). Refused while the airplane has a planned flight. Settled flights keep
-  their own figures.
+- **A new screenshot** (`applyReread`): until migration 18 it replaced one airplane's limits, SimBrief values, holds,
+  tail and Internal ID. Since then it replaces its layout's `simbrief_profile` (see milestone 18c's processes).
 
 ## Milestone 16's tables (migration 12, schema version 12)
 
@@ -782,3 +738,86 @@ fits). The block out and block in positions have altitude 0.
   rows) gives every flight without a `flight_track` row one from its log, one transaction per flight. A flight whose
   log isn't found is skipped and looked for again at the next start.
 - **Flights** reads a flight's points by its `log_flight_id` when its map is drawn.
+
+## Milestone 18c: ships (migration 18, schema version 18)
+
+One SimBrief profile per layout, shared by its airplanes, so SayIntentions never rewrites the sim's registration
+(`docs/ships.md`, D-304, D-305). Migration 18 is a rebuild (foreign keys off), in one transaction:
+
+1. **`layout`, `layout_cabin`, `layout_hold` and `simbrief_profile` created** (below).
+2. **A layout for each layout name in use**, by the new names (`737-800 Two-class` → `737-800 Premium`, `737-800
+   All-economy` → `737-800 Economy`), in the order of its first airplane. Its cabins and holds are copied from its
+   newest airplane; the start-up sync writes the files' over them right after.
+3. **A profile per layout** from its newest leased airplane that has both an `airplane_simbrief` and an
+   `airplane_limits` row. Returned airplanes' rows go: they describe no ship Dave can fly. A layout with no such
+   airplane has no profile (Dave's BBJ2 VIP).
+4. **`airplane` rebuilt** with `layout_id` in place of its type, layout name, registration, tail number and SimBrief
+   airframe, keeping every `airplane_id`. `airplane_cabin`, `airplane_hold`, `airplane_limits` and
+   `airplane_simbrief` are dropped.
+5. **The 737-600 type is deleted** unless a layout uses it (its aircraft file is gone).
+
+On Dave's airline: seven ships with their flights, Ships 4, 6 and 7 leased, three profiles, cash unchanged
+(`Ships.DISABLED_DavesAirlineCopy`).
+
+### `layout`
+
+A type in one configuration, from the aircraft files (`737-800 Premium`). Reference data like `aircraft_type`:
+written at every start (`syncCatalogLayouts` in `layouts.cpp`, after the types), by name. A layout the files no longer
+have keeps its row and its last cabins and holds, for the returned airplanes that point at it.
+
+| Column | Type | Rules |
+|---|---|---|
+| `layout_id` | INTEGER PK | |
+| `aircraft_type_id` | INTEGER | FK → `aircraft_type`, `ON DELETE RESTRICT`; indexed |
+| `name` | TEXT | `UNIQUE`, not empty |
+
+### `layout_cabin` and `layout_hold`
+
+The layout's seats per cabin class (none for a freighter) and its hold shares, replaced from the files at every start.
+A hold's limit is SimBrief's Max Cargo split in these shares (`holdsForMaxCargo`, D-246), from the layout's profile.
+
+| `layout_cabin` | Type | Rules |
+|---|---|---|
+| `layout_id` | INTEGER | FK → `layout`, `ON DELETE CASCADE` |
+| `cabin_class` | TEXT | `CHECK (cabin_class IN ('economy', 'business', 'first'))` |
+| `seats` | INTEGER | > 0 |
+
+| `layout_hold` | Type | Rules |
+|---|---|---|
+| `layout_id` | INTEGER | FK → `layout`, `ON DELETE CASCADE` |
+| `hold` | TEXT | `CHECK (hold IN ('forward', 'aft', 'bulk', 'main_deck'))` |
+| `share_lb` | INTEGER | > 0; the hold's share of Max Cargo, from the file |
+| `ratio` | INTEGER | > 0; the hold's share of the bag split (4 and 5 for the 737's 4:5) |
+
+Primary keys `(layout_id, cabin_class)` and `(layout_id, hold)`.
+
+### `simbrief_profile`
+
+What the screenshot of the layout's shared SimBrief airframe gave (D-242, D-304). One row per layout at most; **no
+row means no screenshot yet**, so the layout's ships can't be flown until one is read. **Current state:** a new
+screenshot replaces the row; settled flights keep their own figures.
+
+| Column | Type | Rules |
+|---|---|---|
+| `layout_id` | INTEGER PK | FK → `layout`, `ON DELETE CASCADE` |
+| `simbrief_airframe_id` | TEXT | `UNIQUE`, not empty: SimBrief's Internal ID. Its registration is the livery's default and isn't stored (D-305) |
+| `read_at` | TEXT | UTC instant of the reading |
+| `base_type` | TEXT | not empty; SimBrief's Base Type (`B738`, `BBJ2`) |
+| `max_passengers` | INTEGER | ≥ 0; equals the layout's seats when read |
+| `empty_weight_lb`, `mtow_lb`, `max_fuel_lb`, `max_cargo_lb`, `min_runway_ft`, `mlw_lb`, `passenger_weight_lb` | INTEGER | > 0 |
+| `mzfw_lb` | INTEGER | > `empty_weight_lb`; max payload is their difference |
+| `bag_weight_lb` | INTEGER | ≥ 0 |
+
+## Milestone 18c's processes
+
+- **The layouts sync** at every start, after the types (`AirlineSession`): each layout in the files is inserted or
+  updated by name, its cabins and holds replaced, in one transaction.
+- **Leasing** a layout without a profile needs the screenshot, and writes the profile with the airplane; a layout with
+  one takes no screenshot (`leaseAirplane`).
+- **A new screenshot** (`applyReread`, from any ship of the layout) replaces the layout's `simbrief_profile`, so every
+  ship of the layout flies the new values. Refused while the ship is returned, while any ship of the layout has a
+  planned flight (its limits would change under the dispatch report), when the seats don't match the layout or the
+  Internal ID is another layout's profile.
+- **Flying** a ship whose layout has no profile is refused with "Ship N needs its layout's SimBrief profile: use New
+  screenshot on the aircraft screen." (`flyRefusal`).
+- **The event log** names the ship by `airplane_id` in `flight_accepted` (recorder.md).

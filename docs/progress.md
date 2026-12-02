@@ -22,6 +22,43 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-01 — Milestone 18c built: ships (0.25.0)
+
+**Done:**
+- The plan `docs/plans/2026-12-01-milestone-18c-ships.md`, all 7 tasks, on `main`. Migration 18: `layout`,
+  `layout_cabin`, `layout_hold` and `simbrief_profile` replace the airplane's registration, tail, cabins, holds, limits
+  and SimBrief rows; it backs up to `blocktime.before-schema-18.db` first and seeds each layout's profile from its
+  newest leased ship. Airplanes are "Ship N (layout)" everywhere (Fleet, the aircraft screen, Live, New Flight, the
+  logbook, the feed, the replay). Add Aircraft starts from the layout and asks for a screenshot only when the layout
+  has no profile; New screenshot updates the layout's profile for every ship of it. `--fly <ship number>`.
+- 737-800 Premium (was Two-class) and Economy (was All-economy); the 737-600 removed.
+- Docs: `docs/ships.md` ("As built"), `database.md`, `fleet.md`, `design.md`, `dispatch.md`, `recorder.md`, README
+  (upgrade steps), roadmap. D-306 (Proposed) logs the build's own calls.
+- `Ships.DISABLED_DavesAirlineCopy` ran migration 18 on a scratch copy of Dave's airline: Ships 4, 6 and 7 leased,
+  three profiles seeded, the logbook's longest "Ship 2 (777-300ER Standard)". Dave's own file was never opened.
+
+**Working / verified:**
+- The final review's one Important finding fixed: Fly on a ship whose layout has no profile did nothing visible; the
+  Fleet card now reads "Needs SimBrief profile", disabled. Deferred minors: the migration seeds a layout's profile from
+  its newest ship, not the planned one (only with two ships of a layout); `writeProfile`'s INSERT OR REPLACE;
+  New screenshot enabled while another ship of the layout has a flight planned; no planned flight in the migration
+  fixture; the start-up sync rewrites seats and holds each launch (D-099).
+- Debug and release build with no warnings; all 1,411 tests pass; qmllint reports only ReplayBar's info line. Demo grabs of
+  Fleet, the aircraft screen and Add Aircraft (pick, empty) checked by eye.
+
+**Unverified or broken:**
+- Not run in the sim. On the next flight Dave should see: Fleet's cards Ship 4, 6 and 7; Add Aircraft offering the
+  737-800 Economy with "profile read" and no screenshot; New Flight's SimBrief link opening the layout's profile, and
+  SayIntentions leaving the sim's registration alone (if each profile's registration is its livery's default); the
+  feed's "STARTED RECORDING  Ship N  KXXX → KYYY".
+- Whether each of the three seeded SimBrief profiles carries its livery's default registration: Dave checks in
+  SimBrief.
+
+**Decisions waiting on Dave:** D-306 (airplane drops `aircraft_type_id`; no reread layout picker; "—" without a
+profile; the lease button "Lease a {layout}").
+
+**Next step:** milestone 19's brainstorm (Journeys) from D-303, in a new session.
+
 ## 2026-12-01 — Milestone 18c planned: ships (and Journeys rethought)
 
 **Done:**
