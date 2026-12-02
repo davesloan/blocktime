@@ -573,3 +573,70 @@ TEST_F(JourneyStoreTest, PlannedWrongLegRefused) {
     EXPECT_EQ(error, "Ship 4 isn't on a journey.");
     EXPECT_EQ(count("SELECT COUNT(*) FROM planned_flight"), 0);
 }
+
+TEST_F(JourneyStoreTest, ChosenStartLegPlanned) {  // D-317: KSLC starts legs 2 and 4
+    const std::int64_t id = create(west());
+    moveShip(bos_, "KSLC");
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    EXPECT_EQ(loadJourney(db_, id)->nextLeg, 1u);
+    const FlightAirplane a = *loadFlightAirplane(db_, bos_);
+    const auto plan = nextLegPlan(db_, a, &error, 3);
+    ASSERT_TRUE(plan.has_value()) << error;
+    EXPECT_EQ(plan->destinationIcao, "KBOS");
+    EXPECT_EQ(plan->legNumber, 4);
+    const FlightDraft d =
+        FlightDraft::forJourneyLeg(a, Rates{}, *plan, checkDestination(db_, a, plan->destinationIcao));
+    ASSERT_TRUE(createPlannedFlight(db_, d.toNew("2026-12-01T12:00:00Z", {}), &error).has_value()) << error;
+    const auto j = loadJourney(db_, id);
+    EXPECT_EQ(j->nextLeg, 3u);
+    EXPECT_TRUE(j->legs[3].planned);
+    const auto again = nextLegPlan(db_, a, &error);  // the form's reopen check
+    ASSERT_TRUE(again.has_value()) << error;
+    EXPECT_EQ(again->legNumber, 4);
+}
+
+TEST_F(JourneyStoreTest, ChosenStartLegIgnoredWhenNotAChainStart) {
+    const std::int64_t id = create(northAtlantic());
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    const auto plan = nextLegPlan(db_, *loadFlightAirplane(db_, bos_), &error, 2);  // BIKF–EIDW, connecting
+    ASSERT_TRUE(plan.has_value()) << error;
+    EXPECT_EQ(plan->legNumber, 1);
+    EXPECT_EQ(plan->destinationIcao, "CYYR");
+}
+
+TEST_F(JourneyStoreTest, ChosenStartLegRefusedOnceFlown) {
+    const std::int64_t id = create(west());
+    moveShip(bos_, "KSLC");
+    std::string error;
+    ASSERT_TRUE(startJourney(db_, id, bos_, &error)) << error;
+    fly(*loadJourney(db_, id), 1, bos_, "2026-12-02T10:00:00Z");  // KSLC → KABQ
+    moveShip(bos_, "KSLC");
+    const auto j = loadJourney(db_, id);
+    EXPECT_EQ(j->nextLeg, 2u);
+    EXPECT_FALSE(nextLegPlan(db_, *loadFlightAirplane(db_, bos_), &error, 3).has_value());
+    EXPECT_EQ(error, "Ship 3 is at KSLC; Mountain Loop's next leg starts at KABQ.");
+
+    NewPlannedFlight f;
+    f.airplaneId = bos_;
+    f.originIcao = "KSLC";
+    f.destinationIcao = "KBOS";
+    f.flightNumber = j->legs[3].flightNumber;
+    f.kind = FlightKind::Passenger;
+    f.cabins = {{"economy", 100}};
+    f.fuelPriceCentsPer100Lb = 4100;
+    f.plannedAt = "2026-12-02T12:00:00Z";
+    f.journeyLegId = j->legs[3].id;
+    EXPECT_FALSE(createPlannedFlight(db_, f, &error).has_value());
+    EXPECT_EQ(error, "That isn't Mountain Loop's next leg (leg 3, KABQ–KSLC).");
+}
+
+TEST_F(JourneyStoreTest, CanStartAtLeg) {
+    const JourneyView w = *loadJourney(db_, create(west()));
+    EXPECT_TRUE(canStartAtLeg(w, 1, "KSLC"));
+    EXPECT_TRUE(canStartAtLeg(w, 3, "KSLC"));
+    EXPECT_FALSE(canStartAtLeg(w, 3, "KSAN"));
+    const JourneyView na = *loadJourney(db_, create(northAtlantic()));
+    EXPECT_FALSE(canStartAtLeg(na, 2, "BIKF"));
+}

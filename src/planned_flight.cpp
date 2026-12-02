@@ -185,6 +185,9 @@ std::string journeyLegRefusal(db::Database& db, const NewPlannedFlight& f) {
     if (!journey) return std::format("{} isn't on a journey.", shipLabel(f.airplaneId));
     if (!journey->nextLeg) return std::format("{} has no leg to fly.", journey->name);
     const JourneyLegView& next = journey->legs[*journey->nextLeg];
+    for (std::size_t i = 0; i < journey->legs.size(); ++i) {  // a chain start the ship was clicked on (D-317)
+        if (journey->legs[i].id == *f.journeyLegId && canStartAtLeg(*journey, i, f.originIcao)) return "";
+    }
     if (next.id != *f.journeyLegId) {
         return std::format("That isn't {}'s next leg (leg {}, {}\u2013{}).", journey->name, next.seq, next.originIcao,
                            next.destinationIcao);

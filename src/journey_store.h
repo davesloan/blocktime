@@ -106,7 +106,12 @@ struct JourneyLegPlan {
     std::string carriedFromIcao;  // a connecting leg: where its chain's load was boarded
     int legNumber = 0, legCount = 0;
 };
-std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane& airplane, std::string* error);
+// `chosenLeg` (D-317): a leg the ship was clicked on, honoured when canStartAtLeg; otherwise the derived next leg.
+std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane& airplane, std::string* error,
+                                          std::optional<std::size_t> chosenLeg = std::nullopt);
+// True when leg i can be a started journey's first leg: nothing flown, no leg planned, the leg starts a chain (isn't
+// connecting) and its origin is `shipIcao` (D-317).
+bool canStartAtLeg(const JourneyView& j, std::size_t i, std::string_view shipIcao);
 
 // A journey leg's kind by the type's role: airliner passengers, executive VIP, freighter cargo (D-307).
 FlightKind journeyKind(std::string_view role);

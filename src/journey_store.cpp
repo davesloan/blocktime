@@ -79,6 +79,13 @@ void deriveState(db::Database& db, JourneyView& j) {
         return;
     }
     if (!j.airplaneId) return;
+    // Started, nothing flown, a leg planned: that leg, which may be a later chain start the ship was clicked on (D-317).
+    for (std::size_t i = 0; i < j.legs.size(); ++i) {
+        if (j.legs[i].planned) {
+            j.nextLeg = i;
+            return;
+        }
+    }
     // Started, nothing flown: the first leg starting a chain where the ship is.
     db::Statement at(db, "SELECT p.icao_code FROM airplane a JOIN airport p ON p.airport_id = a.location_airport_id"
                          " WHERE a.airplane_id = ?");
@@ -590,7 +597,14 @@ std::optional<LoadRoll> journeyLegLoads(db::Database& db, const FlightAirplane& 
     return l;
 }
 
-std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane& airplane, std::string* error) {
+bool canStartAtLeg(const JourneyView& j, std::size_t i, std::string_view shipIcao) {
+    if (i >= j.legs.size() || j.legsFlown() > 0) return false;
+    if (std::any_of(j.legs.begin(), j.legs.end(), [](const JourneyLegView& l) { return l.planned; })) return false;
+    return !j.legs[i].connecting && j.legs[i].originIcao == shipIcao;
+}
+
+std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane& airplane, std::string* error,
+                                          std::optional<std::size_t> chosenLeg) {
     const auto refuse = [&](std::string message) -> std::optional<JourneyLegPlan> {
         fail(error, std::move(message));
         return std::nullopt;
@@ -598,7 +612,8 @@ std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane
     const auto j = journeyOfAirplane(db, airplane.airplaneId);
     if (!j) return refuse(std::format("{} isn't on a journey.", shipLabel(airplane.airplaneId)));
     if (!j->nextLeg) return refuse(std::format("{} has no leg to fly.", j->name));
-    const std::size_t i = *j->nextLeg;
+    const std::size_t i =
+        chosenLeg && canStartAtLeg(*j, *chosenLeg, airplane.originIcao) ? *chosenLeg : *j->nextLeg;
     const JourneyLegView& leg = j->legs[i];
     if (leg.originIcao != airplane.originIcao) {
         return refuse(std::format("{} is at {}; {}'s next leg starts at {}.", shipLabel(airplane.airplaneId),
