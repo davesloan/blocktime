@@ -105,7 +105,40 @@ bool seedDemoJourneys(db::Database& db, std::string* error) {
     west.startIcao = "KSAN";
     west.legs = {{"KSLC", false}, {"KABQ", false}, {"KBFI", false}, {"KSAN", false}};
     west.createdAt = instant(now - hours(47));
-    return create(db, west, error).has_value();
+    if (!create(db, west, error)) return false;
+
+    // Paused: one leg flown, then the ship left it.
+    NewJourney rockies;
+    rockies.name = "Demo Rockies";
+    rockies.layoutName = layout;
+    rockies.startIcao = "KSLC";
+    rockies.legs = {{"KABQ", false}, {"KSAN", false}, {"KBFI", false}, {"KSLC", false}};
+    rockies.createdAt = instant(now - hours(120));
+    const auto rockiesId = create(db, rockies, error);
+    if (!rockiesId) return false;
+    const auto paused = loadJourney(db, *rockiesId);
+    if (!paused) return fail("the demo journey wasn't found");
+    if (!insertFlight(db, airplaneId, paused->legs[0], instant(now - hours(100)), instant(now - hours(98)), error)) {
+        return false;
+    }
+
+    // Complete: every leg flown, across the Pacific and back.
+    NewJourney pacific;
+    pacific.name = "Demo Pacific";
+    pacific.layoutName = layout;
+    pacific.startIcao = "KBFI";
+    pacific.legs = {{"PANC", false}, {"RJTT", false}, {"PANC", false}, {"KBFI", false}};
+    pacific.createdAt = instant(now - hours(240));
+    const auto pacificId = create(db, pacific, error);
+    if (!pacificId) return false;
+    const auto complete = loadJourney(db, *pacificId);
+    if (!complete) return fail("the demo journey wasn't found");
+    for (std::size_t i = 0; i < complete->legs.size(); ++i) {
+        const auto out = now - hours(230 - 20 * static_cast<int>(i));
+        const auto in = out + std::chrono::minutes(static_cast<int>(complete->legs[i].distanceNm / 7.3) + 30);
+        if (!insertFlight(db, airplaneId, complete->legs[i], instant(out), instant(in), error)) return false;
+    }
+    return true;
 }
 
 }  // namespace blocktime

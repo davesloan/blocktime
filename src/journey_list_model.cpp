@@ -62,7 +62,7 @@ QVariant JourneyListModel::data(const QModelIndex& index, int role) const {
 QHash<int, QByteArray> JourneyListModel::roleNames() const {
     return {{JourneyIdRole, "journeyId"},       {NameRole, "name"},
             {StartIcaoRole, "startIcao"},       {StartCityRole, "startCity"},
-            {LayoutNameRole, "layoutName"},     {StateRole, "state"},
+            {LayoutNameRole, "layoutName"},     {StateRole, "journeyState"},
             {PillTextRole, "pillText"},         {ProgressTextRole, "progressText"},
             {DistanceTextRole, "distanceText"}, {WhereTextRole, "whereText"},
             {LegBarRole, "legBar"},             {MapLegsRole, "mapLegs"}};

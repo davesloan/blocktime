@@ -684,14 +684,15 @@ TEST(JourneyListModel, MapUnwrapsAntimeridian) {
     }
 }
 
-// --demo's journeys (D-307): one flying with two legs flown and its ship at the next leg's origin, one planned.
+// --demo's journeys (D-307): one in each state, in the list's order; the flying one has two legs flown and its ship
+// at the next leg's origin.
 TEST(JourneyListModel, DemoSeed) {
     db::Database db = test::testAirline();
     test::addJourneyAirports(db);
     std::string error;
     ASSERT_TRUE(seedDemoJourneys(db, &error)) << error;
     const auto journeys = listJourneys(db);
-    ASSERT_EQ(journeys.size(), 2u);
+    ASSERT_EQ(journeys.size(), 4u) << "one per state";
     const JourneyView& flying = journeys[0];
     EXPECT_EQ(flying.state, JourneyState::Flying);
     EXPECT_EQ(flying.legsFlown(), 2);
@@ -699,7 +700,12 @@ TEST(JourneyListModel, DemoSeed) {
     ASSERT_TRUE(flying.nextLeg.has_value());
     const auto plan = nextLegPlan(db, *loadFlightAirplane(db, *flying.airplaneId), &error);
     EXPECT_TRUE(plan.has_value()) << "Continue Journey works on the demo: " << error;
-    EXPECT_EQ(journeys[1].state, JourneyState::Planned);
+    EXPECT_EQ(journeys[1].state, JourneyState::Paused);
+    EXPECT_EQ(journeys[1].legsFlown(), 1);
+    EXPECT_FALSE(journeys[1].airplaneId.has_value());
+    EXPECT_EQ(journeys[2].state, JourneyState::Planned);
+    EXPECT_EQ(journeys[3].state, JourneyState::Complete);
+    EXPECT_EQ(journeys[3].legsFlown(), static_cast<int>(journeys[3].legs.size()));
 }
 
 // A ship on a journey (D-307): the journey border, Continue Journey, and the journey's next leg; its planned leg

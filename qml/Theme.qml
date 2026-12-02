@@ -266,6 +266,26 @@ QtObject {
     readonly property color glyphAir: "#4B5563"       // flying a background leg (rotations, later)
     readonly property color rotation: "#2DD4BF"       // a rotation plane's border and ribbon (later)
     readonly property color journey: "#A78BFA"        // a journey plane's border and ribbon (later)
+
+    // Journeys (D-307, mockup m19 v4 screen 1): the list's cards
+    readonly property color journeySurface: "#241D3D"   // journey mixed into bg: a flying journey's pill
+    readonly property color rotationSurface: "#0F2A28"  // rotation mixed into bg: a complete journey's pill
+    readonly property color journeyStripe: "#3A2F63"    // the next leg's stripes between the journey colour
+    readonly property color legTodo: "#2A313C"          // a leg still to fly on the leg bar
+    readonly property color loopMapBg: "#0A0D11"        // the mini map's dark thumbnail
+    readonly property int journeyCardMapWidth: 230
+    readonly property int journeyCardMapHeight: 76
+    readonly property int legBarHeight: 12
+    readonly property int legBarGap: 3                  // between legs; none inside a connecting chain
+    readonly property int legBarRadius: 2
+    readonly property int legStripeWidth: 4            // the next leg's stripes, drawn once
+    readonly property int loopMapLineWidth: 2           // a flown leg on the mini map
+    readonly property real loopMapDotWidth: 1.6         // a leg still to fly: dotted
+    readonly property int loopMapStartSize: 9           // the ring at the start and end
+    readonly property int journeyPillHeight: 24
+    readonly property int fontSizeJourneyName: 17
+    readonly property int fontSizePill: 11
+    readonly property real pillLetterSpacing: 0.7
     readonly property color slotLockedBg: "#12161C"
     readonly property color slotLockedBorder: "#1D232B"
     readonly property color slotEmptyBorder: "#3A4656"

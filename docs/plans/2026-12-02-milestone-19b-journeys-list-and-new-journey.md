@@ -225,7 +225,7 @@ catalog (rules, per-leg distance, flight numbers, warnings, refusals) and is the
     airport's city, or its name with no city, D-181).
   - `JourneyListModel(std::vector<JourneyView>, std::map<std::int64_t, int> blockMinutes, QObject* parent = nullptr)`,
     `reset(...)` with the same two arguments. `count` and `emptyText` (now `"No journeys yet."` or `""`) stay.
-  - Roles: `journeyId` (qint64), `name`, `startIcao`, `startCity`, `layoutName`, `state` (`"flying"`, `"paused"`,
+  - Roles: `journeyId` (qint64), `name`, `startIcao`, `startCity`, `layoutName`, `journeyState` (`"flying"`, `"paused"`,
     `"planned"`, `"complete"`), `pillText`, `progressText` (bold part) and `distanceText` (the rest), `whereText`,
     `legBar` (list of `{share, state: "flown"|"next"|"todo", joinsPrevious}`), `mapLegs` (list of
     `{x1, y1, x2, y2, flown}` in a 640 × 260 box).

@@ -339,6 +339,9 @@ set(BLOCKTIME_QML_FILES
   qml/AirplaneGlyph.qml
   qml/HoldBar.qml
   qml/JourneysPage.qml
+  qml/JourneyCard.qml
+  qml/LegBar.qml
+  qml/LoopMap.qml
   qml/MoneyPage.qml
   qml/RouteMap.qml
   qml/TrackDot.qml
