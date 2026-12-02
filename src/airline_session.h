@@ -17,6 +17,7 @@
 #include "airline_queries.h"
 #include "catalog.h"
 #include "gate_picker.h"
+#include "journey_store.h"
 #include "loads.h"
 #include "logbook.h"
 #include "dates.h"
@@ -50,6 +51,7 @@ public:
     Cents cash();
     double hoursFlown();  // Dave's, from the settled flights (D-114)
     Logbook logbook();    // Dave's pilot logbook (D-293); empty without a database or if the read failed
+    std::vector<JourneyView> journeys();  // flying, paused, planned, complete (D-307); empty without a database
     std::string airlineName() const;  // "" without a valid airline.yaml
     std::string airlineIcao() const;  // "" without a valid airline.yaml
     std::string airlineCallsign() const;  // "" without a valid airline.yaml

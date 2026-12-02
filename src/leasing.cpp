@@ -8,6 +8,7 @@
 #include <format>
 
 #include "airline_queries.h"
+#include "journey_store.h"
 #include "layouts.h"
 #include "money.h"
 #include "ship_name.h"
@@ -111,6 +112,7 @@ std::string check(db::Database& db, const LeaseRequest& req, std::optional<int> 
         db::Statement owner(db, "SELECT airplane_id FROM airplane WHERE free_flight_number = ? AND returned_on IS NULL");
         owner.bind(1, req.flightNumber);
         if (owner.next()) return std::format("Flight number {} belongs to {}.", req.flightNumber, shipLabel(owner.integer(0)));
+        if (std::string clash = journeyNumberClash(db, req.flightNumber); !clash.empty()) return clash;  // D-307
     }
     const auto hours = hoursFlown(db);
     const auto inFleet = fleetSize(db);
@@ -364,6 +366,9 @@ std::string returnAirplane(db::Database& db, std::int64_t airplaneId, Date today
     if (!c) return "That airplane isn't in the database.";
     if (c->returned) return shipLabel(airplaneId) + " has been returned.";
     if (c->planned) return shipLabel(airplaneId) + " has a flight planned. Settle or cancel it first.";
+    if (const auto journey = journeyOfAirplane(db, airplaneId)) {  // D-309
+        return std::format("{} is on the journey {}: pause it first.", shipLabel(airplaneId), journey->name);
+    }
 
     std::string error;
     db::Statement ret(db, "UPDATE airplane SET returned_on = ?, return_reason = 'returned' WHERE airplane_id = ?");

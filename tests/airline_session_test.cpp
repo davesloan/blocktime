@@ -191,3 +191,15 @@ TEST_F(AirlineSessionTest, GateContextFromCatalogAndConfig) {
     EXPECT_TRUE(charter->preferred.empty());
     EXPECT_FALSE(session.gateContext("A320", FlightKind::Passenger, "KPDX").has_value());
 }
+
+TEST_F(AirlineSessionTest, JourneysFromTheDatabase) {  // D-307
+    copyConfig();
+    importKbfi();
+    AirlineSession session = AirlineSession::start(paths_, d(2026, 11, 22));
+    EXPECT_TRUE(session.journeys().empty());
+    ASSERT_TRUE(session.database()->exec(
+        "INSERT INTO journey (name, layout_id, start_airport_id, first_flight_number, created_at)"
+        " SELECT 'Around the World', layout_id, 1, 1200, '2026-12-01T10:00:00Z' FROM layout LIMIT 1"));
+    ASSERT_EQ(session.journeys().size(), 1u);
+    EXPECT_EQ(session.journeys()[0].name, "Around the World");
+}

@@ -110,6 +110,49 @@ inline void setUpTestAirline(db::Database& db) {
     ASSERT_EQ(leaseAirplane(db, b738, Rates{}, 2).refusal, "");
 }
 
+// Journeys (milestone 19a): the airports the journey tests fly between (KSAN is already there).
+inline void addJourneyAirports(db::Database& db) {
+    ASSERT_TRUE(db.exec(
+        "INSERT INTO airport (icao_code, name, latitude, longitude, elevation_ft, country_code, time_zone,"
+        " longest_runway_ft) VALUES"
+        " ('KBOS', 'Boston Logan', 42.3643, -71.0052, 20, 'US', 'America/New_York', 10083),"
+        " ('CYYR', 'Goose Bay', 53.3192, -60.4258, 160, 'CA', 'America/Goose_Bay', 11046),"
+        " ('BIKF', 'Keflavik', 63.985, -22.6056, 171, 'IS', 'Atlantic/Reykjavik', 10056),"
+        " ('EIDW', 'Dublin', 53.4213, -6.2701, 242, 'IE', 'Europe/Dublin', 10200),"
+        " ('KSLC', 'Salt Lake City', 40.7884, -111.9778, 4227, 'US', 'America/Denver', 12003),"
+        " ('KABQ', 'Albuquerque', 35.0402, -106.6091, 5355, 'US', 'America/Denver', 13793)"));
+}
+
+// Leases another ship of a layout whose profile was read already, delivered at once to `icao`. Its airplane_id.
+inline std::int64_t leaseShipAt(db::Database& db, const std::string& layout, const std::string& icao,
+                                const std::string& flightNumber = "") {
+    const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
+    const CatalogAirframe* a = catalog.airframe(layout);
+    EXPECT_NE(a, nullptr) << layout;
+    if (!a) return 0;
+    const LeaseRequest request{std::nullopt, catalog.type(a->typeCode), a, flightNumber, icao,
+                               testAirlineConfig().foundedOn};
+    const LeaseResult result = leaseAirplane(db, request, Rates{}, 20);
+    EXPECT_EQ(result.refusal, "");
+    return result.airplaneId.value_or(0);
+}
+
+// A settled flight row, as settling writes it, for linking to a journey leg. Its flight_id.
+inline std::int64_t insertFlownFlight(db::Database& db, std::int64_t airplaneId, const std::string& from,
+                                      const std::string& to, const std::string& blockIn,
+                                      const std::string& number = "1", int cargoLb = 0) {
+    const std::string sql =
+        "INSERT INTO flight (log_flight_id, airplane_id, flight_number, kind, origin_airport_id,"
+        " planned_destination_airport_id, arrival_airport_id, cargo_lb, fuel_price_cents_per_100lb, planned_at,"
+        " block_out_at, block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb) SELECT '" + blockIn + "', " +
+        std::to_string(airplaneId) + ", '" + number + "', 'passenger', o.airport_id, d.airport_id, d.airport_id, " +
+        std::to_string(cargoLb) + ", 4100, '2026-11-23T10:00:00Z', '2026-11-23T10:00:00Z', '" + blockIn +
+        "', 0, 20000, 9400 FROM airport o, airport d WHERE o.icao_code = '" + from + "' AND d.icao_code = '" + to + "'";
+    std::string error;
+    EXPECT_TRUE(db.exec(sql, &error)) << error;
+    return db.lastInsertRowId();
+}
+
 inline db::Database testAirline() {
     db::Database db = db::Database::openInMemory();
     setUpTestAirline(db);

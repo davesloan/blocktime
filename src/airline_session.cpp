@@ -98,6 +98,8 @@ Logbook AirlineSession::logbook() {
     return db_ ? readLogbook(*db_).value_or(emptyLogbook()) : emptyLogbook();
 }
 
+std::vector<JourneyView> AirlineSession::journeys() { return db_ ? listJourneys(*db_) : std::vector<JourneyView>{}; }
+
 std::string AirlineSession::airlineName() const { return config_ ? config_->identity.name : std::string(); }
 
 std::string AirlineSession::airlineIcao() const { return config_ ? config_->identity.icaoCode : std::string(); }

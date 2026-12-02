@@ -1,0 +1,85 @@
+// BlockTime
+// Copyright (C) 2026 Dave Sloan
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Journeys in the database (docs/journeys.md, D-307, D-309): creating one, reading it with its derived state and next
+// leg, starting it with a ship (at any leg that starts a chain), pausing, resuming and deleting it. A journey only
+// points at its flights; it never changes them.
+
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "journey_rules.h"
+#include "sqlite_db.h"
+
+namespace blocktime {
+
+enum class JourneyState { Planned, Flying, Paused, Complete };
+
+struct NewJourney {
+    std::string name, layoutName, startIcao;
+    int firstFlightNumber = 0;
+    SkippedDigits skip;
+    struct Leg {
+        std::string destinationIcao;
+        bool connecting = false;
+    };
+    std::vector<Leg> legs;
+    std::string createdAt;  // UTC instant
+};
+
+struct JourneyLegView {
+    std::int64_t id = 0;
+    int seq = 0;
+    std::string originIcao, destinationIcao, originName, destinationName;
+    double distanceNm = 0, courseDeg = 0;
+    bool connecting = false;
+    std::string flightNumber;
+    std::optional<std::int64_t> flightId;  // its settled flight, once flown
+    bool planned = false;                  // a planned flight is this leg
+};
+
+struct JourneyView {
+    std::int64_t id = 0;
+    std::string name, layoutName, typeCode, family, startIcao, startName;
+    std::optional<std::int64_t> airplaneId;  // the ship on it now
+    int firstFlightNumber = 0;
+    SkippedDigits skip;
+    std::vector<JourneyLegView> legs;  // by seq
+    JourneyState state = JourneyState::Planned;
+    // Index into legs: the leg to fly next. None while planned (no ship picked yet) and once complete.
+    std::optional<std::size_t> nextLeg;
+
+    double totalNm() const;
+    int legsFlown() const;
+};
+
+// Validates the loop (checkJourney) and numbers its legs (assignFlightNumbers), then writes it in one transaction.
+// Refuses a name in use and a leg number another journey's leg, a ship's free-flight number or a planned flight has.
+std::optional<std::int64_t> createJourney(db::Database& db, const NewJourney& journey, std::string* error);
+std::vector<JourneyView> listJourneys(db::Database& db);  // flying, paused, planned, complete; then by name
+std::optional<JourneyView> loadJourney(db::Database& db, std::int64_t journeyId);
+std::optional<JourneyView> journeyOfAirplane(db::Database& db, std::int64_t airplaneId);
+
+// Ships of the journey's layout, in the fleet, delivered, on no journey and with no planned flight, parked where a
+// planned journey can start (a leg that isn't connecting) or a paused one resume (its next leg's origin). By id.
+std::vector<std::int64_t> shipsThatCanFly(db::Database& db, const JourneyView& journey);
+
+// `airlineIcao` ("XLY") goes in front of a planned leg's number in the refusals; "" leaves it out.
+bool startJourney(db::Database& db, std::int64_t journeyId, std::int64_t airplaneId, std::string* error);
+bool pauseJourney(db::Database& db, std::int64_t journeyId, std::string* error, std::string_view airlineIcao = "");
+bool resumeJourney(db::Database& db, std::int64_t journeyId, std::int64_t airplaneId, std::string* error);
+// The journey, its legs and their links to flights go; the flights and the ship stay where they are.
+bool deleteJourney(db::Database& db, std::int64_t journeyId, std::string* error, std::string_view airlineIcao = "");
+
+// "" when no journey leg has the number; else why a free flight can't use it:
+// "1205 is a journey leg's flight number (Around the World)."
+std::string journeyNumberClash(db::Database& db, std::string_view flightNumber);
+
+}  // namespace blocktime

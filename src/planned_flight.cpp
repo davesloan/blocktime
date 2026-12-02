@@ -13,6 +13,7 @@
 #include "accepted_breakdown.h"
 #include "airline_queries.h"
 #include "geo.h"
+#include "journey_store.h"
 #include "layouts.h"
 #include "ship_name.h"
 #include "taxi_history.h"
@@ -155,6 +156,7 @@ std::optional<std::int64_t> createPlannedFlight(db::Database& db, const NewPlann
         return fail(std::format("Flight {} {}–{} is already planned.", existing->flightNumber, existing->origin,
                                 existing->destination));
     }
+    if (std::string clash = journeyNumberClash(db, f.flightNumber); !clash.empty()) return fail(clash);  // D-307
     const auto origin = airportId(db, f.originIcao), destination = airportId(db, f.destinationIcao);
     if (!origin || !destination) return fail("Unknown airport.");
     db::Transaction tx(db);
@@ -194,6 +196,7 @@ bool updatePlannedFlight(db::Database& db, std::int64_t id, const NewPlannedFlig
         if (error) *error = std::move(message);
         return false;
     };
+    if (std::string clash = journeyNumberClash(db, f.flightNumber); !clash.empty()) return fail(clash);  // D-307
     const auto destination = airportId(db, f.destinationIcao);
     if (!destination) return fail("Unknown airport.");
     db::Transaction tx(db);

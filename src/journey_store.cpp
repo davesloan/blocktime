@@ -1,0 +1,466 @@
+// BlockTime
+// Copyright (C) 2026 Dave Sloan
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "journey_store.h"
+
+#include <algorithm>
+#include <format>
+
+#include "geo.h"
+#include "money.h"
+#include "ship_name.h"
+
+namespace blocktime {
+
+namespace {
+
+bool fail(std::string* error, std::string message) {
+    if (error) *error = std::move(message);
+    return false;
+}
+
+std::string trimmed(std::string_view s) {
+    const auto first = s.find_first_not_of(" \t");
+    if (first == std::string_view::npos) return "";
+    return std::string(s.substr(first, s.find_last_not_of(" \t") - first + 1));
+}
+
+struct AirportRow {
+    std::int64_t id = 0;
+    std::string icao, name;
+    double lat = 0, lon = 0;
+};
+
+std::optional<AirportRow> airportByIcao(db::Database& db, std::string_view icao) {
+    db::Statement q(db, "SELECT airport_id, icao_code, name, latitude, longitude FROM airport WHERE icao_code = ?");
+    q.bind(1, icao);
+    if (!q.next()) return std::nullopt;
+    return AirportRow{q.integer(0), q.text(1), q.text(2), q.real(3), q.real(4)};
+}
+
+// "A", "A or B", "A, B or C".
+std::string orList(const std::vector<std::string>& items) {
+    std::string out;
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (i > 0) out += i + 1 == items.size() ? " or " : ", ";
+        out += items[i];
+    }
+    return out;
+}
+
+std::string plannedFlightNumber(std::string_view airlineIcao, const std::string& number) {
+    return airlineIcao.empty() ? number : std::format("{} {}", airlineIcao, number);
+}
+
+// The planned leg's refusal, or "" when no leg of the journey is planned.
+std::string plannedLegRefusal(const JourneyView& j, std::string_view airlineIcao) {
+    for (const JourneyLegView& leg : j.legs) {
+        if (leg.planned) {
+            return std::format("Cancel the planned flight {} first.", plannedFlightNumber(airlineIcao, leg.flightNumber));
+        }
+    }
+    return "";
+}
+
+void deriveState(db::Database& db, JourneyView& j) {
+    const int flown = j.legsFlown();
+    if (!j.legs.empty() && flown == static_cast<int>(j.legs.size())) {
+        j.state = JourneyState::Complete;
+        j.nextLeg.reset();
+        return;
+    }
+    j.state = j.airplaneId ? JourneyState::Flying : flown > 0 ? JourneyState::Paused : JourneyState::Planned;
+    if (flown > 0) {
+        // The first unflown leg after the most recently flown one, wrapping (D-309).
+        db::Statement latest(db, "SELECT l.seq FROM journey_leg l JOIN journey_leg_flight jf USING (journey_leg_id)"
+                                 " JOIN flight f USING (flight_id) WHERE l.journey_id = ?"
+                                 " ORDER BY f.block_in_at DESC, l.seq DESC LIMIT 1");
+        latest.bind(1, j.id);
+        if (!latest.next()) return;
+        const int seq = static_cast<int>(latest.integer(0));
+        const auto it = std::find_if(j.legs.begin(), j.legs.end(), [&](const JourneyLegView& l) { return l.seq == seq; });
+        const std::size_t last = static_cast<std::size_t>(it - j.legs.begin());
+        for (std::size_t k = 1; k <= j.legs.size(); ++k) {
+            const std::size_t i = (last + k) % j.legs.size();
+            if (!j.legs[i].flightId) {
+                j.nextLeg = i;
+                return;
+            }
+        }
+        return;
+    }
+    if (!j.airplaneId) return;
+    // Started, nothing flown: the first leg starting a chain where the ship is.
+    db::Statement at(db, "SELECT p.icao_code FROM airplane a JOIN airport p ON p.airport_id = a.location_airport_id"
+                         " WHERE a.airplane_id = ?");
+    at.bind(1, *j.airplaneId);
+    if (!at.next()) return;
+    const std::string icao = at.text(0);
+    for (std::size_t i = 0; i < j.legs.size(); ++i) {
+        if (!j.legs[i].connecting && j.legs[i].originIcao == icao) {
+            j.nextLeg = i;
+            return;
+        }
+    }
+}
+
+std::vector<std::int64_t> journeyIds(db::Database& db, std::string_view where, std::optional<std::int64_t> value) {
+    db::Statement q(db, std::string("SELECT journey_id FROM journey") + std::string(where));
+    if (value) q.bind(1, *value);
+    std::vector<std::int64_t> ids;
+    while (q.next()) ids.push_back(q.integer(0));
+    return ids;
+}
+
+// A ship as start and resume check it.
+struct ShipRow {
+    std::int64_t id = 0, layoutId = 0;
+    std::string layoutName, icao;
+    bool returned = false, awaitingDelivery = false, planned = false;
+    std::optional<std::string> journeyName;
+};
+
+std::optional<ShipRow> shipRow(db::Database& db, std::int64_t airplaneId) {
+    db::Statement q(db, "SELECT a.airplane_id, a.layout_id, l.name, p.icao_code, a.returned_on IS NOT NULL,"
+                        " a.awaiting_delivery, EXISTS (SELECT 1 FROM planned_flight pf WHERE pf.airplane_id ="
+                        " a.airplane_id), (SELECT j.name FROM journey j WHERE j.airplane_id = a.airplane_id)"
+                        " FROM airplane a JOIN layout l USING (layout_id)"
+                        " JOIN airport p ON p.airport_id = a.location_airport_id WHERE a.airplane_id = ?");
+    q.bind(1, airplaneId);
+    if (!q.next()) return std::nullopt;
+    ShipRow s{q.integer(0), q.integer(1), q.text(2), q.text(3), q.integer(4) != 0, q.integer(5) != 0,
+              q.integer(6) != 0, std::nullopt};
+    if (!q.isNull(7)) s.journeyName = q.text(7);
+    return s;
+}
+
+std::int64_t layoutIdOf(db::Database& db, std::int64_t journeyId) {
+    db::Statement q(db, "SELECT layout_id FROM journey WHERE journey_id = ?");
+    q.bind(1, journeyId);
+    return q.next() ? q.integer(0) : 0;
+}
+
+// Why the ship can't take the journey on, wherever it is; "" when it can.
+std::string shipRefusal(db::Database& db, const JourneyView& j, std::int64_t airplaneId,
+                        std::optional<ShipRow>& ship) {
+    ship = shipRow(db, airplaneId);
+    const std::string label = shipLabel(airplaneId);
+    if (!ship || ship->returned) return label + " isn't in the fleet.";
+    if (ship->awaitingDelivery) return label + " hasn't been delivered yet.";
+    if (ship->layoutId != layoutIdOf(db, j.id)) {
+        return std::format("{} is a {}; {} is flown by {} ships.", label, ship->layoutName, j.name, j.layoutName);
+    }
+    if (ship->journeyName) return std::format("{} is on the journey {}.", label, *ship->journeyName);
+    if (ship->planned) return label + " has a flight planned. Settle or cancel it first.";
+    return "";
+}
+
+// The origins of the legs that start a chain (not connecting), unique, in leg order.
+std::vector<std::string> chainStarts(const JourneyView& j) {
+    std::vector<std::string> out;
+    for (const JourneyLegView& l : j.legs) {
+        if (!l.connecting && std::find(out.begin(), out.end(), l.originIcao) == out.end()) out.push_back(l.originIcao);
+    }
+    return out;
+}
+
+// The origin of the chain a connecting leg belongs to: back to the leg that isn't connecting.
+std::string chainStartOf(const JourneyView& j, std::size_t i) {
+    for (std::size_t k = 0; k < j.legs.size(); ++k) {
+        const std::size_t at = (i + j.legs.size() - k) % j.legs.size();
+        if (!j.legs[at].connecting) return j.legs[at].originIcao;
+    }
+    return j.startIcao;
+}
+
+bool setShip(db::Database& db, std::int64_t journeyId, std::optional<std::int64_t> airplaneId, std::string* error) {
+    db::Statement u(db, "UPDATE journey SET airplane_id = ? WHERE journey_id = ?");
+    if (airplaneId) {
+        u.bind(1, *airplaneId);
+    } else {
+        u.bindNull(1);
+    }
+    u.bind(2, journeyId);
+    if (!u.run()) return fail(error, "Couldn't save it: " + u.error());
+    return true;
+}
+
+}  // namespace
+
+double JourneyView::totalNm() const {
+    double total = 0;
+    for (const JourneyLegView& l : legs) total += l.distanceNm;
+    return total;
+}
+
+int JourneyView::legsFlown() const {
+    return static_cast<int>(std::count_if(legs.begin(), legs.end(), [](const JourneyLegView& l) {
+        return l.flightId.has_value();
+    }));
+}
+
+std::optional<std::int64_t> createJourney(db::Database& db, const NewJourney& nj, std::string* error) {
+    const auto refuse = [&](std::string message) -> std::optional<std::int64_t> {
+        fail(error, std::move(message));
+        return std::nullopt;
+    };
+    const std::string name = trimmed(nj.name);
+    if (name.empty()) return refuse("Give the journey a name.");
+    db::Statement layout(db, "SELECT layout_id FROM layout WHERE name = ?");
+    layout.bind(1, nj.layoutName);
+    if (!layout.next()) return refuse(std::format("There's no layout called {}.", nj.layoutName));
+    const std::int64_t layoutId = layout.integer(0);
+    const auto start = airportByIcao(db, nj.startIcao);
+    if (!start) return refuse(std::format("{} isn't in the airport data.", nj.startIcao));
+
+    std::vector<PlannedLeg> legs;
+    std::vector<std::int64_t> destinationIds;
+    AirportRow at = *start;
+    for (const NewJourney::Leg& leg : nj.legs) {
+        const auto to = airportByIcao(db, leg.destinationIcao);
+        if (!to) return refuse(std::format("{} isn't in the airport data.", leg.destinationIcao));
+        legs.push_back({at.icao, to->icao, at.lat, at.lon, to->lat, to->lon, leg.connecting});
+        destinationIds.push_back(to->id);
+        at = *to;
+    }
+    const JourneyCheck check = checkJourney(start->icao, legs);
+    if (!check.enoughLegs) return refuse("A journey needs at least 4 legs.");
+    if (!check.closesLoop) return refuse(std::format("The last leg must end at {}.", start->icao));
+    if (!check.firstNotConnecting) return refuse("Leg 1 can't be connecting.");
+    if (!check.farEnough) {
+        return refuse(std::format("A journey needs at least 2,000 nm; this one is {} nm.",
+                                  formatNumber(static_cast<std::int64_t>(check.totalNm + 0.5))));
+    }
+    db::Statement taken(db, "SELECT 1 FROM journey WHERE name = ?");
+    taken.bind(1, name);
+    if (taken.next()) return refuse(std::format("There's already a journey called {}.", name));
+
+    std::vector<double> courses;
+    for (const PlannedLeg& l : legs) courses.push_back(legCourseDeg(l));
+    std::string numberError;
+    const auto numbers = assignFlightNumbers(nj.firstFlightNumber, nj.skip, courses, 0, 0, &numberError);
+    if (!numbers) return refuse(numberError);
+    for (std::size_t i = 0; i < numbers->size(); ++i) {
+        const std::string number = std::to_string((*numbers)[i]);
+        const int leg = static_cast<int>(i) + 1;
+        db::Statement other(db, "SELECT j.name, l.seq FROM journey_leg l JOIN journey j USING (journey_id)"
+                                " WHERE l.flight_number = ?");
+        other.bind(1, number);
+        if (other.next()) {
+            return refuse(std::format("Leg {}'s flight number {} is already {}'s leg {}.", leg, number, other.text(0),
+                                      other.integer(1)));
+        }
+        db::Statement ship(db, "SELECT airplane_id FROM airplane WHERE free_flight_number = ? AND returned_on IS NULL");
+        ship.bind(1, number);
+        if (ship.next()) {
+            return refuse(std::format("Leg {}'s flight number {} is {}'s flight number.", leg, number,
+                                      shipLabel(ship.integer(0))));
+        }
+        db::Statement planned(db, "SELECT 1 FROM planned_flight WHERE flight_number = ?");
+        planned.bind(1, number);
+        if (planned.next()) {
+            return refuse(std::format("Leg {}'s flight number {} is the planned flight's number.", leg, number));
+        }
+    }
+
+    db::Transaction tx(db);
+    if (!tx.active()) return refuse("Couldn't start a transaction: " + tx.error());
+    db::Statement insert(db, "INSERT INTO journey (name, layout_id, start_airport_id, first_flight_number, created_at)"
+                             " VALUES (?, ?, ?, ?, ?)");
+    insert.bind(1, name);
+    insert.bind(2, layoutId);
+    insert.bind(3, start->id);
+    insert.bind(4, static_cast<std::int64_t>(nj.firstFlightNumber));
+    insert.bind(5, nj.createdAt);
+    if (!insert.run()) return refuse("Couldn't save it: " + insert.error());
+    const std::int64_t id = db.lastInsertRowId();
+    for (std::size_t d = 0; d < 10; ++d) {
+        if (!nj.skip.test(d)) continue;
+        db::Statement digit(db, "INSERT INTO journey_skipped_digit (journey_id, digit) VALUES (?, ?)");
+        digit.bind(1, id);
+        digit.bind(2, static_cast<std::int64_t>(d));
+        if (!digit.run()) return refuse("Couldn't save it: " + digit.error());
+    }
+    for (std::size_t i = 0; i < legs.size(); ++i) {
+        db::Statement leg(db, "INSERT INTO journey_leg (journey_id, seq, destination_airport_id, connecting,"
+                              " flight_number) VALUES (?, ?, ?, ?, ?)");
+        leg.bind(1, id);
+        leg.bind(2, static_cast<std::int64_t>(i + 1));
+        leg.bind(3, destinationIds[i]);
+        leg.bind(4, static_cast<std::int64_t>(legs[i].connecting ? 1 : 0));
+        leg.bind(5, std::to_string((*numbers)[i]));
+        if (!leg.run()) return refuse("Couldn't save it: " + leg.error());
+    }
+    std::string commitError;
+    if (!tx.commit(&commitError)) return refuse("Couldn't save it: " + commitError);
+    return id;
+}
+
+std::optional<JourneyView> loadJourney(db::Database& db, std::int64_t journeyId) {
+    db::Statement q(db, "SELECT j.journey_id, j.name, l.name, t.code, t.family, s.icao_code, s.name, s.latitude,"
+                        " s.longitude, j.airplane_id, j.first_flight_number FROM journey j"
+                        " JOIN layout l USING (layout_id) JOIN aircraft_type t USING (aircraft_type_id)"
+                        " JOIN airport s ON s.airport_id = j.start_airport_id WHERE j.journey_id = ?");
+    q.bind(1, journeyId);
+    if (!q.next()) return std::nullopt;
+    JourneyView j;
+    j.id = q.integer(0);
+    j.name = q.text(1);
+    j.layoutName = q.text(2);
+    j.typeCode = q.text(3);
+    j.family = q.text(4);
+    j.startIcao = q.text(5);
+    j.startName = q.text(6);
+    double lat = q.real(7), lon = q.real(8);
+    if (!q.isNull(9)) j.airplaneId = q.integer(9);
+    j.firstFlightNumber = static_cast<int>(q.integer(10));
+
+    db::Statement digits(db, "SELECT digit FROM journey_skipped_digit WHERE journey_id = ?");
+    digits.bind(1, journeyId);
+    while (digits.next()) j.skip.set(static_cast<std::size_t>(digits.integer(0)));
+
+    db::Statement legs(db, "SELECT l.journey_leg_id, l.seq, d.icao_code, d.name, d.latitude, d.longitude,"
+                           " l.connecting, l.flight_number, jf.flight_id, p.planned_flight_id IS NOT NULL"
+                           " FROM journey_leg l JOIN airport d ON d.airport_id = l.destination_airport_id"
+                           " LEFT JOIN journey_leg_flight jf ON jf.journey_leg_id = l.journey_leg_id"
+                           " LEFT JOIN planned_flight_journey_leg p ON p.journey_leg_id = l.journey_leg_id"
+                           " WHERE l.journey_id = ? ORDER BY l.seq");
+    legs.bind(1, journeyId);
+    std::string origin = j.startIcao, originName = j.startName;
+    while (legs.next()) {
+        JourneyLegView leg;
+        leg.id = legs.integer(0);
+        leg.seq = static_cast<int>(legs.integer(1));
+        leg.originIcao = origin;
+        leg.originName = originName;
+        leg.destinationIcao = legs.text(2);
+        leg.destinationName = legs.text(3);
+        const double dlat = legs.real(4), dlon = legs.real(5);
+        leg.distanceNm = distanceMeters(lat, lon, dlat, dlon) / 1852.0;
+        leg.courseDeg = initialCourseDeg(lat, lon, dlat, dlon);
+        leg.connecting = legs.integer(6) != 0;
+        leg.flightNumber = legs.text(7);
+        if (!legs.isNull(8)) leg.flightId = legs.integer(8);
+        leg.planned = legs.integer(9) != 0;
+        origin = leg.destinationIcao;
+        originName = leg.destinationName;
+        lat = dlat;
+        lon = dlon;
+        j.legs.push_back(std::move(leg));
+    }
+    deriveState(db, j);
+    return j;
+}
+
+std::vector<JourneyView> listJourneys(db::Database& db) {
+    std::vector<JourneyView> out;
+    for (const std::int64_t id : journeyIds(db, " ORDER BY name", std::nullopt)) {
+        if (auto j = loadJourney(db, id)) out.push_back(std::move(*j));
+    }
+    const auto rank = [](JourneyState s) {
+        switch (s) {
+            case JourneyState::Flying: return 0;
+            case JourneyState::Paused: return 1;
+            case JourneyState::Planned: return 2;
+            case JourneyState::Complete: return 3;
+        }
+        return 4;
+    };
+    std::stable_sort(out.begin(), out.end(),
+                     [&](const JourneyView& a, const JourneyView& b) { return rank(a.state) < rank(b.state); });
+    return out;
+}
+
+std::optional<JourneyView> journeyOfAirplane(db::Database& db, std::int64_t airplaneId) {
+    const auto ids = journeyIds(db, " WHERE airplane_id = ?", airplaneId);
+    if (ids.empty()) return std::nullopt;
+    return loadJourney(db, ids.front());
+}
+
+std::vector<std::int64_t> shipsThatCanFly(db::Database& db, const JourneyView& j) {
+    std::vector<std::string> places;
+    if (j.state == JourneyState::Planned) {
+        places = chainStarts(j);
+    } else if (j.state == JourneyState::Paused && j.nextLeg) {
+        places = {j.legs[*j.nextLeg].originIcao};
+    }
+    std::vector<std::int64_t> ships;
+    if (places.empty()) return ships;
+    db::Statement q(db, "SELECT a.airplane_id, p.icao_code FROM airplane a"
+                        " JOIN airport p ON p.airport_id = a.location_airport_id"
+                        " WHERE a.layout_id = ? AND a.returned_on IS NULL AND a.awaiting_delivery = 0"
+                        " AND NOT EXISTS (SELECT 1 FROM journey x WHERE x.airplane_id = a.airplane_id)"
+                        " AND NOT EXISTS (SELECT 1 FROM planned_flight pf WHERE pf.airplane_id = a.airplane_id)"
+                        " ORDER BY a.airplane_id");
+    q.bind(1, layoutIdOf(db, j.id));
+    while (q.next()) {
+        if (std::find(places.begin(), places.end(), q.text(1)) != places.end()) ships.push_back(q.integer(0));
+    }
+    return ships;
+}
+
+bool startJourney(db::Database& db, std::int64_t journeyId, std::int64_t airplaneId, std::string* error) {
+    const auto j = loadJourney(db, journeyId);
+    if (!j) return fail(error, "That journey isn't in the database.");
+    if (j->airplaneId) {
+        return fail(error, std::format("{} is already flying with {}.", j->name, shipLabel(*j->airplaneId)));
+    }
+    if (j->state == JourneyState::Complete) return fail(error, std::format("{} is complete.", j->name));
+    if (j->state == JourneyState::Paused) return fail(error, std::format("{} is paused: resume it instead.", j->name));
+    std::optional<ShipRow> ship;
+    if (std::string why = shipRefusal(db, *j, airplaneId, ship); !why.empty()) return fail(error, why);
+    const auto starts = chainStarts(*j);
+    if (std::find(starts.begin(), starts.end(), ship->icao) == starts.end()) {
+        for (std::size_t i = 0; i < j->legs.size(); ++i) {
+            if (j->legs[i].originIcao == ship->icao) {
+                return fail(error, std::format("A journey is joined at the start of a connecting chain: {}.",
+                                               chainStartOf(*j, i)));
+            }
+        }
+        return fail(error, std::format("{} is at {}; {} can start at {}.", shipLabel(airplaneId), ship->icao, j->name,
+                                       orList(starts)));
+    }
+    return setShip(db, journeyId, airplaneId, error);
+}
+
+bool pauseJourney(db::Database& db, std::int64_t journeyId, std::string* error, std::string_view airlineIcao) {
+    const auto j = loadJourney(db, journeyId);
+    if (!j) return fail(error, "That journey isn't in the database.");
+    if (j->state != JourneyState::Flying) return fail(error, std::format("{} isn't flying.", j->name));
+    if (std::string why = plannedLegRefusal(*j, airlineIcao); !why.empty()) return fail(error, why);
+    return setShip(db, journeyId, std::nullopt, error);
+}
+
+bool resumeJourney(db::Database& db, std::int64_t journeyId, std::int64_t airplaneId, std::string* error) {
+    const auto j = loadJourney(db, journeyId);
+    if (!j) return fail(error, "That journey isn't in the database.");
+    if (j->state != JourneyState::Paused || !j->nextLeg) return fail(error, std::format("{} isn't paused.", j->name));
+    std::optional<ShipRow> ship;
+    if (std::string why = shipRefusal(db, *j, airplaneId, ship); !why.empty()) return fail(error, why);
+    const std::string& from = j->legs[*j->nextLeg].originIcao;
+    if (ship->icao != from) {
+        return fail(error, std::format("{} is at {}; {} goes on from {}.", shipLabel(airplaneId), ship->icao, j->name,
+                                       from));
+    }
+    return setShip(db, journeyId, airplaneId, error);
+}
+
+bool deleteJourney(db::Database& db, std::int64_t journeyId, std::string* error, std::string_view airlineIcao) {
+    const auto j = loadJourney(db, journeyId);
+    if (!j) return fail(error, "That journey isn't in the database.");
+    if (std::string why = plannedLegRefusal(*j, airlineIcao); !why.empty()) return fail(error, why);
+    db::Statement d(db, "DELETE FROM journey WHERE journey_id = ?");
+    d.bind(1, journeyId);
+    if (!d.run()) return fail(error, "Couldn't delete it: " + d.error());
+    return true;
+}
+
+std::string journeyNumberClash(db::Database& db, std::string_view flightNumber) {
+    db::Statement q(db, "SELECT j.name FROM journey_leg l JOIN journey j USING (journey_id) WHERE l.flight_number = ?");
+    q.bind(1, flightNumber);
+    if (!q.next()) return "";
+    return std::format("{} is a journey leg's flight number ({}).", flightNumber, q.text(0));
+}
+
+}  // namespace blocktime
