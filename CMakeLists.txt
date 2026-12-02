@@ -417,6 +417,7 @@ qt_add_qml_module(blocktime-app
     src/aircraft_model.h src/aircraft_model.cpp
     src/journey_list_model.h src/journey_list_model.cpp
     src/new_journey_model.h src/new_journey_model.cpp
+    src/journey_page_model.h src/journey_page_model.cpp
     src/ledger_model.h src/ledger_model.cpp
     src/planner.h
     src/qt_planner.h src/qt_planner.cpp
@@ -485,6 +486,7 @@ add_dependencies(blocktime-airframe blocktime-app)
 # windeployqt put there: the app is built first.
 if(BLOCKTIME_BUILD_TESTS)
   qt_add_executable(blocktime-qt-tests
+    tests/journey_page_model_test.cpp
     tests/qt_models_test.cpp
     src/event_feed_model.h src/event_feed_model.cpp
     src/recorder_bridge.h src/recorder_bridge.cpp
@@ -494,6 +496,7 @@ if(BLOCKTIME_BUILD_TESTS)
     src/aircraft_model.h src/aircraft_model.cpp
     src/journey_list_model.h src/journey_list_model.cpp
     src/new_journey_model.h src/new_journey_model.cpp
+    src/journey_page_model.h src/journey_page_model.cpp
     src/ledger_model.h src/ledger_model.cpp
     src/planner.h
     src/your_flight_model.h src/your_flight_model.cpp

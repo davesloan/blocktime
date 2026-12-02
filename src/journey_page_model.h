@@ -1,0 +1,92 @@
+// BlockTime
+// Copyright (C) 2026 Dave Sloan
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// A journey's page (milestone 19c, docs/journeys.md "Screens", D-314, mockup m19 v4 screen 2): the header with its
+// state and tiles, the leg list (chains grouped, early flown legs folded), the selected leg's panel and the buttons for
+// what the journey can do now. Every text is made here; QML only draws it.
+
+#pragma once
+
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+
+#include <QObject>
+#include <QString>
+#include <QVariantList>
+#include <QVariantMap>
+#include <QtQml/qqmlregistration.h>
+
+#include "journey_page.h"
+
+class JourneyPageModel : public QObject {
+    Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by the app")
+    Q_PROPERTY(qint64 journeyId READ journeyId NOTIFY changed)
+    Q_PROPERTY(QString name READ name NOTIFY changed)
+    Q_PROPERTY(QString startIcao READ startIcao NOTIFY changed)
+    Q_PROPERTY(QString startCity READ startCity NOTIFY changed)
+    Q_PROPERTY(QString journeyState READ journeyState NOTIFY changed)
+    Q_PROPERTY(QString pillText READ pillText NOTIFY changed)
+    Q_PROPERTY(QString layoutText READ layoutText NOTIFY changed)
+    Q_PROPERTY(QString legsText READ legsText NOTIFY changed)
+    Q_PROPERTY(QString blockText READ blockText NOTIFY changed)
+    Q_PROPERTY(QString profitText READ profitText NOTIFY changed)
+    Q_PROPERTY(bool profitNegative READ profitNegative NOTIFY changed)
+    Q_PROPERTY(QVariantList rows READ rows NOTIFY changed)
+    Q_PROPERTY(int selectedRow READ selectedRow NOTIFY changed)
+
+public:
+    using Load = std::function<std::optional<blocktime::JourneyPageFacts>(std::int64_t journeyId)>;
+    // The store's actions, so tests can stand in for the database. Each returns false with `error` when refused.
+    struct Actions {
+        std::function<bool(std::int64_t journeyId, std::int64_t airplaneId, std::string* error)> start, resume;
+        std::function<bool(std::int64_t journeyId, std::string* error)> pause, remove;
+    };
+
+    // `airlineIcao` goes in front of flight numbers ("XLY 1205").
+    JourneyPageModel(Load load, Actions actions, QString airlineIcao, QObject* parent = nullptr);
+
+    // Reads the journey and shows it, on its next leg (flying, paused) or the whole journey. False if it's gone.
+    Q_INVOKABLE bool open(qint64 journeyId);
+    // Reads it again, keeping the selected leg and the fold.
+    Q_INVOKABLE void reload();
+    Q_INVOKABLE void select(int row);
+    Q_INVOKABLE void unfold();  // shows every leg until the page is opened again
+
+    qint64 journeyId() const;
+    QString name() const;
+    QString startIcao() const;
+    QString startCity() const;
+    QString journeyState() const;  // "flying", "paused", "planned", "complete"
+    QString pillText() const;
+    QString layoutText() const;  // "737-800 Premium · 160 seats, always full"
+    QString legsText() const;    // "13 / 32"
+    QString blockText() const;   // the flown legs' block, "27:40"
+    QString profitText() const;  // the flown legs' total, "$84.2k"
+    bool profitNegative() const;
+    // In display order: {kind: "whole"}, {kind: "fold", text}, {kind: "chain", text} before a chain's legs, and
+    // {kind: "leg", leg (0-based), seq, route, connecting, inChain, state: "flown"|"next"|"todo", sub, money,
+    // moneyNegative}.
+    QVariantList rows() const { return rows_; }
+    int selectedRow() const { return selectedRow_; }
+
+signals:
+    void changed();
+
+private:
+    void build();
+    int rowOfLeg(std::size_t leg) const;  // -1 when folded away
+    std::optional<std::size_t> selectedLeg() const;
+
+    Load load_;
+    Actions actions_;
+    QString airlineIcao_;
+    std::optional<blocktime::JourneyPageFacts> facts_;
+    QVariantList rows_;
+    int selectedRow_ = 0;
+    bool unfolded_ = false;
+};
