@@ -688,7 +688,11 @@ TEST(JourneyPageModel, ShipsOnPlannedLegs) {
     EXPECT_EQ(shipsOf(rowOf(*m, "leg 1")["ships"]), QStringList{"4 Ship 4 1"});
     EXPECT_EQ(shipsOf(rowOf(*m, "leg 3")["ships"]), QStringList{"6 Ship 6 1"});
     EXPECT_TRUE(shipsOf(rowOf(*m, "leg 2")["ships"]).isEmpty());
-    EXPECT_EQ(shipsOf(detailOf(*m, "leg 3")["ships"]), QStringList{"6 Ship 6 1"});
+    const QVariantMap d = detailOf(*m, "leg 3");
+    EXPECT_EQ(shipsOf(d["ships"]), QStringList{"6 Ship 6 1"});
+    EXPECT_EQ(d["leg"].toInt(), 2);
+    EXPECT_EQ(d["shipsText"].toString(), "Parked at KBOI:");
+    EXPECT_EQ(detailOf(*m, "leg 2")["shipsText"].toString(), "") << "no ships, no line";
 }
 
 TEST(JourneyPageModel, ConnectingLegListsOnlyItsShip) {

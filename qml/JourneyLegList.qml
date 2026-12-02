@@ -4,7 +4,8 @@
 //
 // A journey's legs on its page (milestone 19c, mockup m19 v4 screen 2): "Whole journey", then the legs in order; early
 // flown legs folded into one row, a connecting chain under an amber heading with an amber line down its legs. The next
-// leg has the journey's edge, the selected row the accent's. Rows come from JourneyPageModel.rows.
+// leg has the journey's edge, the selected row the accent's. A leg to fly lists the ships parked at its origin; one
+// that can fly it now is a link that flies it (D-317). Rows come from JourneyPageModel.rows.
 
 pragma ComponentBehavior: Bound
 
@@ -51,9 +52,11 @@ Rectangle {
             readonly property bool isLeg: row.kind === "leg"
             readonly property bool selected: row.index === list.model.selectedRow
             readonly property bool next: row.isLeg && row.modelData.state === "next"
+            readonly property var ships: row.isLeg ? (row.modelData.ships ?? []) : []
 
             width: ListView.view.width - Theme.gap10
-            height: row.isLeg ? Theme.journeyLegRowHeight : Theme.journeyHeadingRowHeight
+            height: !row.isLeg ? Theme.journeyHeadingRowHeight
+                  : row.ships.length > 0 ? Theme.journeyLegShipsRowHeight : Theme.journeyLegRowHeight
             radius: Theme.radiusSmall
             color: row.selected ? Theme.surfaceRaised
                  : row.next ? Theme.journeySurface
@@ -162,6 +165,40 @@ Rectangle {
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.fontSizeSmall
                         elide: Text.ElideRight
+                    }
+
+                    // The ships parked at its origin: accent links when they can fly it now, else muted.
+                    Row {
+                        visible: row.ships.length > 0
+                        spacing: Theme.gap10
+
+                        Repeater {
+                            model: row.ships
+
+                            Text {
+                                id: shipLink
+
+                                required property var modelData
+
+                                text: shipLink.modelData.text
+                                color: !shipLink.modelData.clickable ? Theme.textMuted
+                                     : linkArea.containsMouse ? Theme.textPrimary : Theme.accent
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.fontSizeSmall
+                                font.weight: Font.DemiBold
+
+                                // A MouseArea takes the press, so the row isn't selected too.
+                                MouseArea {
+                                    id: linkArea
+
+                                    anchors.fill: parent
+                                    enabled: shipLink.modelData.clickable
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: list.model.flyLeg(row.modelData.leg, shipLink.modelData.airplaneId)
+                                }
+                            }
+                        }
                     }
                 }
 

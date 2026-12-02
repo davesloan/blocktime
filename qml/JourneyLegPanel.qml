@@ -4,7 +4,8 @@
 //
 // The selected row of a journey's page (milestone 19c, mockup m19 v4 screen 2), from JourneyPageModel.detail: the
 // whole loop's map and progress; a flown leg's track, times, ground services and money with Open in Flights; or a leg
-// to fly's load, estimate, ground time and money before fuel, without a map.
+// to fly's dotted map, the ships parked at its origin, its load, estimate, ground time and money before fuel. Maps are
+// on the dark tiles (D-316); without a map key the whole loop is the LoopMap.
 
 pragma ComponentBehavior: Bound
 
@@ -23,6 +24,7 @@ Rectangle {
     required property string mapUserAgent
 
     signal openFlight(string logFlightId)
+    signal flyLeg(int legIndex, int airplaneId)  // a parked ship clicked (D-317)
 
     readonly property string kind: panel.detail.kind ?? ""
     // A flown leg's track, from Flights' rows (D-301).
@@ -124,9 +126,23 @@ Rectangle {
         spacing: Theme.gap10
 
         LoopMap {
+            visible: panel.mapTileUrl === ""
             Layout.fillWidth: true
             Layout.fillHeight: true
             legs: panel.detail.mapLegs ?? []
+        }
+
+        RouteMap {
+            visible: panel.mapTileUrl !== ""
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            radius: Theme.radiusSmall
+            border.color: Theme.border
+            border.width: Theme.borderWidth
+            legs: panel.kind === "whole" ? (panel.detail.routeLegs ?? []) : []
+            tileUrl: panel.mapTileUrl
+            cacheDir: panel.mapCacheDir
+            userAgent: panel.mapUserAgent
         }
 
         Text {
@@ -162,7 +178,6 @@ Rectangle {
             spacing: Theme.gap10
 
             RouteMap {
-                visible: panel.kind === "flown"
                 Layout.fillWidth: true
                 Layout.preferredHeight: Theme.journeyPanelMapHeight
                 radius: Theme.radiusSmall
@@ -170,6 +185,7 @@ Rectangle {
                 border.width: Theme.borderWidth
                 track: panel.flightRow >= 0 ? panel.flights.track(panel.flightRow) : undefined
                 runs: panel.flightRow >= 0 ? panel.flights.trackRuns(panel.flightRow) : []
+                legs: panel.kind === "toFly" ? (panel.detail.routeLegs ?? []) : []
                 tileUrl: panel.mapTileUrl
                 cacheDir: panel.mapCacheDir
                 userAgent: panel.mapUserAgent
@@ -196,6 +212,49 @@ Rectangle {
                 color: Theme.textSecondary
                 font.family: Theme.monoFontFamily
                 font.pixelSize: Theme.fontSizeFeed
+            }
+
+            // The ships parked at a leg to fly's origin: one that can fly it now is a button (D-317).
+            RowLayout {
+                visible: panel.kind === "toFly" && (panel.detail.shipsText ?? "") !== ""
+                Layout.topMargin: Theme.gap6
+                spacing: Theme.gap8
+
+                Text {
+                    text: panel.detail.shipsText ?? ""
+                    color: Theme.textSecondary
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeBody
+                }
+
+                Repeater {
+                    model: panel.kind === "toFly" ? (panel.detail.ships ?? []) : []
+
+                    Item {
+                        id: ship
+
+                        required property var modelData
+
+                        implicitWidth: ship.modelData.clickable ? flyButton.implicitWidth : dimButton.implicitWidth
+                        implicitHeight: flyButton.implicitHeight
+
+                        PrimaryButton {
+                            id: flyButton
+
+                            visible: ship.modelData.clickable
+                            text: ship.modelData.text
+                            onClicked: panel.flyLeg(panel.detail.leg, ship.modelData.airplaneId)
+                        }
+
+                        SecondaryButton {
+                            id: dimButton
+
+                            visible: !ship.modelData.clickable
+                            enabled: false
+                            text: ship.modelData.text
+                        }
+                    }
+                }
             }
 
             // Flown: times and ground on the left, money on the right.

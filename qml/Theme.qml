@@ -289,6 +289,9 @@ QtObject {
     // A journey's page (milestone 19c, mockup m19 v4 screen 2)
     readonly property int journeyLegListWidth: 330      // the leg list on the left
     readonly property int journeyLegRowHeight: 52       // a leg's row: route over its sub line
+    readonly property int journeyLegShipsRowHeight: 70  // a leg's row with the ships parked at its origin (D-317)
+    readonly property int journeyDotSize: 4             // a leg to fly's dots on the tiles (D-317)
+    readonly property color journeyDotColour: textSecondary
     readonly property int journeyHeadingRowHeight: 30   // the whole-journey, fold and chain rows
     readonly property int journeyRowEdgeWidth: 3        // the next or selected leg's left edge
     readonly property int journeyChainLineWidth: 2      // the amber line down a connecting chain

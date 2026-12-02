@@ -532,7 +532,11 @@ QVariantMap JourneyPageModel::detail() const {
     d[QStringLiteral("block")] = block;
     d[QStringLiteral("money")] = moneyList;
     d[QStringLiteral("moneyNote")] = moneyNote;
-    d[QStringLiteral("ships")] = legShips(i);
+    const QVariantList ships = legShips(i);
+    d[QStringLiteral("leg")] = static_cast<int>(i);
+    d[QStringLiteral("ships")] = ships;
+    d[QStringLiteral("shipsText")] =
+        ships.isEmpty() ? QString() : QStringLiteral("Parked at %1:").arg(text(leg.originIcao));
     d[QStringLiteral("routeLegs")] = routeLegs(i);
     return d;
 }

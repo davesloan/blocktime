@@ -153,7 +153,7 @@ bool DispatchModel::openForAirplane(int airplaneId) {
     return true;
 }
 
-bool DispatchModel::openForJourneyLeg(int airplaneId) {
+bool DispatchModel::openForJourneyLeg(int airplaneId, int legIndex) {
     if (view()) {
         setMessage("Flight " + q(view()->flightNumber) + " is already planned: cancel it before planning another.");
         return false;
@@ -164,7 +164,8 @@ bool DispatchModel::openForJourneyLeg(int airplaneId) {
         return false;
     }
     std::string error;
-    const auto leg = nextLegPlan(db_, *airplane, &error);
+    const auto chosen = legIndex >= 0 ? std::optional<std::size_t>(static_cast<std::size_t>(legIndex)) : std::nullopt;
+    const auto leg = nextLegPlan(db_, *airplane, &error, chosen);
     if (!leg) {
         setMessage(q(error));
         return false;

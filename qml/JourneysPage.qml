@@ -29,6 +29,7 @@ Item {
     signal continueJourneyRequested(int airplaneId)
     signal yourFlightRequested()
     signal openFlightRequested(string logFlightId)
+    signal flyLegRequested(int airplaneId, int legIndex)  // a parked ship clicked on a leg (D-317)
 
     // Back on Journeys: the page reads its journey again (a leg may have been planned or flown meanwhile).
     onVisibleChanged: if (page.visible && page.journeyOpen) page.journey.reload()
@@ -83,6 +84,7 @@ Item {
         onContinueJourney: airplaneId => page.continueJourneyRequested(airplaneId)
         onYourFlight: page.yourFlightRequested()
         onOpenFlight: logFlightId => page.openFlightRequested(logFlightId)
+        onFlyLeg: (airplaneId, legIndex) => page.flyLegRequested(airplaneId, legIndex)
     }
 
     NewJourneyPage {

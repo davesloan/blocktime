@@ -7,6 +7,9 @@
 //
 // CARTO's terms: the credit line stays visible; our own User-Agent; tiles cached on this PC only, at most 30 days
 // (the app prunes the cache at startup); no bulk download (prefetching is limited to one neighbouring zoom level).
+//
+// A journey's legs (D-317) are drawn on the tiles only: flown legs as lines in the journey colour, legs to fly as gray
+// dots along their great circles. Without a track the map fits them.
 
 pragma ComponentBehavior: Bound
 
@@ -27,6 +30,8 @@ Rectangle {
     property var track
     // The track in altitude bands (FlightListModel.trackRuns, D-263): [{band, path}]. Empty: one line in the accent.
     property var runs: []
+    // JourneyPageModel's routeLegs: [{line, dots}] of QGeoCoordinates.
+    property var legs: []
 
     readonly property bool hasRuns: (runs ?? []).length > 0
     readonly property bool hasTiles: tileUrl !== ""
@@ -35,6 +40,8 @@ Rectangle {
     readonly property Map map: mapLoader.item ? (mapLoader.item as MapView).map : null
 
     readonly property real maxFitZoom: 14  // about 2 km across: an airport and its surroundings
+    // Every leg's dots in one list, for one MapItemView.
+    readonly property var legDots: (legs ?? []).reduce((all, l) => all.concat(l.dots), [])
 
     // Frames the whole track. A track that never left the gate is shown at maxFitZoom around its middle rather than
     // zoomed in past the tiles' detail. fitViewportToGeoShape applies after this returns, so the cap for larger
@@ -43,7 +50,11 @@ Rectangle {
         // Read the track itself: in onTrackChanged the trackPoints binding may not have caught up yet.
         const pts = track ? track.path : []
         // Only once the map is ready and sized: fitting a 0×0 map left the summary on its starting centre (L3).
-        if (!map || !map.mapReady || width <= 0 || height <= 0 || pts.length === 0) return
+        if (!map || !map.mapReady || width <= 0 || height <= 0) return
+        if (pts.length === 0) {
+            fitLegs()
+            return
+        }
         let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180
         for (const p of pts) {
             minLat = Math.min(minLat, p.latitude)
@@ -61,7 +72,34 @@ Rectangle {
         Qt.callLater(() => { if (root.map && root.map.zoomLevel > root.maxFitZoom) root.map.zoomLevel = root.maxFitZoom })
     }
 
+    // Frames a journey's legs. Longitudes are unwrapped along the loop, so a loop across the antimeridian is framed
+    // across it, not around the world.
+    function fitLegs() {
+        const all = []
+        for (const l of (legs ?? [])) all.push(...(l.line.length ? l.line : l.dots))
+        if (all.length === 0) return
+        let minLat = 90, maxLat = -90, minLon = 1e9, maxLon = -1e9, last = null
+        for (const p of all) {
+            let lon = p.longitude
+            if (last !== null) {
+                while (lon - last > 180) lon -= 360
+                while (lon - last < -180) lon += 360
+            }
+            last = lon
+            minLat = Math.min(minLat, p.latitude)
+            maxLat = Math.max(maxLat, p.latitude)
+            minLon = Math.min(minLon, lon)
+            maxLon = Math.max(maxLon, lon)
+        }
+        const wrap = lon => ((lon + 540) % 360) - 180
+        const left = maxLon - minLon >= 360 ? -180 : wrap(minLon)
+        const right = maxLon - minLon >= 360 ? 180 : wrap(maxLon)
+        map.fitViewportToGeoShape(QtPositioning.rectangle(QtPositioning.coordinate(maxLat, left),
+                                                          QtPositioning.coordinate(minLat, right)), 32)
+    }
+
     onTrackChanged: fitTrack()
+    onLegsChanged: fitTrack()
     onMapChanged: fitTrack()
     onWidthChanged: fitTrack()
     onHeightChanged: fitTrack()
@@ -121,6 +159,41 @@ Rectangle {
                 }
             }
 
+            // A journey's flown legs, then the dots of its legs to fly (D-317).
+            MapItemView {
+                id: legLines
+
+                model: root.legs
+
+                delegate: MapPolyline {
+                    required property var modelData
+
+                    line.width: Theme.routeLineWidth
+                    line.color: Theme.journey
+                    path: modelData.line
+                }
+            }
+
+            MapItemView {
+                id: legDotsView
+
+                model: root.legDots
+
+                delegate: MapQuickItem {
+                    required property var modelData
+
+                    coordinate: modelData
+                    anchorPoint.x: Theme.journeyDotSize / 2
+                    anchorPoint.y: Theme.journeyDotSize / 2
+                    sourceItem: Rectangle {
+                        width: Theme.journeyDotSize
+                        height: Theme.journeyDotSize
+                        radius: Theme.journeyDotSize / 2
+                        color: Theme.journeyDotColour
+                    }
+                }
+            }
+
             MapPolyline {
                 id: line
 
@@ -155,6 +228,8 @@ Rectangle {
                 map.activeMapType = map.supportedMapTypes[map.supportedMapTypes.length - 1]
                 map.addMapItem(line)
                 map.addMapItemView(runsView)
+                map.addMapItemView(legLines)
+                map.addMapItemView(legDotsView)
                 map.addMapItem(startDot)
                 map.addMapItem(endDot)
             }

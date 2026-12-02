@@ -209,6 +209,10 @@ ApplicationWindow {
                         if (window.dispatch.openForJourneyLeg(airplaneId)) sidebar.currentIndex = 0;
                     }
                     onYourFlightRequested: sidebar.currentIndex = 0
+                    // A parked ship clicked on a leg (D-317): the form for that leg.
+                    onFlyLegRequested: (airplaneId, legIndex) => {
+                        if (window.dispatch.openForJourneyLeg(airplaneId, legIndex)) sidebar.currentIndex = 0;
+                    }
                     onOpenFlightRequested: logFlightId => {
                         sidebar.currentIndex = 1;
                         flightsPage.select(logFlightId);

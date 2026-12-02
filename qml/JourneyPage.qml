@@ -26,6 +26,13 @@ Item {
     signal continueJourney(int airplaneId)
     signal yourFlight()
     signal openFlight(string logFlightId)
+    signal flyLeg(int airplaneId, int legIndex)  // a parked ship clicked: the form for that leg (D-317)
+
+    Connections {
+        target: page.model
+
+        function onFlyRequested(airplaneId, legIndex) { page.flyLeg(airplaneId, legIndex); }
+    }
 
     readonly property string journeyState: page.model.journeyState
     readonly property color stateColour: page.journeyState === "flying" ? Theme.journey
@@ -289,6 +296,7 @@ Item {
                 mapCacheDir: page.mapCacheDir
                 mapUserAgent: page.mapUserAgent
                 onOpenFlight: logFlightId => page.openFlight(logFlightId)
+                onFlyLeg: (legIndex, airplaneId) => page.model.flyLeg(legIndex, airplaneId)
             }
         }
     }

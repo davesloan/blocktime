@@ -103,7 +103,9 @@ public:
     Q_INVOKABLE bool openForAirplane(int airplaneId);
     // Continue Journey (D-307): the form for the ship's journey's next leg, at full or carried load. False (with the
     // reason in `message`) if it isn't on a journey, isn't at the leg's origin, or another flight is planned.
-    Q_INVOKABLE bool openForJourneyLeg(int airplaneId);
+    // `legIndex` (0-based, D-317): a leg the ship was clicked on, honoured while nothing is flown or planned and the
+    // leg starts a chain where the ship is; -1 is the journey's next leg.
+    Q_INVOKABLE bool openForJourneyLeg(int airplaneId, int legIndex = -1);
     Q_INVOKABLE void openEmpty();  // the form with no airplane
     Q_INVOKABLE void closeForm();  // back to the report (Change flight), or to nothing
     // Fetches the runways, then writes the planned flight (or, in Change flight, rewrites it) and shows the report.
