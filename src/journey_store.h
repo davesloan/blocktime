@@ -65,6 +65,15 @@ struct JourneyView {
 // Validates the loop (checkJourney) and numbers its legs (assignFlightNumbers), then writes it in one transaction.
 // Refuses a name in use and a leg number another journey's leg, a ship's free-flight number or a planned flight has.
 std::optional<std::int64_t> createJourney(db::Database& db, const NewJourney& journey, std::string* error);
+// Edit legs (D-312): rewrites the journey from the draft in one transaction. Locked legs (flown, or the planned one)
+// keep their rows, numbers and links and are only re-sequenced; the others are deleted and written again with the
+// numbers checkDraft gives. Refused, with nothing written, when checkDraft refuses; when the draft drops, reorders or
+// changes a locked leg; when it changes what's fixed once a leg is locked (layout, start, starting number, skipped
+// digits); or, with a ship on it and nothing locked, when it changes the layout or leaves the ship no leg to start.
+// `airlineIcao` goes in front of a planned leg's number in refusals.
+struct JourneyDraft;
+bool updateJourney(db::Database& db, std::int64_t journeyId, const JourneyDraft& draft, std::string* error,
+                   std::string_view airlineIcao = "");
 std::vector<JourneyView> listJourneys(db::Database& db);  // flying, paused, planned, complete; then by name
 std::optional<JourneyView> loadJourney(db::Database& db, std::int64_t journeyId);
 std::optional<JourneyView> journeyOfAirplane(db::Database& db, std::int64_t airplaneId);

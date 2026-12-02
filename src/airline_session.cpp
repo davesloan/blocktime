@@ -4,6 +4,7 @@
 
 #include "airline_session.h"
 
+#include <chrono>
 #include <format>
 
 #include "airline_db.h"
@@ -99,6 +100,31 @@ Logbook AirlineSession::logbook() {
 }
 
 std::vector<JourneyView> AirlineSession::journeys() { return db_ ? listJourneys(*db_) : std::vector<JourneyView>{}; }
+
+std::optional<std::int64_t> AirlineSession::createJourney(const JourneyDraft& draft, std::string* error) {
+    if (!db_) {
+        if (error) *error = "The airline's database isn't open.";
+        return std::nullopt;
+    }
+    NewJourney j;
+    j.name = draft.name;
+    j.layoutName = draft.layoutName;
+    j.startIcao = draft.startIcao;
+    j.firstFlightNumber = draft.firstFlightNumber;
+    j.skip = draft.skip;
+    for (const JourneyDraft::Leg& l : draft.legs) j.legs.push_back({l.destinationIcao, l.connecting});
+    j.createdAt = std::format("{:%Y-%m-%dT%H:%M:%SZ}",
+                              std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+    return blocktime::createJourney(*db_, j, error);
+}
+
+bool AirlineSession::updateJourney(std::int64_t journeyId, const JourneyDraft& draft, std::string* error) {
+    if (!db_) {
+        if (error) *error = "The airline's database isn't open.";
+        return false;
+    }
+    return blocktime::updateJourney(*db_, journeyId, draft, error, airlineIcao());
+}
 
 std::vector<LegMeasurement> AirlineSession::journeyMeasurements(std::int64_t journeyId) {
     if (!db_) return {};

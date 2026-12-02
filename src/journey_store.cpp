@@ -251,6 +251,114 @@ std::optional<std::int64_t> createJourney(db::Database& db, const NewJourney& nj
     return id;
 }
 
+bool updateJourney(db::Database& db, std::int64_t journeyId, const JourneyDraft& draftIn, std::string* error,
+                   std::string_view airlineIcao) {
+    const auto j = loadJourney(db, journeyId);
+    if (!j) return fail(error, "That journey isn't in the database.");
+    JourneyDraft draft = draftIn;
+    draft.journeyId = journeyId;
+
+    // Locked legs: kept, unchanged and in the same loop order.
+    std::vector<const JourneyLegView*> locked;
+    bool anyFlown = false;
+    for (const JourneyLegView& l : j->legs) {
+        if (l.flightId || l.planned) locked.push_back(&l);
+        anyFlown = anyFlown || l.flightId.has_value();
+    }
+    const auto lockedText = [&](const JourneyLegView& l) {
+        return l.flightId ? std::format("Leg {} was flown; it can't change.", l.seq)
+                          : std::format("Leg {} is planned ({}); it can't change.", l.seq,
+                                        plannedFlightNumber(airlineIcao, l.flightNumber));
+    };
+    std::vector<std::size_t> positions;
+    for (const JourneyLegView* l : locked) {
+        const auto it = std::find_if(draft.legs.begin(), draft.legs.end(),
+                                     [&](const JourneyDraft::Leg& d) { return d.legId == l->id; });
+        if (it == draft.legs.end() || it->destinationIcao != l->destinationIcao || it->connecting != l->connecting) {
+            return fail(error, lockedText(*l));
+        }
+        positions.push_back(static_cast<std::size_t>(it - draft.legs.begin()));
+    }
+    int descents = 0;
+    for (std::size_t k = 0; k < positions.size(); ++k) {
+        if (positions[(k + 1) % positions.size()] <= positions[k]) ++descents;
+    }
+    if (positions.size() > 1 && descents > 1) return fail(error, "The flown legs can't be put in another order.");
+    if (!locked.empty()) {
+        const std::string once = anyFlown ? "once a leg is flown." : "once a leg is planned.";
+        if (draft.layoutName != j->layoutName) return fail(error, "The layout can't change " + once);
+        if (draft.startIcao != j->startIcao) return fail(error, "The start can't change " + once);
+        if (draft.firstFlightNumber != j->firstFlightNumber) return fail(error, "The starting number can't change " + once);
+        if (draft.skip != j->skip) return fail(error, "The skipped digits can't change " + once);
+    } else if (j->airplaneId && draft.layoutName != j->layoutName) {
+        return fail(error, std::format("The layout can't change while {} is on the journey.", shipLabel(*j->airplaneId)));
+    }
+
+    const DraftCheck check = checkDraft(db, nullptr, draft);
+    if (std::string why = draftRefusal(check, draft); !why.empty()) return fail(error, why);
+
+    if (locked.empty() && j->airplaneId) {
+        const auto ship = shipRow(db, *j->airplaneId);
+        bool canStart = false;
+        for (std::size_t i = 0; ship && i < check.legs.size(); ++i) {
+            canStart = canStart || (check.legs[i].originIcao == ship->icao && !draft.legs[i].connecting);
+        }
+        if (!canStart) {
+            const std::string at = ship ? ship->icao : "?";
+            return fail(error, std::format("{} is at {}: keep a leg from {} that isn't connecting.",
+                                           shipLabel(*j->airplaneId), at, at));
+        }
+    }
+
+    db::Transaction tx(db);
+    if (!tx.active()) return fail(error, "Couldn't start a transaction: " + tx.error());
+    const auto run = [&](db::Statement& q) { return q.run() ? true : fail(error, "Couldn't save it: " + q.error()); };
+    db::Statement drop(db, "DELETE FROM journey_leg WHERE journey_id = ?"
+                           " AND NOT EXISTS (SELECT 1 FROM journey_leg_flight f WHERE f.journey_leg_id ="
+                           " journey_leg.journey_leg_id) AND NOT EXISTS (SELECT 1 FROM planned_flight_journey_leg p"
+                           " WHERE p.journey_leg_id = journey_leg.journey_leg_id)");
+    drop.bind(1, journeyId);
+    if (!run(drop)) return false;
+    db::Statement aside(db, "UPDATE journey_leg SET seq = seq + 10000 WHERE journey_id = ?");
+    aside.bind(1, journeyId);
+    if (!run(aside)) return false;
+    for (std::size_t i = 0; i < check.legs.size(); ++i) {
+        const int seq = static_cast<int>(i) + 1;
+        if (check.legs[i].locked) {
+            db::Statement q(db, "UPDATE journey_leg SET seq = ? WHERE journey_leg_id = ?");
+            q.bind(1, static_cast<std::int64_t>(seq));
+            q.bind(2, *draft.legs[i].legId);
+            if (!run(q)) return false;
+        } else if (!insertLeg(db, journeyId, seq, check.legs[i], draft.legs[i].connecting, error)) {
+            return false;
+        }
+    }
+    db::Statement row(db, "UPDATE journey SET name = ?, layout_id = (SELECT layout_id FROM layout WHERE name = ?),"
+                          " start_airport_id = (SELECT airport_id FROM airport WHERE icao_code = ?),"
+                          " first_flight_number = ? WHERE journey_id = ?");
+    row.bind(1, trimmed(draft.name));
+    row.bind(2, draft.layoutName);
+    row.bind(3, draft.startIcao);
+    row.bind(4, static_cast<std::int64_t>(draft.firstFlightNumber));
+    row.bind(5, journeyId);
+    if (!run(row)) return false;
+    if (locked.empty()) {
+        db::Statement clear(db, "DELETE FROM journey_skipped_digit WHERE journey_id = ?");
+        clear.bind(1, journeyId);
+        if (!run(clear)) return false;
+        for (std::size_t d = 0; d < 10; ++d) {
+            if (!draft.skip.test(d)) continue;
+            db::Statement digit(db, "INSERT INTO journey_skipped_digit (journey_id, digit) VALUES (?, ?)");
+            digit.bind(1, journeyId);
+            digit.bind(2, static_cast<std::int64_t>(d));
+            if (!run(digit)) return false;
+        }
+    }
+    std::string commitError;
+    if (!tx.commit(&commitError)) return fail(error, "Couldn't save it: " + commitError);
+    return true;
+}
+
 std::optional<JourneyView> loadJourney(db::Database& db, std::int64_t journeyId) {
     db::Statement q(db, "SELECT j.journey_id, j.name, l.name, t.code, t.family, s.icao_code, s.name, s.latitude,"
                         " s.longitude, j.airplane_id, j.first_flight_number FROM journey j"

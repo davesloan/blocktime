@@ -185,7 +185,13 @@ DraftCheck checkDraft(db::Database& db, const Catalog* catalog, const JourneyDra
         // One leg at a time, so a message names the leg by its own number.
         std::vector<double> courses(i + 1, 0);
         courses[i] = leg.courseDeg;
-        const auto numbers = assignFlightNumbers(first, draft.skip, courses, i, previous, &numberError);
+        // From leg 1, assignFlightNumbers starts at `first`; after a locked run that wraps, leg 1 goes on from it.
+        if (i == 0 && runEnd && previous >= kJourneyNumberMax) {
+            check.refusals.push_back("Leg 1's flight number would pass 9999.");
+            break;
+        }
+        const int from = i == 0 && runEnd ? previous + 1 : first;
+        const auto numbers = assignFlightNumbers(from, draft.skip, courses, i, previous, &numberError);
         if (!numbers) {
             check.refusals.push_back(numberError);
             break;

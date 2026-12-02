@@ -17,6 +17,7 @@
 #include "airline_queries.h"
 #include "catalog.h"
 #include "gate_picker.h"
+#include "journey_draft.h"
 #include "journey_measure.h"
 #include "journey_store.h"
 #include "loads.h"
@@ -53,6 +54,10 @@ public:
     double hoursFlown();  // Dave's, from the settled flights (D-114)
     Logbook logbook();    // Dave's pilot logbook (D-293); empty without a database or if the read failed
     std::vector<JourneyView> journeys();  // flying, paused, planned, complete (D-307); empty without a database
+    // New Journey and Edit legs (D-307, D-312): the store's createJourney (created now) and updateJourney, with the
+    // airline's code in front of a planned leg's number. Refused without a database.
+    std::optional<std::int64_t> createJourney(const JourneyDraft& draft, std::string* error);
+    bool updateJourney(std::int64_t journeyId, const JourneyDraft& draft, std::string* error);
     // A journey's flown legs' measurements, gaps filled with its type's fallbacks (D-307); empty if it isn't found.
     std::vector<LegMeasurement> journeyMeasurements(std::int64_t journeyId);
     std::string airlineName() const;  // "" without a valid airline.yaml

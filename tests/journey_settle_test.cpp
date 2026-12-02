@@ -155,6 +155,24 @@ TEST_F(JourneySettle, DiversionPauses) {
     EXPECT_EQ(count("SELECT COUNT(*) FROM flight"), 3) << "the diverted flight settles like any other";
 }
 
+// 19a's progress entry: a diversion on a connecting leg pauses at that leg; the ship stays where it landed.
+TEST_F(JourneySettle, DiversionOnConnectingLegPauses) {
+    start();
+    flyNext(2, kSanLat, kSanLon);  // leg 1, KBFI–KSAN
+    const SettledFlight s = flyNext(3, kShtLat, kShtLon);  // leg 2, KSAN–KBFI connecting, diverted to KSHT
+    EXPECT_TRUE(s.diverted);
+    EXPECT_EQ(s.journeyNote,
+              "Around the World is paused: the flight diverted to KSHT. Fly a 737-800 Premium to KSAN to resume.");
+    const auto j = loadJourney(db_, journey_);
+    EXPECT_FALSE(j->legs[1].flightId.has_value());
+    EXPECT_EQ(count("SELECT COUNT(*) FROM journey_leg_flight"), 1);
+    EXPECT_EQ(j->state, JourneyState::Paused);
+    EXPECT_EQ(j->nextLeg, std::optional<std::size_t>(1));
+    EXPECT_TRUE(j->legs[1].connecting);
+    EXPECT_FALSE(j->airplaneId.has_value());
+    EXPECT_EQ(shipAt(), "KSHT");
+}
+
 TEST_F(JourneySettle, DiversionOnTheFirstLegStartsOver) {
     start();
     const SettledFlight s = flyNext(2, kShtLat, kShtLon);
