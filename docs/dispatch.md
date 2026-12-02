@@ -67,10 +67,13 @@ at the start.
    - **Dispatch** rolls the loads, once (no hidden rolls), and shows the dispatch report before import.
 3. **Before import:** see "The dispatch report" below. Open SimBrief ↗ opens the pre-filled dispatch page (as today).
 4. **Import from SimBrief** (Re-import from SimBrief after the first) fetches the OFP once per click (D-101) and checks
-   it against the flight: passengers exactly; cargo within about 1% or 100 lb (pounds/kilograms rounding);
-   destination, airplane and flight number. A mismatch is **refused**, saying what to regenerate ("SimBrief has 40
-   passengers and 2,100 lb cargo; this flight has 44 and 2,300 lb"), with Open SimBrief pre-filled with the right
-   values. A refused re-import keeps the plan already imported. (Review finding 4.7.)
+   it against the flight: no more passengers than the flight; cargo no more than about 1% or 100 lb above it
+   (pounds/kilograms rounding); destination, airplane and flight number. A mismatch is **refused**, saying what to
+   regenerate ("SimBrief has 46 passengers and 2,100 lb cargo; this flight has 44 and 2,300 lb"), with Open SimBrief
+   pre-filled with the right values. A refused re-import keeps the plan already imported. (Review finding 4.7.)
+   **Fewer passengers or less cargo** are SimBrief's cut for its weight limits (MTOW, MLW; D-297, D-307, D-321): the
+   flight takes SimBrief's loads (passengers leave economy first, D-309), the fares and cargo revenue fall, and the
+   report says "SimBrief offloaded …". After Accept a passenger or freight cut is refused (the money is locked).
 5. **A re-import** changes fuel, route, block time and the money lines that follow, never the loads. Rows that changed
    flip; the rest stay still. After Accept it replaces the accepted breakdown (D-222) with the rates locked at
    acceptance, without asking again.

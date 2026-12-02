@@ -416,14 +416,13 @@ void DispatchModel::importPlan() {
         if (const auto mismatch = planMismatch(*plan, key)) return setMessage(q(*mismatch));
         int passengers = 0;
         for (const CabinLoad& c : v->cabins) passengers += c.passengers;
-        const ExpectedLoad load{passengers, v->cargoLb, v->flightNumber, bagsLb(v->cabins, v->limits),
-                                v->journeyLegId.has_value()};
+        const ExpectedLoad load{passengers, v->cargoLb, v->flightNumber, bagsLb(v->cabins, v->limits)};
         if (const auto mismatch = loadMismatch(*plan, load)) {
             return setMessage(q(*mismatch));  // the plan, the breakdown and its rates stay as they were
         }
         const auto accepted = plannedAcceptance(db_, v->id);
-        // A journey leg takes SimBrief's passenger cut (D-307), economy first (D-309); its bags go with them. After
-        // Accept the money is locked, so a cut is refused like a cargo cut.
+        // Any flight takes SimBrief's passenger cut (D-307, D-321), economy first (D-309); its bags go with them.
+        // After Accept the money is locked, so a cut is refused like a cargo cut.
         const int passengersCut = passengers - plan->passengers;
         std::vector<CabinLoad> cabinsNow = v->cabins;
         if (passengersCut > 0) {
@@ -435,7 +434,7 @@ void DispatchModel::importPlan() {
             }
             cabinsNow = trimPassengers(v->cabins, plan->passengers);
         }
-        const ExpectedLoad carried{plan->passengers, v->cargoLb, v->flightNumber, bagsLb(cabinsNow, v->limits), true};
+        const ExpectedLoad carried{plan->passengers, v->cargoLb, v->flightNumber, bagsLb(cabinsNow, v->limits)};
         // SimBrief left freight or bags behind for its weight limits (D-297): the flight carries, and is paid for,
         // SimBrief's freight; the Load line shows its bags (bagsOnBoardLb). After Accept the money is locked (D-222),
         // so a cut in freight is refused like any other mismatch; bags earn nothing, so their cut goes through.

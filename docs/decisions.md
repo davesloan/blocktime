@@ -4978,7 +4978,8 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   see MTOW or MLW. SimBrief can, and offloads cargo to stay under them. The old refusal sent Dave back to SimBrief,
   which cut the cargo again every time: a dead end.
 - Alternatives considered: checking MTOW and MLW at Dispatch (needs SimBrief's fuel); an "accept anyway" that keeps
-  the rolled cargo (paid for freight not flown); taking fewer passengers the same way (Dave: still refuse).
+  the rolled cargo (paid for freight not flown); taking fewer passengers the same way (Dave: still refuse; reversed
+  by D-321, which takes them).
 
 ## D-298 — Journeys are loops built as you go, on their own screen
 - Date: 2026-11-30
@@ -5481,3 +5482,19 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: Dave asked, to see where a leg or chain is on a long loop.
 - Alternatives considered: the accent blue (it already marks the selected row); lighting the LoopMap too (Dave has a
   map key).
+
+## D-321 — Free flights take SimBrief's passenger cut too
+- Date: 2026-12-02
+- Status: Accepted
+- Decided by: Dave
+- Area: app
+- Decision: Import from SimBrief accepts a plan with **fewer** passengers than the flight on every flight, not only on
+  journey legs (D-307). The import takes SimBrief's count the way a journey leg does: economy loses them first (D-309),
+  their bags go with them, the fares fall, and the report says "SimBrief offloaded N passengers…". More passengers
+  than the flight are still refused, and so is a cut after Accept (the money is locked, D-222). `ExpectedLoad` loses
+  its `journeyLeg` flag. Reverses D-297's "taking fewer passengers the same way (still refuse)".
+- Why: Dave: some airports have a low maximum takeoff weight and SimBrief cuts passengers to stay under it; on a free
+  flight the plan couldn't be imported, and regenerating cut them again every time (the same dead end D-297 fixed for
+  cargo).
+- Alternatives considered: keeping the refusal for free flights (D-297); an "accept anyway" that keeps the rolled
+  passengers (paid for people not flown).

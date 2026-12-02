@@ -4808,14 +4808,38 @@ TEST_F(Dispatch, JourneyLegPassengerCutAfterAcceptRefused) {
     EXPECT_EQ(seats, 160);
 }
 
-TEST_F(Dispatch, FreeFlightPassengerCutStillRefused) {  // D-297 unchanged
+// D-321: a free flight takes SimBrief's passenger cut too (an airport's low takeoff weight), economy first.
+TEST_F(Dispatch, FreeFlightTakesSimbriefsPassengers) {
     auto y = your();
     auto d = dispatchOn(*y);
     dispatch738WithCargo(*d);
-    planner_.ofpBody = ofpFor(14200, -12);
+    int seatsBefore = 0;
+    for (const CabinLoad& c : y->view()->cabins) seatsBefore += c.passengers;
+    const int cargo = y->view()->cargoLb;
+    const Cents faresBefore = line(*d->preview(), "economy_fares");
+    planner_.ofpBody = ofpFor(14200, -12, -1000);
+    d->importPlan();
+    ASSERT_TRUE(d->imported()) << d->message().toStdString();
+    const auto v = currentPlannedFlight(db_);
+    int seats = 0;
+    for (const CabinLoad& c : v->cabins) seats += c.passengers;
+    EXPECT_EQ(seats, seatsBefore - 12);
+    EXPECT_EQ(v->cargoLb, cargo - 1000);
+    EXPECT_EQ(d->message().toStdString(),
+              std::format("SimBrief offloaded 12 passengers and 1,000 lb of cargo for its weight limits; this flight "
+                          "now carries {} passengers and {} lb.",
+                          formatNumber(seatsBefore - 12), formatNumber(cargo - 1000)));
+    EXPECT_LT(line(*d->preview(), "economy_fares"), faresBefore);
+}
+
+TEST_F(Dispatch, FreeFlightMorePassengersRefused) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatch738WithCargo(*d);
+    planner_.ofpBody = ofpFor(14200, 5);
     d->importPlan();
     EXPECT_FALSE(d->imported());
-    EXPECT_TRUE(d->message().startsWith("SimBrief has 148 passengers and ")) << d->message().toStdString();
+    EXPECT_TRUE(d->message().startsWith("SimBrief has ")) << d->message().toStdString();
 }
 
 TEST_F(Dispatch, FormToReportToAccept) {

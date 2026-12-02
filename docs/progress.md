@@ -22,6 +22,24 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — Free flights take SimBrief's passenger cut (D-321)
+
+**Done:**
+- Import from SimBrief accepts fewer passengers than the flight on every flight, not only journey legs: the import
+  trims the cabins (economy first), the fares fall and the report says "SimBrief offloaded N passengers…". More
+  passengers are still refused, and so is a cut after Accept. `ExpectedLoad::journeyLeg` is gone.
+
+**Working / verified:**
+- x64-release builds with no warnings; all tests pass, with `Dispatch.FreeFlightTakesSimbriefsPassengers`,
+  `Dispatch.FreeFlightMorePassengersRefused` and `Simbrief.AcceptsFewerPassengers` new or changed.
+
+**Unverified or broken:**
+- Not tried against a real OFP from a weight-limited airport. Next such free flight: Import should succeed with
+  "SimBrief offloaded N passengers…" and the economy fares lower than before the import.
+
+**Next step:**
+- Nothing queued for this change.
+
 ## 2026-12-02 — Hovering a leg lights it up on the journey's map (D-320)
 
 **Done:**

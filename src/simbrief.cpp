@@ -231,8 +231,8 @@ int cargoToleranceLb(const ExpectedLoad& flight) { return std::max(100, flight.c
 }  // namespace
 
 std::optional<std::string> loadMismatch(const SimbriefPlan& plan, const ExpectedLoad& flight) {
-    const bool cut = flight.journeyLeg && plan.passengers < flight.passengers;  // SimBrief's cut (D-307)
-    if ((plan.passengers != flight.passengers && !cut) || plan.freightLb - flight.cargoLb > cargoToleranceLb(flight)) {
+    // Fewer passengers or less cargo are SimBrief's cut for its weight limits (D-297, D-307, D-321); more is refused.
+    if (plan.passengers > flight.passengers || plan.freightLb - flight.cargoLb > cargoToleranceLb(flight)) {
         return std::format("SimBrief has {} passengers and {} lb cargo; this flight has {} and {} lb. Open SimBrief to "
                            "generate it again with this flight's loads.",
                            formatNumber(plan.passengers), formatNumber(plan.freightLb),

@@ -286,10 +286,12 @@ TEST(Simbrief, LoadCheck) {
     p.freightLb = 20190;
     EXPECT_FALSE(loadMismatch(p, ExpectedLoad{44, 20000, "814"}).has_value());  // 1% = 200
     p.freightLb = 2300;
-    p.passengers = 43;
+    p.passengers = 45;  // more passengers than the flight: refused
     EXPECT_EQ(loadMismatch(p, flight).value_or(""),
-              "SimBrief has 43 passengers and 2,300 lb cargo; this flight has 44 and 2,300 lb. Open SimBrief to "
+              "SimBrief has 45 passengers and 2,300 lb cargo; this flight has 44 and 2,300 lb. Open SimBrief to "
               "generate it again with this flight's loads.");
+    p.passengers = 43;  // fewer: SimBrief's cut for its weight limits (D-321), not refused
+    EXPECT_FALSE(loadMismatch(p, flight).has_value());
     p.passengers = 44;
     p.flightNumber = "815";
     EXPECT_EQ(loadMismatch(p, flight).value_or(""),
@@ -336,15 +338,13 @@ TEST(Simbrief, OffloadNote) {
               "now carries no cargo.");
 }
 
-// D-307: a journey leg takes SimBrief's passenger cut (fewer only); free flights keep D-297's refusal.
-TEST(Simbrief, JourneyLegAcceptsFewerPassengers) {
+// D-307, D-321: any flight takes SimBrief's passenger cut (fewer only).
+TEST(Simbrief, AcceptsFewerPassengers) {
     SimbriefPlan p = plan();
     p.passengers = 148;
     p.freightLb = 5000;
     p.flightNumber = "1201";
-    ExpectedLoad flight{160, 5000, "1201", 8800};
-    EXPECT_TRUE(loadMismatch(p, flight).has_value()) << "a free flight is refused";
-    flight.journeyLeg = true;
+    const ExpectedLoad flight{160, 5000, "1201", 8800};
     EXPECT_FALSE(loadMismatch(p, flight).has_value());
     p.passengers = 170;
     EXPECT_TRUE(loadMismatch(p, flight).has_value()) << "more passengers are still refused";
