@@ -25,6 +25,12 @@ Sources:
   5,000 lb of freight, and `cargo=5000` was capped at the airframe's max cargo (17,645 lb for N814SX). SimBrief adds
   passenger baggage itself from `pax`, so `cargo` is only the extra freight. BlockTime sends cargo in thousands with
   up to three decimals (exact pounds).
+- **The page's freight setting can override `cargo`** (Dave, 2026-12-02, MMMX–KPHX flight 1280): with the page's
+  freight on Auto, the request went out as `cargo=AUTO` and SimBrief chose 800 lb of freight itself, against
+  BlockTime's 163 lb, so the import was refused for more cargo than the flight (D-251). Setting freight to None gave
+  `freight_added` 0 and a few more passengers within the weight limits; the import took SimBrief's loads (less cargo
+  and fewer passengers are accepted, D-297, D-321). The OFP's `api_params` shows what the page actually sent (`pax`,
+  `cargo`), so check it when an import is refused for loads BlockTime didn't send.
 - `origrwy`/`destrwy` from SayIntentions went through in Dave's first real planning test (2026-11-23, milestone 5 check 5).
 
 ## Fetching the OFP
