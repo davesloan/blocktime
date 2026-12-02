@@ -413,6 +413,7 @@ qt_add_qml_module(blocktime-app
     src/add_aircraft_model.h src/add_aircraft_model.cpp
     src/aircraft_model.h src/aircraft_model.cpp
     src/journey_list_model.h src/journey_list_model.cpp
+    src/new_journey_model.h src/new_journey_model.cpp
     src/ledger_model.h src/ledger_model.cpp
     src/planner.h
     src/qt_planner.h src/qt_planner.cpp
@@ -489,6 +490,7 @@ if(BLOCKTIME_BUILD_TESTS)
     src/add_aircraft_model.h src/add_aircraft_model.cpp
     src/aircraft_model.h src/aircraft_model.cpp
     src/journey_list_model.h src/journey_list_model.cpp
+    src/new_journey_model.h src/new_journey_model.cpp
     src/ledger_model.h src/ledger_model.cpp
     src/planner.h
     src/your_flight_model.h src/your_flight_model.cpp

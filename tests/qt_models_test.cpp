@@ -40,7 +40,9 @@
 #include "aircraft_model.h"
 #include "fleet_model.h"
 #include "demo_journeys.h"
+#include "journey_draft.h"
 #include "journey_list_model.h"
+#include "new_journey_model.h"
 #include "journey_store.h"
 #include "ship_name.h"
 #include "money.h"
@@ -706,6 +708,260 @@ TEST(JourneyListModel, DemoSeed) {
     EXPECT_EQ(journeys[2].state, JourneyState::Planned);
     EXPECT_EQ(journeys[3].state, JourneyState::Complete);
     EXPECT_EQ(journeys[3].legsFlown(), static_cast<int>(journeys[3].legs.size()));
+}
+
+namespace {
+
+// New Journey's form over the test airline with the journey airports (D-307). The catalog's 737-800 range is cut to
+// 2,500 nm so LFPG–OMDB (about 2,820 nm) is past it, as the mockup shows.
+class NewJourneyRig : public ::testing::Test {
+protected:
+    void SetUp() override {
+        test::setUpTestAirline(db_);
+        test::addJourneyAirports(db_);
+        for (CatalogType& t : catalog_.types) {
+            if (t.code == "737-800") t.maxRangeNm = 2500;
+        }
+        model_ = std::make_unique<NewJourneyModel>(
+            db_, catalog_,
+            [this](const JourneyDraft& d, std::string* error) {
+                NewJourney j;
+                j.name = d.name;
+                j.layoutName = d.layoutName;
+                j.startIcao = d.startIcao;
+                j.firstFlightNumber = d.firstFlightNumber;
+                j.skip = d.skip;
+                for (const JourneyDraft::Leg& l : d.legs) j.legs.push_back({l.destinationIcao, l.connecting});
+                j.createdAt = "2026-12-02T10:00:00Z";
+                return createJourney(db_, j, error);
+            },
+            [this](std::int64_t id, const JourneyDraft& d, std::string* error) {
+                return updateJourney(db_, id, d, error, "XLY");
+            });
+    }
+
+    // The mockup's part-way draft: Around the World from KBOS in 737-800 Premiums, five legs, BIKF and EIDW connecting.
+    void typeMockup() {
+        NewJourneyModel& m = *model_;
+        m.setName("Around the World");
+        m.setLayoutIndex(static_cast<int>(m.layouts().indexOf("737-800 Premium")));
+        m.setStartIcao("KBOS");
+        m.setFirstNumber("1200");
+        for (const char* to : {"CYYR", "BIKF", "EIDW", "LFPG", "OMDB"}) {
+            m.setLegDestination(static_cast<int>(m.rows().size()) - 1, to);
+        }
+        m.setConnecting(1, true);
+        m.setConnecting(2, true);
+    }
+
+    QVariantMap row(int i) { return model_->rows().at(i).toMap(); }
+
+    // KBOS–CYYR–BIKF–EIDW–BIKF–CYYR–KBOS, legs 2, 3, 5 and 6 connecting, from 1200 skipping 3 and 9.
+    std::int64_t createSix() {
+        NewJourney j;
+        j.name = "North Atlantic";
+        j.layoutName = "737-800 Premium";
+        j.startIcao = "KBOS";
+        j.firstFlightNumber = 1200;
+        j.skip.set(3);
+        j.skip.set(9);
+        j.legs = {{"CYYR", false}, {"BIKF", true}, {"EIDW", true}, {"BIKF", false}, {"CYYR", true}, {"KBOS", true}};
+        j.createdAt = "2026-12-01T10:00:00Z";
+        std::string error;
+        const auto id = createJourney(db_, j, &error);
+        EXPECT_TRUE(id.has_value()) << error;
+        return id.value_or(0);
+    }
+
+    void flyLeg(std::int64_t journey, std::size_t index, int day) {
+        const JourneyLegView leg = loadJourney(db_, journey)->legs.at(index);
+        const std::int64_t f = test::insertFlownFlight(db_, test::k738Ship, leg.originIcao, leg.destinationIcao,
+                                                       std::format("2026-12-{:02}T12:00:00Z", day), leg.flightNumber);
+        ASSERT_TRUE(db_.exec(std::format("INSERT INTO journey_leg_flight VALUES ({}, {})", leg.id, f)));
+    }
+
+    QVariantMap checkLine(bool ok, const QString& text) { return {{"ok", ok}, {"text", text}}; }
+
+    db::Database db_ = db::Database::openInMemory();
+    Catalog catalog_ = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
+    std::unique_ptr<NewJourneyModel> model_;
+};
+
+}  // namespace
+
+TEST_F(NewJourneyRig, MockupPartway) {
+    typeMockup();
+    NewJourneyModel& m = *model_;
+    ASSERT_EQ(m.rows().size(), 6);
+    EXPECT_EQ(row(0)["from"].toString(), "KBOS");
+    EXPECT_EQ(row(0)["to"].toString(), "CYYR");
+    EXPECT_EQ(row(0)["airport"].toString(), "Goose Bay");
+    EXPECT_TRUE(row(0)["distance"].toString().endsWith(" nm"));
+    EXPECT_EQ(row(0)["number"].toString(), "1201");
+    EXPECT_FALSE(row(0)["canConnect"].toBool());
+    EXPECT_TRUE(row(1)["canConnect"].toBool());
+    EXPECT_TRUE(row(1)["connecting"].toBool());
+    EXPECT_EQ(row(1)["from"].toString(), "CYYR");
+    EXPECT_TRUE(row(4)["warning"].toString().endsWith("past the layout's range")) << row(4)["warning"].toString().toStdString();
+    EXPECT_EQ(row(3)["warning"].toString(), "");
+    EXPECT_TRUE(row(5)["trailing"].toBool());
+    EXPECT_EQ(row(5)["from"].toString(), "OMDB");
+    EXPECT_EQ(row(5)["to"].toString(), "");
+    const QVariantList expected{checkLine(true, "4 legs or more"), checkLine(true, "2,000 nm or more"),
+                                checkLine(false, "Ends back at KBOS")};
+    EXPECT_EQ(m.checks(), expected);
+    EXPECT_EQ(m.closeLoopText(), "Close the loop → KBOS");
+    EXPECT_TRUE(m.totalText().startsWith("5 legs · ")) << m.totalText().toStdString();
+    EXPECT_FALSE(m.canSave());
+    EXPECT_EQ(m.saveText(), "Create Journey");
+    EXPECT_EQ(m.title(), "New Journey");
+    EXPECT_EQ(m.startText(), "Boston Logan");
+}
+
+TEST_F(NewJourneyRig, CloseLoopThenCreate) {
+    typeMockup();
+    NewJourneyModel& m = *model_;
+    m.closeLoop();
+    EXPECT_EQ(m.closeLoopText(), "");
+    EXPECT_EQ(m.rows().size(), 7);
+    EXPECT_TRUE(m.canSave()) << m.refusal().toStdString();
+    EXPECT_EQ(m.refusal(), "");
+    QStringList shown;
+    for (int i = 0; i < 6; ++i) shown << row(i)["number"].toString();
+    std::vector<qint64> savedIds;
+    QObject::connect(&m, &NewJourneyModel::saved, [&](qint64 saved) { savedIds.push_back(saved); });
+    EXPECT_TRUE(m.save());
+    ASSERT_EQ(savedIds.size(), 1u);
+    const qint64 id = savedIds.front();
+    const auto j = loadJourney(db_, id);
+    ASSERT_TRUE(j.has_value());
+    EXPECT_EQ(j->name, "Around the World");
+    ASSERT_EQ(j->legs.size(), 6u);
+    for (std::size_t i = 0; i < 6; ++i) EXPECT_EQ(QString::fromStdString(j->legs[i].flightNumber), shown[static_cast<int>(i)]);
+    EXPECT_TRUE(j->legs[1].connecting);
+}
+
+// Review Focus 3.
+TEST_F(NewJourneyRig, TypedCodesUpperCasedAndTrimmed) {
+    NewJourneyModel& m = *model_;
+    m.setStartIcao(" kbos ");
+    EXPECT_EQ(m.startIcao(), "KBOS");
+    m.setFirstNumber("1200");
+    m.setLegDestination(0, " cyyr ");
+    EXPECT_EQ(row(0)["to"].toString(), "CYYR");
+    EXPECT_EQ(row(0)["airport"].toString(), "Goose Bay");
+    m.setLegDestination(1, "KB");
+    EXPECT_EQ(row(1)["to"].toString(), "KB");
+    EXPECT_EQ(row(1)["airport"].toString(), "Not in the airport data");
+    EXPECT_EQ(row(1)["number"].toString(), "");
+    EXPECT_EQ(row(1)["distance"].toString(), "");
+    EXPECT_EQ(row(1)["warning"].toString(), "");
+    m.setLegDestination(2, "BIKF");
+    EXPECT_EQ(row(2)["from"].toString(), "KB");
+    EXPECT_EQ(row(2)["number"].toString(), "") << "numbers stop at the first unknown leg";
+    m.setLegDestination(1, "");
+    EXPECT_EQ(m.rows().size(), 3) << "an empty code removes the leg";
+    EXPECT_EQ(row(1)["to"].toString(), "BIKF");
+    m.setStartIcao("ZZZZ");
+    EXPECT_EQ(m.startText(), "Not in the airport data");
+}
+
+TEST_F(NewJourneyRig, FirstLegCantConnect) {
+    typeMockup();
+    model_->setConnecting(0, true);
+    EXPECT_FALSE(row(0)["connecting"].toBool());
+}
+
+TEST_F(NewJourneyRig, NumbersFollowSkips) {
+    typeMockup();
+    NewJourneyModel& m = *model_;
+    m.setSkipDigit(3, true);
+    m.setSkipDigit(9, true);
+    EXPECT_TRUE(m.skipDigits().at(3).toBool());
+    EXPECT_FALSE(m.skipDigits().at(4).toBool());
+    const DraftCheck c = checkDraft(db_, &catalog_, [&] {
+        JourneyDraft d;
+        d.name = "x";
+        d.layoutName = "737-800 Premium";
+        d.startIcao = "KBOS";
+        d.firstFlightNumber = 1200;
+        d.legs = {{"CYYR", false, {}}, {"BIKF", true, {}}, {"EIDW", true, {}}, {"LFPG", false, {}}, {"OMDB", false, {}}};
+        return d;
+    }());
+    std::vector<double> courses;
+    for (const DraftLeg& l : c.legs) courses.push_back(l.courseDeg);
+    SkippedDigits skip;
+    skip.set(3);
+    skip.set(9);
+    const auto numbers = assignFlightNumbers(1200, skip, courses, 0, 0, nullptr);
+    ASSERT_TRUE(numbers.has_value());
+    for (int i = 0; i < 5; ++i) EXPECT_EQ(row(i)["number"].toString(), QString::number((*numbers)[static_cast<std::size_t>(i)]));
+    m.setFirstNumber("99");
+    EXPECT_EQ(m.refusal(), "The starting flight number must be 100 to 9999.");
+    EXPECT_TRUE(m.checks().contains(checkLine(false, "The starting flight number must be 100 to 9999.")));
+    EXPECT_EQ(row(0)["number"].toString(), "");
+}
+
+TEST_F(NewJourneyRig, EditLocksFlownLegs) {
+    const std::int64_t id = createSix();
+    flyLeg(id, 0, 2);
+    flyLeg(id, 1, 3);
+    NewJourneyModel& m = *model_;
+    ASSERT_TRUE(m.edit(id));
+    EXPECT_TRUE(m.editing());
+    EXPECT_EQ(m.title(), "Edit legs · North Atlantic");
+    EXPECT_EQ(m.name(), "North Atlantic");
+    EXPECT_EQ(m.layouts().at(m.layoutIndex()), "737-800 Premium");
+    EXPECT_EQ(m.startIcao(), "KBOS");
+    EXPECT_EQ(m.firstNumber(), "1200");
+    EXPECT_TRUE(m.skipDigits().at(3).toBool());
+    EXPECT_TRUE(row(0)["locked"].toBool());
+    EXPECT_TRUE(row(1)["locked"].toBool());
+    EXPECT_FALSE(row(2)["locked"].toBool());
+    EXPECT_FALSE(row(1)["canConnect"].toBool()) << "a locked leg can't change";
+    EXPECT_TRUE(m.layoutLocked());
+    EXPECT_TRUE(m.startLocked());
+    EXPECT_TRUE(m.numbersLocked());
+    m.setLegDestination(0, "LFPG");
+    m.removeLeg(1);
+    m.setStartIcao("CYYR");
+    m.setFirstNumber("3000");
+    EXPECT_EQ(row(0)["to"].toString(), "CYYR");
+    EXPECT_EQ(m.rows().size(), 7);
+    EXPECT_EQ(m.startIcao(), "KBOS");
+    EXPECT_EQ(m.firstNumber(), "1200");
+    EXPECT_EQ(m.saveText(), "Save legs");
+    EXPECT_TRUE(m.canSave()) << m.refusal().toStdString();
+    m.setLegDestination(2, "LFPG");  // BIKF–LFPG, then LFPG–BIKF
+    EXPECT_TRUE(m.canSave()) << m.refusal().toStdString();
+    std::vector<qint64> savedIds;
+    QObject::connect(&m, &NewJourneyModel::saved, [&](qint64 saved) { savedIds.push_back(saved); });
+    EXPECT_TRUE(m.save());
+    EXPECT_EQ(savedIds, std::vector<qint64>{id});
+    EXPECT_EQ(loadJourney(db_, id)->legs[2].destinationIcao, "LFPG");
+}
+
+// Review Focus 2, as the form shows it.
+TEST_F(NewJourneyRig, LockedOriginShownAsCheck) {
+    const std::int64_t id = createSix();
+    flyLeg(id, 4, 2);  // leg 5, BIKF–CYYR
+    NewJourneyModel& m = *model_;
+    ASSERT_TRUE(m.edit(id));
+    EXPECT_TRUE(m.canSave()) << m.refusal().toStdString();
+    m.setLegDestination(3, "LFPG");
+    EXPECT_TRUE(m.checks().contains(checkLine(false, "Leg 5 was flown from BIKF, so leg 4 must end there.")));
+    EXPECT_FALSE(m.canSave());
+}
+
+TEST_F(NewJourneyRig, StartTextNamesShipsParked) {
+    NewJourneyModel& m = *model_;
+    m.setLayoutIndex(static_cast<int>(m.layouts().indexOf("737-800 Premium")));
+    const std::int64_t a = test::leaseShipAt(db_, "737-800 Premium", "KBOS");
+    m.setStartIcao("KBOS");
+    EXPECT_EQ(m.startText(), QString::fromStdString("Boston Logan · " + shipLabel(a) + " parked here"));
+    const std::int64_t b = test::leaseShipAt(db_, "737-800 Premium", "KBOS");
+    m.setStartIcao("KBOS");
+    EXPECT_EQ(m.startText(), QString("Boston Logan · Ships %1 and %2 parked here").arg(a).arg(b));
 }
 
 // A ship on a journey (D-307): the journey border, Continue Journey, and the journey's next leg; its planned leg
