@@ -121,7 +121,8 @@ struct PlannedFlightView {
     // From the layout's SimBrief profile (D-304); nullopt before one was read (D-242).
     std::optional<int> emptyWeightLb, mtowLb;
     std::optional<std::string> acceptedAt;  // set once the flight is accepted (D-222); a planned flight only
-    // A planned journey leg (D-307): its leg, the journey's name, "leg 14 of 32". A planned flight only.
+    // A journey leg (D-307): the journey's name and "leg 14 of 32", for a planned flight and (since 19c, D-314) a
+    // settled one. journeyLegId is set for a planned flight only.
     std::optional<std::int64_t> journeyLegId;
     std::string journeyName;
     int legNumber = 0, legCount = 0;

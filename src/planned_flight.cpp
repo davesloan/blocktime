@@ -460,6 +460,17 @@ std::optional<PlannedFlightView> flownFlightView(db::Database& db, std::string_v
     db::Statement out(db, "SELECT block_out_at FROM flight WHERE log_flight_id = ?");
     out.bind(1, logFlightId);
     if (out.next()) setTaxiTimes(db, *v, out.text(0));
+    // The journey leg it flew, for Live's header in a replay (D-314); none once its journey is deleted.
+    db::Statement leg(db, "SELECT j.name, l.seq, (SELECT COUNT(*) FROM journey_leg x WHERE x.journey_id = l.journey_id)"
+                          " FROM flight f JOIN journey_leg_flight jf USING (flight_id)"
+                          " JOIN journey_leg l USING (journey_leg_id) JOIN journey j USING (journey_id)"
+                          " WHERE f.log_flight_id = ?");
+    leg.bind(1, logFlightId);
+    if (leg.next()) {
+        v->journeyName = leg.text(0);
+        v->legNumber = static_cast<int>(leg.integer(1));
+        v->legCount = static_cast<int>(leg.integer(2));
+    }
     return v;
 }
 

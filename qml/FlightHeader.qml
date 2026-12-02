@@ -259,6 +259,16 @@ Rectangle {
                     font.pixelSize: Theme.fontSizeBody
                 }
 
+                // The journey leg being flown (D-314): "Around the World · leg 14 of 32".
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: text !== ""
+                    text: card.header.journeyText
+                    color: Theme.journey
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSizeSmall
+                }
+
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     topPadding: Theme.gap4

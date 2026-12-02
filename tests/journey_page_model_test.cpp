@@ -12,17 +12,22 @@
 #include <string>
 #include <vector>
 
+#include <QCoreApplication>
 #include <QStringList>
 #include <QVariantMap>
 
 #include <gtest/gtest.h>
 
+#include "dashboard_header.h"
 #include "geo.h"
 #include "journey_page.h"
 #include "journey_list_model.h"
 #include "journey_page_model.h"
 #include "journey_store.h"
 #include "money.h"
+#include "planned_flight.h"
+#include "recorder_bridge.h"
+#include "replay_planned_flight.h"
 
 using namespace blocktime;
 
@@ -555,4 +560,33 @@ TEST(JourneyPageModel, DeleteAsksFirst) {
     EXPECT_EQ(none->deleteText(), "Nothing has been flown.");
     none->cancelDelete();
     EXPECT_FALSE(none->confirmingDelete());
+}
+
+// Task 6 (D-314): Live's header line for a journey leg.
+TEST(DashboardHeader, JourneyText) {
+    static int argc = 1;
+    static char name[] = "blocktime-qt-tests";
+    static char* argv[] = {name, nullptr};
+    if (!QCoreApplication::instance()) static QCoreApplication app(argc, argv);
+    PlannedFlightView v;
+    v.airplaneId = 1;
+    v.origin = "KSAN";
+    v.destination = "KLAS";
+    v.originCity = "San Diego";
+    v.destinationCity = "Las Vegas";
+    v.flightNumber = "1231";
+    v.route = {{32.7336, -117.19}, {36.08, -115.152}};
+    {
+        RecorderBridge b;
+        ReplayPlannedFlight f(v, b, "2026-11-25T20:22:00.000Z");
+        DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
+        EXPECT_EQ(h.journeyText(), "");
+    }
+    v.journeyName = "Around the World";
+    v.legNumber = 14;
+    v.legCount = 32;
+    RecorderBridge b;
+    ReplayPlannedFlight f(v, b, "2026-11-25T20:22:00.000Z");
+    DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
+    EXPECT_EQ(h.journeyText(), "Around the World · leg 14 of 32");
 }

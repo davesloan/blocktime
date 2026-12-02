@@ -146,6 +146,12 @@ QString DashboardHeader::citiesText() const {
     return f ? q(f->originCity) + " to " + q(f->destinationCity) : QString();
 }
 
+QString DashboardHeader::journeyText() const {
+    const auto& f = live().flight();
+    if (!f || f->journeyName.empty() || f->legNumber <= 0) return {};
+    return QStringLiteral("%1 \u00b7 leg %2 of %3").arg(q(f->journeyName)).arg(f->legNumber).arg(f->legCount);
+}
+
 bool DashboardHeader::clockIsPlan() const {
     return !bridge_.flightOpen() && !live().blockIn() && !live().settledBefore();
 }

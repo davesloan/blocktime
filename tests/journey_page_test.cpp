@@ -236,3 +236,44 @@ TEST_F(JourneyPage, LayoutShips) {
     EXPECT_FALSE(f.layoutShips[0].plannedFlight);
     EXPECT_FALSE(f.layoutShips[0].awaitingDelivery);
 }
+
+// Task 6 (D-314): Live's header names the journey leg, planned or flown.
+TEST_F(JourneyPage, PlannedFlightKnowsItsLeg) {
+    start();
+    std::string error;
+    const FlightAirplane a = *loadFlightAirplane(db_, test::k738Ship);
+    const auto leg = nextLegPlan(db_, a, &error);
+    ASSERT_TRUE(leg.has_value()) << error;
+    const FlightDraft d = FlightDraft::forJourneyLeg(a, Rates{}, *leg, checkDestination(db_, a, leg->destinationIcao));
+    ASSERT_TRUE(createPlannedFlight(db_, d.toNew("2026-11-23T10:00:00Z", {}), &error).has_value()) << error;
+    const auto planned = currentPlannedFlight(db_);
+    ASSERT_TRUE(planned.has_value());
+    EXPECT_EQ(planned->journeyName, "Around the World");
+    EXPECT_EQ(planned->legNumber, 1);
+    EXPECT_EQ(planned->legCount, 4);
+}
+
+TEST_F(JourneyPage, FlownFlightKnowsItsLeg) {
+    start();
+    flyNext(2, kSanLat, kSanLon);
+    const SettledFlight two = flyNext(3, kBfiLat, kBfiLon);
+    const auto flown = flownFlightView(db_, two.logFlightId);
+    ASSERT_TRUE(flown.has_value());
+    EXPECT_EQ(flown->journeyName, "Around the World");
+    EXPECT_EQ(flown->legNumber, 2);
+    EXPECT_EQ(flown->legCount, 4);
+
+    // A free flight names none.
+    const std::int64_t free = test::insertFlownFlight(db_, test::kBbjShip, "KBFI", "KSAN", "2026-12-09T10:00:00Z");
+    ASSERT_GT(free, 0);
+    EXPECT_EQ(flownFlightView(db_, "2026-12-09T10:00:00Z")->journeyName, "");
+    EXPECT_EQ(flownFlightView(db_, "2026-12-09T10:00:00Z")->legNumber, 0);
+
+    // A deleted journey's flight stays, with no journey.
+    ASSERT_TRUE(db_.exec("UPDATE journey SET airplane_id = NULL"));
+    std::string error;
+    ASSERT_TRUE(deleteJourney(db_, journey_, &error)) << error;
+    const auto after = flownFlightView(db_, two.logFlightId);
+    ASSERT_TRUE(after.has_value());
+    EXPECT_EQ(after->journeyName, "");
+}

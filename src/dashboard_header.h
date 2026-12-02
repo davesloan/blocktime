@@ -40,6 +40,8 @@ class DashboardHeader : public QObject {
     Q_PROPERTY(QString flightNumber READ flightNumber NOTIFY changed)
     Q_PROPERTY(QString flightText READ flightText NOTIFY changed)  // "Flight 1231"
     Q_PROPERTY(QString citiesText READ citiesText NOTIFY changed)  // "San Diego to Las Vegas"
+    // "Around the World · leg 14 of 32" while the flight is a journey leg (D-314); "" otherwise
+    Q_PROPERTY(QString journeyText READ journeyText NOTIFY changed)
     // The plan's block time before block out (clockIsPlan), the running clock, then the final block time.
     Q_PROPERTY(QString clockText READ clockText NOTIFY changed)
     Q_PROPERTY(bool clockIsPlan READ clockIsPlan NOTIFY changed)
@@ -73,6 +75,7 @@ public:
     QString flightNumber() const;
     QString flightText() const;
     QString citiesText() const;
+    QString journeyText() const;
     QString clockText() const;
     bool clockIsPlan() const;
     QString originIcao() const;

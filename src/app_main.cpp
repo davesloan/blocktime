@@ -107,6 +107,9 @@ blocktime::PlannedFlightView demoFlightView() {
     v.loadInParking = "Gate 4";
     v.originRunway = "14R";
     v.plannedAt = "2026-11-25T18:00:00Z";
+    v.journeyName = "Demo North Atlantic";  // so Live's journey line can be looked at (D-314)
+    v.legNumber = 3;
+    v.legCount = 4;
     v.route = demoRoute();
     blocktime::SimbriefPlan p;
     p.requestId = "demo";
