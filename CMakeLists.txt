@@ -92,6 +92,7 @@ add_library(blocktime-core STATIC
   src/flight_tracker.cpp
   src/demo_journeys.cpp
   src/geo.cpp
+  src/journey_draft.cpp
   src/journey_measure.cpp
   src/journey_rules.cpp
   src/journey_store.cpp
@@ -228,6 +229,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/flight_match_test.cpp
     tests/flight_settlement_test.cpp
     tests/geo_test.cpp
+    tests/journey_draft_test.cpp
     tests/journey_measure_test.cpp
     tests/journey_rules_test.cpp
     tests/journey_settle_test.cpp

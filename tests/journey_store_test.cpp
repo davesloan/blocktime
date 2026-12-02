@@ -205,6 +205,16 @@ TEST_F(JourneyStoreTest, CreateRefusals) {
     EXPECT_EQ(count("SELECT COUNT(*) FROM journey_leg"), 6);
 }
 
+// D-312: names are compared ignoring case.
+TEST_F(JourneyStoreTest, NameTakenIgnoringCase) {
+    create(northAtlantic());
+    NewJourney lower = northAtlantic("around the world");
+    lower.firstFlightNumber = 3000;
+    std::string error;
+    EXPECT_FALSE(createJourney(db_, lower, &error).has_value());
+    EXPECT_EQ(error, "There's already a journey called Around the World.");
+}
+
 TEST_F(JourneyStoreTest, StartAtStart) {
     const std::int64_t id = create(northAtlantic());
     std::string error;

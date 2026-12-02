@@ -111,7 +111,8 @@ inline void setUpTestAirline(db::Database& db) {
     ASSERT_EQ(leaseAirplane(db, b738, Rates{}, 2).refusal, "");
 }
 
-// Journeys (milestone 19a): the airports the journey tests fly between (KSAN is already there).
+// Journeys (milestones 19a, 19b): the airports the journey tests fly between (KSAN is already there), with LFPG to
+// OMDB for a long leg, PANC and RJTT across the antimeridian, and KXSR, a 4,000 ft strip.
 inline void addJourneyAirports(db::Database& db) {
     ASSERT_TRUE(db.exec(
         "INSERT INTO airport (icao_code, name, latitude, longitude, elevation_ft, country_code, time_zone,"
@@ -121,7 +122,12 @@ inline void addJourneyAirports(db::Database& db) {
         " ('BIKF', 'Keflavik', 63.985, -22.6056, 171, 'IS', 'Atlantic/Reykjavik', 10056),"
         " ('EIDW', 'Dublin', 53.4213, -6.2701, 242, 'IE', 'Europe/Dublin', 10200),"
         " ('KSLC', 'Salt Lake City', 40.7884, -111.9778, 4227, 'US', 'America/Denver', 12003),"
-        " ('KABQ', 'Albuquerque', 35.0402, -106.6091, 5355, 'US', 'America/Denver', 13793)"));
+        " ('KABQ', 'Albuquerque', 35.0402, -106.6091, 5355, 'US', 'America/Denver', 13793),"
+        " ('LFPG', 'Paris Charles de Gaulle', 49.0097, 2.5479, 392, 'FR', 'Europe/Paris', 13829),"
+        " ('OMDB', 'Dubai', 25.2528, 55.3644, 62, 'AE', 'Asia/Dubai', 13124),"
+        " ('PANC', 'Anchorage', 61.1744, -149.9964, 152, 'US', 'America/Anchorage', 12400),"
+        " ('RJTT', 'Tokyo Haneda', 35.5523, 139.7798, 35, 'JP', 'Asia/Tokyo', 11024),"
+        " ('KXSR', 'Short Strip', 44.0, -70.0, 300, 'US', 'America/New_York', 4000)"));
 }
 
 // Leases another ship of a layout whose profile was read already, delivered at once to `icao`. Its airplane_id.
