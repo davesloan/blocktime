@@ -41,6 +41,10 @@ struct FlightAirplane {
 
 // nullopt if the ship is unknown, returned, or its layout has no SimBrief profile (so no limits).
 std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::int64_t airplaneId);
+// A layout flown by no ship in particular, for a journey leg's preview (D-314): airplaneId 0, no origin, the given
+// lease rate. nullopt when the layout is unknown or has no SimBrief profile (so no limits).
+std::optional<FlightAirplane> layoutFlightAirplane(db::Database& db, std::string_view layoutName,
+                                                   Cents hourlyLeaseCents);
 // Why a leased ship can't be flown although loadFlightAirplane found nothing: its layout has no SimBrief profile
 // (D-304). "" otherwise.
 std::string flyRefusal(db::Database& db, std::int64_t airplaneId);

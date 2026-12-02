@@ -81,6 +81,7 @@ struct FlightView {
     std::string blockOutAt, blockInAt;  // UTC instants
     long long blockS = 0;
     int fuelOutLb = 0, fuelInLb = 0;
+    std::string originParking;   // "Gate 23"; "" when none was named (D-148)
     std::string arrivalParking;  // "Gate E7"; "" when none was named (D-148)
     std::optional<double> distanceNm, maxAltFt;  // from flight_track (D-301); nullopt without a stored track
     std::vector<MoneyLine> income, costs;  // in the order they were posted (the preview's order)
@@ -88,5 +89,7 @@ struct FlightView {
 };
 
 std::vector<FlightView> listFlights(db::Database& db);  // newest block in first
+// One settled flight as listFlights reads it; nullopt if there's none with that log id.
+std::optional<FlightView> flightByLogId(db::Database& db, std::string_view logFlightId);
 
 }  // namespace blocktime

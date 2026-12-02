@@ -384,9 +384,10 @@ std::optional<JourneyView> loadJourney(db::Database& db, std::int64_t journeyId)
     while (digits.next()) j.skip.set(static_cast<std::size_t>(digits.integer(0)));
 
     db::Statement legs(db, "SELECT l.journey_leg_id, l.seq, d.icao_code, d.name, d.latitude, d.longitude,"
-                           " l.connecting, l.flight_number, jf.flight_id, p.planned_flight_id IS NOT NULL, d.city"
+                           " l.connecting, l.flight_number, jf.flight_id, p.planned_flight_id IS NOT NULL, d.city, fl.log_flight_id"
                            " FROM journey_leg l JOIN airport d ON d.airport_id = l.destination_airport_id"
                            " LEFT JOIN journey_leg_flight jf ON jf.journey_leg_id = l.journey_leg_id"
+                           " LEFT JOIN flight fl ON fl.flight_id = jf.flight_id"
                            " LEFT JOIN planned_flight_journey_leg p ON p.journey_leg_id = l.journey_leg_id"
                            " WHERE l.journey_id = ? ORDER BY l.seq");
     legs.bind(1, journeyId);
@@ -410,7 +411,10 @@ std::optional<JourneyView> loadJourney(db::Database& db, std::int64_t journeyId)
         leg.courseDeg = initialCourseDeg(lat, lon, dlat, dlon);
         leg.connecting = legs.integer(6) != 0;
         leg.flightNumber = legs.text(7);
-        if (!legs.isNull(8)) leg.flightId = legs.integer(8);
+        if (!legs.isNull(8)) {
+            leg.flightId = legs.integer(8);
+            leg.logFlightId = legs.text(11);
+        }
         leg.planned = legs.integer(9) != 0;
         origin = leg.destinationIcao;
         originName = leg.destinationName;
@@ -526,6 +530,66 @@ bool deleteJourney(db::Database& db, std::int64_t journeyId, std::string* error,
     return true;
 }
 
+FlightKind journeyKind(std::string_view role) {
+    return role == "freighter" ? FlightKind::Cargo : role == "executive" ? FlightKind::Vip : FlightKind::Passenger;
+}
+
+std::optional<LoadRoll> journeyLegLoads(db::Database& db, const FlightAirplane& airplane, const JourneyView& j,
+                                        std::size_t i, bool fullIfUnflown, std::size_t* carriedFromLeg,
+                                        std::string* error) {
+    const std::size_t n = j.legs.size();
+    const JourneyLegView& leg = j.legs.at(i);
+    const FlightKind kind = journeyKind(airplane.role);
+    const auto full = [&] {
+        LoadRoll l;
+        if (kind == FlightKind::Vip) {  // every seat (D-308)
+            for (const Cabin& c : airplane.cabins) l.cabins.push_back({c.cabinClass, c.seats});
+        } else {
+            l = fullLoads(airplane.cabins, airplane.holds, airplane.limits, kind);
+        }
+        return l;
+    };
+    if (!leg.connecting) return full();
+    // The chain's start: back to the leg that isn't connecting.
+    std::size_t start = i;
+    for (std::size_t k = 1; k < n && j.legs[start].connecting; ++k) start = (i + n - k) % n;
+    if (carriedFromLeg) *carriedFromLeg = start;
+    // The load as flown is the previous leg's flight's: each leg of a chain carries it on. Before that leg is flown,
+    // the page's preview looks further back up the chain, then takes a full load.
+    std::optional<std::int64_t> flightId;
+    for (std::size_t at = (i + n - 1) % n;; at = (at + n - 1) % n) {
+        if (j.legs[at].flightId) {
+            flightId = j.legs[at].flightId;
+            break;
+        }
+        if (!fullIfUnflown) {
+            fail(error, std::format("Leg {} carries leg {}'s load, and leg {} isn't flown yet.", leg.seq,
+                                    j.legs[at].seq, j.legs[at].seq));
+            return std::nullopt;
+        }
+        if (at == start) break;
+    }
+    if (!flightId) return full();
+    LoadRoll l;
+    db::Statement cargo(db, "SELECT cargo_lb FROM flight WHERE flight_id = ?");
+    cargo.bind(1, *flightId);
+    if (!cargo.next()) {
+        fail(error, "Couldn't read the previous leg's flight.");
+        return std::nullopt;
+    }
+    l.cargoLb = static_cast<int>(cargo.integer(0));
+    db::Statement cabins(db, "SELECT cabin_class, passengers FROM flight_cabin WHERE flight_id = ?");
+    cabins.bind(1, *flightId);
+    std::vector<CabinLoad> flown;
+    while (cabins.next()) flown.push_back({cabins.text(0), static_cast<int>(cabins.integer(1))});
+    for (const Cabin& c : airplane.cabins) {  // in the layout's cabin order, like a full load
+        for (const CabinLoad& f : flown) {
+            if (f.cabinClass == c.cabinClass) l.cabins.push_back(f);
+        }
+    }
+    return l;
+}
+
 std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane& airplane, std::string* error) {
     const auto refuse = [&](std::string message) -> std::optional<JourneyLegPlan> {
         fail(error, std::move(message));
@@ -545,39 +609,15 @@ std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane
     plan.journeyName = j->name;
     plan.destinationIcao = leg.destinationIcao;
     plan.flightNumber = leg.flightNumber;
-    plan.kind = airplane.role == "freighter"   ? FlightKind::Cargo
-                : airplane.role == "executive" ? FlightKind::Vip
-                                               : FlightKind::Passenger;
+    plan.kind = journeyKind(airplane.role);
     plan.connecting = leg.connecting;
     plan.legNumber = leg.seq;
     plan.legCount = static_cast<int>(j->legs.size());
-    if (!leg.connecting) {
-        if (plan.kind == FlightKind::Vip) {  // every seat (D-308)
-            for (const Cabin& c : airplane.cabins) plan.loads.cabins.push_back({c.cabinClass, c.seats});
-        } else {
-            plan.loads = fullLoads(airplane.cabins, airplane.holds, airplane.limits, plan.kind);
-        }
-        return plan;
-    }
-    const JourneyLegView& previous = j->legs[(i + j->legs.size() - 1) % j->legs.size()];
-    if (!previous.flightId) {
-        return refuse(std::format("Leg {} carries leg {}'s load, and leg {} isn't flown yet.", leg.seq, previous.seq,
-                                  previous.seq));
-    }
-    plan.carriedFromIcao = chainStartOf(*j, i);
-    db::Statement cargo(db, "SELECT cargo_lb FROM flight WHERE flight_id = ?");
-    cargo.bind(1, *previous.flightId);
-    if (!cargo.next()) return refuse("Couldn't read the previous leg's flight.");
-    plan.loads.cargoLb = static_cast<int>(cargo.integer(0));
-    db::Statement cabins(db, "SELECT cabin_class, passengers FROM flight_cabin WHERE flight_id = ?");
-    cabins.bind(1, *previous.flightId);
-    std::vector<CabinLoad> flown;
-    while (cabins.next()) flown.push_back({cabins.text(0), static_cast<int>(cabins.integer(1))});
-    for (const Cabin& c : airplane.cabins) {  // in the layout's cabin order, like a full load
-        for (const CabinLoad& l : flown) {
-            if (l.cabinClass == c.cabinClass) plan.loads.cabins.push_back(l);
-        }
-    }
+    std::size_t from = 0;
+    const auto loads = journeyLegLoads(db, airplane, *j, i, false, &from, error);
+    if (!loads) return std::nullopt;
+    plan.loads = *loads;
+    if (leg.connecting) plan.carriedFromIcao = j->legs[from].originIcao;
     return plan;
 }
 

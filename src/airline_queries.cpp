@@ -121,20 +121,26 @@ Cents cashAfterFlight(db::Database& db, std::string_view logFlightId) {
     return q.next() ? q.integer(0) : 0;
 }
 
-std::vector<FlightView> listFlights(db::Database& db) {
+namespace {
+
+// Settled flights as the screens read them, newest block in first. `where` filters them ("" for all), with
+// `logFlightId` bound to its one parameter when it has one.
+std::vector<FlightView> readFlights(db::Database& db, std::string_view where, std::string_view logFlightId) {
     std::vector<FlightView> out;
     db::Statement q(db,
                     "SELECT f.flight_id, f.log_flight_id, f.flight_number, l.name, t.code, f.kind,"
                     " o.icao_code, d.icao_code, r.icao_code, o.latitude, o.longitude, r.latitude, r.longitude,"
                     " f.block_out_at, f.block_in_at, unixepoch(f.block_in_at) - unixepoch(f.block_out_at),"
-                    " f.fuel_out_lb, f.fuel_in_lb, COALESCE(f.arrival_parking, ''), tr.distance_m, tr.max_alt_ft, f.airplane_id"
+                    " f.fuel_out_lb, f.fuel_in_lb, COALESCE(f.arrival_parking, ''), tr.distance_m, tr.max_alt_ft,"
+                    " f.airplane_id, COALESCE(f.origin_parking, '')"
                     " FROM flight f JOIN airplane a USING (airplane_id) JOIN layout l ON l.layout_id = a.layout_id"
                     " JOIN aircraft_type t USING (aircraft_type_id)"
                     " LEFT JOIN flight_track tr ON tr.flight_id = f.flight_id"
                     " JOIN airport o ON o.airport_id = f.origin_airport_id"
                     " JOIN airport d ON d.airport_id = f.planned_destination_airport_id"
-                    " JOIN airport r ON r.airport_id = f.arrival_airport_id"
-                    " ORDER BY f.block_in_at DESC, f.flight_id DESC");
+                    " JOIN airport r ON r.airport_id = f.arrival_airport_id" +
+                        std::string(where) + " ORDER BY f.block_in_at DESC, f.flight_id DESC");
+    if (!where.empty()) q.bind(1, std::string(logFlightId));
     db::Statement lines(db, "SELECT l.category, c.label, l.amount_cents FROM flight_money_line m"
                             " JOIN ledger_line l USING (ledger_line_id) JOIN ledger_category c ON c.code = l.category"
                             " WHERE m.flight_id = ? ORDER BY l.ledger_line_id");
@@ -159,6 +165,7 @@ std::vector<FlightView> listFlights(db::Database& db) {
         f.fuelOutLb = static_cast<int>(q.integer(16));
         f.fuelInLb = static_cast<int>(q.integer(17));
         f.arrivalParking = q.text(18);
+        f.originParking = q.text(22);
         if (!q.isNull(19)) {
             f.distanceNm = static_cast<double>(q.integer(19)) / 1852.0;
             f.maxAltFt = static_cast<double>(q.integer(20));
@@ -173,6 +180,16 @@ std::vector<FlightView> listFlights(db::Database& db) {
         out.push_back(std::move(f));
     }
     return out;
+}
+
+}  // namespace
+
+std::vector<FlightView> listFlights(db::Database& db) { return readFlights(db, "", ""); }
+
+std::optional<FlightView> flightByLogId(db::Database& db, std::string_view logFlightId) {
+    auto flights = readFlights(db, " WHERE f.log_flight_id = ?", logFlightId);
+    if (flights.empty()) return std::nullopt;
+    return std::move(flights.front());
 }
 
 int airportCount(db::Database& db) {

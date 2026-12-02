@@ -46,6 +46,7 @@ struct JourneyLegView {
     bool connecting = false;
     std::string flightNumber;
     std::optional<std::int64_t> flightId;  // its settled flight, once flown
+    std::string logFlightId;               // its settled flight's log id, once flown ("" otherwise)
     bool planned = false;                  // a planned flight is this leg
 };
 
@@ -106,6 +107,16 @@ struct JourneyLegPlan {
     int legNumber = 0, legCount = 0;
 };
 std::optional<JourneyLegPlan> nextLegPlan(db::Database& db, const FlightAirplane& airplane, std::string* error);
+
+// A journey leg's kind by the type's role: airliner passengers, executive VIP, freighter cargo (D-307).
+FlightKind journeyKind(std::string_view role);
+// A leg's load as Continue Journey fills it in (nextLegPlan calls it): full load by role, or on a connecting leg the
+// chain's load as flown (the previous leg's flight's). nullopt (with `error`) when that leg isn't flown and
+// `fullIfUnflown` is false; with it true, the page's preview looks further back up the chain, then takes a full load.
+// `carriedFromLeg` gets a connecting leg's chain start's index.
+std::optional<LoadRoll> journeyLegLoads(db::Database& db, const FlightAirplane& airplane, const JourneyView& journey,
+                                        std::size_t legIndex, bool fullIfUnflown, std::size_t* carriedFromLeg,
+                                        std::string* error);
 
 // "" when no journey leg has the number; else why a free flight can't use it:
 // "1205 is a journey leg's flight number (Around the World)."

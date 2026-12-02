@@ -87,6 +87,30 @@ std::optional<FlightAirplane> loadFlightAirplane(db::Database& db, std::int64_t 
     return a;
 }
 
+std::optional<FlightAirplane> layoutFlightAirplane(db::Database& db, std::string_view layoutName,
+                                                   Cents hourlyLeaseCents) {
+    db::Statement q(db, "SELECT l.layout_id, l.name, t.code, t.family, t.role, sp.simbrief_airframe_id, t.cruise_speed_kt"
+                        " FROM layout l JOIN aircraft_type t USING (aircraft_type_id)"
+                        " JOIN simbrief_profile sp ON sp.layout_id = l.layout_id WHERE l.name = ?");
+    q.bind(1, std::string(layoutName));
+    if (!q.next()) return std::nullopt;
+    const std::int64_t layout = q.integer(0);
+    const auto profile = layoutProfile(db, layout);
+    if (!profile) return std::nullopt;
+    FlightAirplane a;
+    a.layoutName = q.text(1);
+    a.typeCode = q.text(2);
+    a.family = q.text(3);
+    a.role = q.text(4);
+    a.simbriefAirframeId = q.text(5);
+    a.cruiseSpeedKt = static_cast<int>(q.integer(6));
+    a.hourlyLeaseCents = hourlyLeaseCents;
+    a.cabins = layoutCabins(db, layout);
+    a.holds = layoutHolds(db, layout);
+    a.limits = profile->limits;
+    return a;
+}
+
 std::string flyRefusal(db::Database& db, std::int64_t airplaneId) {
     db::Statement q(db, "SELECT 1 FROM airplane a WHERE a.airplane_id = ? AND a.returned_on IS NULL"
                         " AND NOT EXISTS (SELECT 1 FROM simbrief_profile p WHERE p.layout_id = a.layout_id)");

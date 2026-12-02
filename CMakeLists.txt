@@ -94,6 +94,7 @@ add_library(blocktime-core STATIC
   src/geo.cpp
   src/journey_draft.cpp
   src/journey_measure.cpp
+  src/journey_page.cpp
   src/journey_rules.cpp
   src/journey_store.cpp
   src/gsx_timeline.cpp
@@ -232,6 +233,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/journey_draft_test.cpp
     tests/journey_edit_test.cpp
     tests/journey_measure_test.cpp
+    tests/journey_page_test.cpp
     tests/journey_rules_test.cpp
     tests/journey_settle_test.cpp
     tests/journey_store_test.cpp

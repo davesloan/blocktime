@@ -19,6 +19,7 @@
 #include "gate_picker.h"
 #include "journey_draft.h"
 #include "journey_measure.h"
+#include "journey_page.h"
 #include "journey_store.h"
 #include "loads.h"
 #include "logbook.h"
@@ -60,6 +61,8 @@ public:
     bool updateJourney(std::int64_t journeyId, const JourneyDraft& draft, std::string* error);
     // A journey's flown legs' measurements, gaps filled with its type's fallbacks (D-307); empty if it isn't found.
     std::vector<LegMeasurement> journeyMeasurements(std::int64_t journeyId);
+    // A journey's page facts (D-314), with the catalog and the given rates; nullopt if it isn't found.
+    std::optional<JourneyPageFacts> journeyPage(std::int64_t journeyId, const Rates& rates);
     std::string airlineName() const;  // "" without a valid airline.yaml
     std::string airlineIcao() const;  // "" without a valid airline.yaml
     std::string airlineCallsign() const;  // "" without a valid airline.yaml
