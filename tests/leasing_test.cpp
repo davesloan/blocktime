@@ -66,7 +66,7 @@ protected:
             " ('KSAN', 'San Diego', 32.73, -117.19, 17, 'US', 'America/Los_Angeles', 9401),"
             " ('KSHT', 'Short Field', 47.0, -120.0, 1000, 'US', 'America/Los_Angeles', 5000)"));
         catalog_ = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
-        ASSERT_EQ(catalog_.types.size(), 7u);
+        ASSERT_EQ(catalog_.types.size(), 6u);
         config_.identity = {"BlockTime Air", "BTA", "BLOCKTIME"};
         config_.foundedOn = d(2026, 11, 22);
         ASSERT_TRUE(syncCatalogTypes(db_, catalog_, &error)) << error;
@@ -77,7 +77,7 @@ protected:
                 catalog_.airframe("737-800 BBJ2 VIP"), "", std::nullopt, today};
     }
     LeaseRequest b738(const std::string& registration, const std::string& internalId, Date today) const {
-        return {b738Reading(registration, internalId), catalog_.type("737-800"), catalog_.airframe("737-800 Two-class"),
+        return {b738Reading(registration, internalId), catalog_.type("737-800"), catalog_.airframe("737-800 Premium"),
                 "", std::nullopt, today};
     }
 
@@ -110,7 +110,7 @@ TEST_F(Leasing, LeaseFromReadingWritesEverything) {
     const AirplaneView& a = airplanes[0];
     EXPECT_EQ(a.airplaneId, id);
     EXPECT_EQ(a.typeCode, "737-800");
-    EXPECT_EQ(a.layoutName, "737-800 Two-class");
+    EXPECT_EQ(a.layoutName, "737-800 Premium");
     EXPECT_EQ(a.locationIcao, "KBFI");
     EXPECT_EQ(a.fuelOnBoardLb, 0);
     EXPECT_TRUE(a.awaitingDelivery);
@@ -191,7 +191,7 @@ TEST_F(Leasing, RefusalsWriteNothing) {
             "All 1 slots are in use. Slot 2 comes at 0 hours flown (you have 0.0).");
     LeaseRequest seats = b738("N738TT", "1_2", d(2026, 11, 22));
     seats.reading.maxPassengers = 184;
-    refused(seats, 10, "SimBrief's Max Passengers is 184, but 737-800 Two-class has 160 seats.");
+    refused(seats, 10, "SimBrief's Max Passengers is 184, but 737-800 Premium has 160 seats.");
     refused(b738("N738SX", "1_2", d(2026, 11, 22)), 10, "N738SX is already in the fleet.");
     refused(b738("N738TT", "1_1", d(2026, 11, 22)), 10, "SimBrief airframe 1_1 already belongs to N738SX.");
     LeaseRequest missing = b738("N738TT", "1_2", d(2026, 11, 22));
@@ -262,7 +262,7 @@ TEST_F(Leasing, TypesRefreshFromCatalog) {
     std::string error;
     ASSERT_TRUE(syncCatalogTypes(db_, catalog_, &error)) << error;
     EXPECT_EQ(count("SELECT turnaround_min FROM aircraft_type WHERE code = '737-800 BBJ2'"), 40);
-    EXPECT_EQ(count("SELECT COUNT(*) FROM aircraft_type"), 7);
+    EXPECT_EQ(count("SELECT COUNT(*) FROM aircraft_type"), 6);
     EXPECT_EQ(count("SELECT hourly_lease_cents FROM airplane"), 60'000);  // the leased rate stays (D-082, D-284)
 }
 
@@ -342,29 +342,29 @@ TEST_F(Leasing, RereadShowsOnlyChanges) {
     SimbriefReading r = b738Reading("N738SX", "1_1");
     r.bagWeightLb = 80;
     r.maxCargoLb = 20000;
-    const RereadPlan plan = planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Two-class"));
+    const RereadPlan plan = planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Premium"));
     EXPECT_EQ(plan.refusal, "");
     EXPECT_EQ(changeLines(plan), (std::vector<std::string>{"Bag weight: 55 lb → 80 lb",
                                                            "Max cargo: 18,000 lb → 20,000 lb",
                                                            "Forward hold: 8,003 lb → 8,893 lb",
                                                            "Aft hold: 9,997 lb → 11,107 lb"}));
-    EXPECT_EQ(applyReread(db_, catalog_, id, r, catalog_.airframe("737-800 Two-class"), "2026-11-27T10:00:00Z"), "");
+    EXPECT_EQ(applyReread(db_, catalog_, id, r, catalog_.airframe("737-800 Premium"), "2026-11-27T10:00:00Z"), "");
     EXPECT_EQ(airplaneLimits(db_, id)->bagWeightLb, 80);
     EXPECT_EQ(count("SELECT max_lb FROM airplane_hold WHERE hold = 'aft'"), 11107);
     EXPECT_EQ(count("SELECT max_cargo_lb FROM airplane_simbrief"), 20000);
-    EXPECT_TRUE(planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Two-class")).changes.empty());
+    EXPECT_TRUE(planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Premium")).changes.empty());
 }
 
 TEST_F(Leasing, RereadRefusesOtherTypeAndRegistration) {
     const auto id = lease(b738("N738SX", "1_1", d(2026, 11, 22)));
     SimbriefReading other = b738Reading("N738SX", "1_1");
     other.baseType = "B77W";
-    EXPECT_EQ(planReread(db_, catalog_, id, other, catalog_.airframe("737-800 Two-class")).refusal,
+    EXPECT_EQ(planReread(db_, catalog_, id, other, catalog_.airframe("737-800 Premium")).refusal,
               "SimBrief's base type B77W isn't a 737-800.");
     const SimbriefReading renamed = b738Reading("N999XX", "1_1");
-    EXPECT_EQ(planReread(db_, catalog_, id, renamed, catalog_.airframe("737-800 Two-class")).refusal,
+    EXPECT_EQ(planReread(db_, catalog_, id, renamed, catalog_.airframe("737-800 Premium")).refusal,
               "This screenshot is for N999XX, not N738SX. A new registration is a new lease.");
-    EXPECT_NE(applyReread(db_, catalog_, id, renamed, catalog_.airframe("737-800 Two-class"), "2026-11-27T10:00:00Z"), "");
+    EXPECT_NE(applyReread(db_, catalog_, id, renamed, catalog_.airframe("737-800 Premium"), "2026-11-27T10:00:00Z"), "");
     EXPECT_EQ(count("SELECT COUNT(*) FROM airplane WHERE registration = 'N999XX'"), 0);
 }
 
@@ -372,35 +372,35 @@ TEST_F(Leasing, RereadLayoutChangeReplacesCabins) {
     const auto id = lease(b738("N738SX", "1_1", d(2026, 11, 22)));
     SimbriefReading r = b738Reading("N738SX", "1_1");
     r.maxPassengers = 184;
-    EXPECT_EQ(planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Two-class")).refusal,
-              "SimBrief's Max Passengers is 184, but 737-800 Two-class has 160 seats.");
-    const RereadPlan plan = planReread(db_, catalog_, id, r, catalog_.airframe("737-800 All-economy"));
+    EXPECT_EQ(planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Premium")).refusal,
+              "SimBrief's Max Passengers is 184, but 737-800 Premium has 160 seats.");
+    const RereadPlan plan = planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Economy"));
     EXPECT_EQ(plan.refusal, "");
     EXPECT_EQ(changeLines(plan), (std::vector<std::string>{"Max passengers: 160 → 184",
-                                                           "Layout: 737-800 Two-class → 737-800 All-economy",
+                                                           "Layout: 737-800 Premium → 737-800 Economy",
                                                            "Forward hold: 8,003 lb → 7,941 lb",
                                                            "Aft hold: 9,997 lb → 10,059 lb"}));
-    EXPECT_EQ(applyReread(db_, catalog_, id, r, catalog_.airframe("737-800 All-economy"), "2026-11-27T10:00:00Z"), "");
+    EXPECT_EQ(applyReread(db_, catalog_, id, r, catalog_.airframe("737-800 Economy"), "2026-11-27T10:00:00Z"), "");
     EXPECT_EQ(count("SELECT COUNT(*) FROM airplane_cabin"), 1);
     EXPECT_EQ(count("SELECT seats FROM airplane_cabin WHERE cabin_class = 'economy'"), 184);
-    EXPECT_EQ(listAirplanes(db_)[0].layoutName, "737-800 All-economy");
+    EXPECT_EQ(listAirplanes(db_)[0].layoutName, "737-800 Economy");
 }
 
 TEST_F(Leasing, FirstReadOfAnOldAirplaneInsertsItsSimbriefRow) {
     const auto id = lease(b738("N738SX", "1_1", d(2026, 11, 22)));
     ASSERT_TRUE(db_.exec("DELETE FROM airplane_simbrief"));  // as if leased before milestone 15b
     const SimbriefReading r = b738Reading("N738SX", "1_1");
-    const RereadPlan plan = planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Two-class"));
+    const RereadPlan plan = planReread(db_, catalog_, id, r, catalog_.airframe("737-800 Premium"));
     EXPECT_EQ(plan.refusal, "");
     EXPECT_EQ(changeLines(plan).front(), "Empty weight: — → 91,300 lb");
-    EXPECT_EQ(applyReread(db_, catalog_, id, r, catalog_.airframe("737-800 Two-class"), "2026-11-27T10:00:00Z"), "");
+    EXPECT_EQ(applyReread(db_, catalog_, id, r, catalog_.airframe("737-800 Premium"), "2026-11-27T10:00:00Z"), "");
     EXPECT_EQ(count("SELECT COUNT(*) FROM airplane_simbrief"), 1);
 }
 
 TEST_F(Leasing, RereadRefusesAnInternalIdAnotherPlaneUses) {
     lease(bbj("N814SX", "1_9", d(2026, 11, 22)));
     const auto id = lease(b738("N738SX", "1_1", d(2026, 11, 22)));
-    EXPECT_EQ(planReread(db_, catalog_, id, b738Reading("N738SX", "1_9"), catalog_.airframe("737-800 Two-class")).refusal,
+    EXPECT_EQ(planReread(db_, catalog_, id, b738Reading("N738SX", "1_9"), catalog_.airframe("737-800 Premium")).refusal,
               "SimBrief airframe 1_9 already belongs to N814SX.");
 }
 
@@ -415,7 +415,7 @@ TEST_F(Leasing, ZeroValuesAreRefused) {
     const auto id = lease(b738("N738SX", "1_1", d(2026, 11, 22)));
     SimbriefReading zero = b738Reading("N738SX", "1_1");
     zero.maxCargoLb = 0;
-    EXPECT_EQ(planReread(db_, catalog_, id, zero, catalog_.airframe("737-800 Two-class")).refusal,
+    EXPECT_EQ(planReread(db_, catalog_, id, zero, catalog_.airframe("737-800 Premium")).refusal,
               "Must be more than 0: Max Cargo Weight.");
 }
 

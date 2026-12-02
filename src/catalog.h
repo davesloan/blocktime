@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The aircraft catalog (design.md §3, D-091, D-243): types (reference data, D-093) and their layouts ("airframes",
-// templates copied onto an airplane when it's leased, D-082), read from one file per type in data/aircraft/, shipped
-// with the app.
+// The aircraft catalog (design.md §3, D-091, D-243): types (reference data, D-093) and their layouts ("airframes"),
+// read from one file per type in data/aircraft/, shipped with the app. Each layout is synced into the database's
+// layout table at start and owns its ships' seats and holds (D-304; no longer copied at lease as D-082 had it).
 
 #pragma once
 
@@ -46,7 +46,7 @@ struct AirplaneLimits {
     int maxPayloadLb = 0;  // MZFW - empty weight
 };
 
-// A layout: a type in one configuration ("737-800 Two-class").
+// A layout: a type in one configuration ("737-800 Premium").
 struct CatalogAirframe {
     std::string name, typeCode;
     std::vector<Cabin> cabins;  // empty for freighters

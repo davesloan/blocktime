@@ -479,7 +479,7 @@ TEST(PlannedFlight, LoadsByAirplaneId) {
     const auto a = loadFlightAirplane(db, test::k738Ship);
     ASSERT_TRUE(a);
     EXPECT_EQ(a->airplaneId, test::k738Ship);
-    EXPECT_EQ(a->layoutName, "737-800 Two-class");
+    EXPECT_EQ(a->layoutName, "737-800 Premium");
     EXPECT_FALSE(loadFlightAirplane(db, 99));
     ASSERT_EQ(returnAirplane(db, test::k738Ship, test::testAirlineConfig().foundedOn), "");
     EXPECT_FALSE(loadFlightAirplane(db, test::k738Ship));

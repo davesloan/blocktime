@@ -279,7 +279,7 @@ TEST(MoneyReset, FrozenLeaseRatesMatchAircraftFiles) {
                        " 10000)"));
     std::vector<std::string> notices;
     const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", &notices);
-    ASSERT_EQ(catalog.types.size(), 7u) << kReleaseCheck;
+    ASSERT_EQ(catalog.types.size(), 6u) << kReleaseCheck;
     ASSERT_TRUE(syncCatalogTypes(d, catalog, &error)) << error;
     int n = 0;
     for (const CatalogType& t : catalog.types) {

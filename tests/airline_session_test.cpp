@@ -92,7 +92,7 @@ TEST_F(AirlineSessionTest, FreshStartHasTheAirlineAndNoAirplanes) {
     EXPECT_TRUE(session.airplanes().empty());
     EXPECT_EQ(session.cash(), 0);  // an airline starts at $0 (D-288)
     EXPECT_TRUE(session.ledger().empty());
-    EXPECT_EQ(session.catalog().types.size(), 7u);
+    EXPECT_EQ(session.catalog().types.size(), 6u);
 }
 
 TEST_F(AirlineSessionTest, LogbookFromTheDatabase) {

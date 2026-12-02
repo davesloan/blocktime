@@ -72,15 +72,14 @@ TEST(AircraftFiles, ShippedFilesAllLoad) {
     std::vector<std::string> notices;
     const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", &notices);
     EXPECT_TRUE(notices.empty()) << (notices.empty() ? "" : notices[0]);
-    ASSERT_EQ(catalog.types.size(), 7u);
-    EXPECT_EQ(catalog.type("737-600")->simFolder, "PMDG 737-600");
+    ASSERT_EQ(catalog.types.size(), 6u);
     EXPECT_EQ(catalog.type("737-800")->simFolder, "PMDG 737-800");
     EXPECT_EQ(catalog.type("737-800 BBJ2")->simFolder, "PMDG 737-800BBJ2");
     EXPECT_EQ(catalog.type("737-800 BCF")->simFolder, "PMDG 737-800BCF");
     EXPECT_EQ(catalog.type("777-200ER")->simFolder, "PMDG 777-200ER");
     EXPECT_EQ(catalog.type("777-300ER")->simFolder, "PMDG 777-300ER");
     EXPECT_EQ(catalog.type("777F")->simFolder, "PMDG 777F");
-    EXPECT_EQ(catalog.airframes.size(), 9u);
+    EXPECT_EQ(catalog.airframes.size(), 7u);
 
     // N814SX's SimBrief airframe (docs/notes/simbrief-airframes.md): base type BBJ2, 48 seats, 17,645 lb split 4:5.
     const CatalogType* bbj = catalog.type("737-800 BBJ2");
@@ -182,9 +181,12 @@ TEST(AircraftFiles, Shipped777300erHasThreeClasses) {
     EXPECT_EQ(total, 370);
 }
 
-TEST(AircraftFiles, Shipped737800TwoClassIsDavesLayout) {  // D-302
+TEST(AircraftFiles, Shipped737800LayoutsArePremiumAndEconomy) {  // D-302, D-304
     const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
-    const CatalogAirframe* two = catalog.airframe("737-800 Two-class");
+    EXPECT_NE(catalog.airframe("737-800 Economy"), nullptr);
+    EXPECT_EQ(catalog.airframe("737-800 Two-class"), nullptr);
+    EXPECT_EQ(catalog.airframe("737-800 All-economy"), nullptr);
+    const CatalogAirframe* two = catalog.airframe("737-800 Premium");
     ASSERT_NE(two, nullptr);
     std::map<std::string, int> seats;
     for (const auto& c : two->cabins) seats[c.cabinClass] = c.seats;
@@ -203,4 +205,10 @@ TEST(Catalog, HourlyLeaseFromFile) {  // D-284
     ASSERT_NE(catalog.type("777F"), nullptr);
     EXPECT_EQ(catalog.type("737-800")->hourlyLeaseCents, 94000);
     EXPECT_EQ(catalog.type("777F")->hourlyLeaseCents, 519500);
+}
+
+TEST(AircraftFiles, No737600) {  // D-304
+    const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
+    EXPECT_EQ(catalog.type("737-600"), nullptr);
+    for (const CatalogAirframe& a : catalog.airframes) EXPECT_NE(a.typeCode, "737-600") << a.name;
 }

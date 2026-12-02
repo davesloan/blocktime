@@ -57,17 +57,17 @@ TEST(Slots, TwoAtStartOnePerTenHoursCappedAtTwenty) {
 
 TEST(Layouts, SeatsPickTheLayout) {
     const auto choices = candidateLayouts(shipped(), "B738", 160);
-    const LayoutChoice* two = find(choices, "737-800 Two-class");
+    const LayoutChoice* two = find(choices, "737-800 Premium");
     ASSERT_NE(two, nullptr);
     EXPECT_TRUE(two->seatsMatch);
     EXPECT_EQ(two->seats, 160);
-    const LayoutChoice* economy = find(choices, "737-800 All-economy");
+    const LayoutChoice* economy = find(choices, "737-800 Economy");
     ASSERT_NE(economy, nullptr);
     EXPECT_FALSE(economy->seatsMatch);
     EXPECT_EQ(economy->seats, 184);
     const auto pick = preselectedLayout(choices);
     ASSERT_TRUE(pick.has_value());
-    EXPECT_EQ(choices[*pick].layout->name, "737-800 Two-class");
+    EXPECT_EQ(choices[*pick].layout->name, "737-800 Premium");
 }
 
 TEST(Layouts, BbjAndBcfBySeats) {

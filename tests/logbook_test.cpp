@@ -166,6 +166,6 @@ TEST(Logbook, LongestNamesTheShip) {
     const auto book = readLogbook(db);
     ASSERT_TRUE(book && book->longest);
     EXPECT_EQ(book->longest->airplaneId, test::k738Ship);
-    EXPECT_EQ(book->longest->layoutName, "737-800 Two-class");
-    EXPECT_EQ(shipName(book->longest->airplaneId, book->longest->layoutName), "Ship 2 (737-800 Two-class)");
+    EXPECT_EQ(book->longest->layoutName, "737-800 Premium");
+    EXPECT_EQ(shipName(book->longest->airplaneId, book->longest->layoutName), "Ship 2 (737-800 Premium)");
 }

@@ -98,14 +98,14 @@ inline void setUpTestAirline(db::Database& db) {
         " ('KSAN', 'San Diego International', 32.7336, -117.19, 17, 'US', 'America/Los_Angeles', 9401),"
         " ('KSHT', 'Short Field', 47.0, -120.0, 1000, 'US', 'America/Los_Angeles', 5000)"));
     const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
-    ASSERT_EQ(catalog.types.size(), 7u);
+    ASSERT_EQ(catalog.types.size(), 6u);
     const AirlineConfig config = testAirlineConfig();
     ASSERT_TRUE(syncCatalogTypes(db, catalog, &error)) << error;
     const LeaseRequest bbj{testBbjReading(), catalog.type("737-800 BBJ2"), catalog.airframe("737-800 BBJ2 VIP"), "8",
                            std::nullopt, config.foundedOn};
     ASSERT_EQ(leaseAirplane(db, bbj, Rates{}, 2).refusal, "");
     // Instant delivery to its own factory: delivered at KBFI, free.
-    const LeaseRequest b738{test738Reading(), catalog.type("737-800"), catalog.airframe("737-800 Two-class"), "",
+    const LeaseRequest b738{test738Reading(), catalog.type("737-800"), catalog.airframe("737-800 Premium"), "",
                             std::string("KBFI"), config.foundedOn};
     ASSERT_EQ(leaseAirplane(db, b738, Rates{}, 2).refusal, "");
 }

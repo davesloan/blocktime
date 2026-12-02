@@ -391,7 +391,7 @@ AirplaneView fleetPlane(std::int64_t id, const std::string& layout, int fuel, bo
 
 FleetState sampleFleetState() {
     FleetState s;
-    AirplaneView returned = fleetPlane(3, "737-800 Two-class", 0, false, 23'500'000);
+    AirplaneView returned = fleetPlane(3, "737-800 Premium", 0, false, 23'500'000);
     returned.returnedOn = blocktime::Date{std::chrono::year{2026}, std::chrono::month{11}, std::chrono::day{25}};
     s.airplanes = {fleetPlane(2, "777-300ER Standard", 61000, false, 38'500'000), returned,
                    fleetPlane(1, "737-800 BBJ2 VIP", 12400, true, 15'000'000)};
@@ -3642,7 +3642,7 @@ TEST(AddAircraft, ReadFillsFormAndPreselects) {
     EXPECT_EQ(fieldNamed(m, "registration")["value"].toString(), "N738SX");
     EXPECT_FALSE(fieldNamed(m, "registration")["missing"].toBool());
     ASSERT_GE(m.layoutIndex(), 0);
-    EXPECT_EQ(m.layouts()[m.layoutIndex()].toMap()["name"].toString(), "737-800 Two-class");
+    EXPECT_EQ(m.layouts()[m.layoutIndex()].toMap()["name"].toString(), "737-800 Premium");
     const QVariantList holds = m.holds();
     ASSERT_EQ(holds.size(), 2);
     EXPECT_EQ(holds[0].toMap()["lb"].toString(), "8,003");  // 18,000 lb split 7,846 : 9,799 (D-302)
@@ -4681,7 +4681,7 @@ TEST(FleetModel, LongestAirplaneIsTheShip) {
     FleetState s;
     s.logbook = *blocktime::readLogbook(db);
     FleetModel m(s);
-    EXPECT_EQ(m.longestAirplane(), "Ship 2 (737-800 Two-class)");
+    EXPECT_EQ(m.longestAirplane(), "Ship 2 (737-800 Premium)");
 }
 
 TEST_F(Dispatch, OpensByAirplaneId) {

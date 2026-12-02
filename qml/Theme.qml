@@ -280,7 +280,7 @@ QtObject {
     readonly property int lockedTileHeight: 50
     readonly property int lockedTilesShown: 7          // then "+N more"
     readonly property int fontSizeFleetLevel: 30       // "4 / 20"
-    readonly property int fontSizeFleetTitle: 16       // a card's "737-800 Two-class"
+    readonly property int fontSizeFleetTitle: 16       // a card's "737-800 Premium"
     readonly property int fontSizePlus: 30             // an empty slot's "+"
     readonly property int progressBarHeight: 8
     readonly property int fontSizeLogbookTile: 20      // the logbook's "13", "18.4", "1:25" (D-299)

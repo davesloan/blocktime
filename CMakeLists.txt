@@ -437,7 +437,9 @@ add_custom_command(TARGET blocktime-app POST_BUILD
   VERBATIM)
 # The supported aircraft (D-243) ship next to the exe: data\aircraft\*.yaml, refreshed on every build. Its own
 # always-run target, not a POST_BUILD step: that runs only when the exe relinks, so a YAML-only change was missed.
+# Emptied first, so a file deleted from data/aircraft (the 737-600, D-304) doesn't linger next to the exe.
 add_custom_target(blocktime-aircraft-data ALL
+  COMMAND "${CMAKE_COMMAND}" -E rm -rf "$<TARGET_FILE_DIR:blocktime-app>/data/aircraft"
   COMMAND "${CMAKE_COMMAND}" -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/data/aircraft"
           "$<TARGET_FILE_DIR:blocktime-app>/data/aircraft"
   COMMENT "Copy data/aircraft next to blocktime-app"
