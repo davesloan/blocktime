@@ -470,6 +470,21 @@ bool setPlannedCargo(db::Database& db, std::int64_t plannedFlightId, int cargoLb
     return false;
 }
 
+bool setPlannedCabins(db::Database& db, std::int64_t plannedFlightId, const std::vector<CabinLoad>& cabins,
+                      std::string* error) {
+    for (const CabinLoad& c : cabins) {
+        db::Statement q(db, "UPDATE planned_flight_cabin SET passengers = ? WHERE planned_flight_id = ? AND cabin_class = ?");
+        q.bind(1, static_cast<std::int64_t>(c.passengers));
+        q.bind(2, plannedFlightId);
+        q.bind(3, c.cabinClass);
+        if (!q.run()) {
+            if (error) *error = q.error();
+            return false;
+        }
+    }
+    return true;
+}
+
 bool storeSimbriefPlan(db::Database& db, std::int64_t plannedFlightId, const SimbriefPlan& p, std::string_view ofpJson,
                        std::string_view importedAt, std::string* error) {
     db::Statement q(db,

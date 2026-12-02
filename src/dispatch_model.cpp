@@ -415,15 +415,31 @@ void DispatchModel::importPlan() {
         if (const auto mismatch = planMismatch(*plan, key)) return setMessage(q(*mismatch));
         int passengers = 0;
         for (const CabinLoad& c : v->cabins) passengers += c.passengers;
-        const ExpectedLoad load{passengers, v->cargoLb, v->flightNumber, bagsLb(v->cabins, v->limits)};
+        const ExpectedLoad load{passengers, v->cargoLb, v->flightNumber, bagsLb(v->cabins, v->limits),
+                                v->journeyLegId.has_value()};
         if (const auto mismatch = loadMismatch(*plan, load)) {
             return setMessage(q(*mismatch));  // the plan, the breakdown and its rates stay as they were
         }
         const auto accepted = plannedAcceptance(db_, v->id);
+        // A journey leg takes SimBrief's passenger cut (D-307), economy first (D-309); its bags go with them. After
+        // Accept the money is locked, so a cut is refused like a cargo cut.
+        const int passengersCut = passengers - plan->passengers;
+        std::vector<CabinLoad> cabinsNow = v->cabins;
+        if (passengersCut > 0) {
+            if (accepted) {
+                return setMessage(q(std::format(
+                    "SimBrief has {} passengers; this flight was accepted with {}. Open SimBrief to generate it again "
+                    "with this flight's loads.",
+                    formatNumber(plan->passengers), formatNumber(passengers))));
+            }
+            cabinsNow = trimPassengers(v->cabins, plan->passengers);
+        }
+        const ExpectedLoad carried{plan->passengers, v->cargoLb, v->flightNumber, bagsLb(cabinsNow, v->limits), true};
         // SimBrief left freight or bags behind for its weight limits (D-297): the flight carries, and is paid for,
         // SimBrief's freight; the Load line shows its bags (bagsOnBoardLb). After Accept the money is locked (D-222),
         // so a cut in freight is refused like any other mismatch; bags earn nothing, so their cut goes through.
-        const Offload offload = cargoOffload(*plan, load);
+        Offload offload = cargoOffload(*plan, passengersCut > 0 ? carried : load);
+        offload.passengers = std::max(0, passengersCut);
         const int cargoNowLb = v->cargoLb - offload.cargoLb;
         if (offload.cargoLb > 0 && accepted) {
             return setMessage(q(std::format(
@@ -444,6 +460,9 @@ void DispatchModel::importPlan() {
             db::Transaction tx(db_);
             if (!tx.active()) return setMessage("Couldn't store the plan: " + q(tx.error()));
             if (offload.cargoLb > 0 && !setPlannedCargo(db_, id, cargoNowLb, &error)) {
+                return setMessage("Couldn't store the plan: " + q(error));
+            }
+            if (offload.passengers > 0 && !setPlannedCabins(db_, id, cabinsNow, &error)) {
                 return setMessage("Couldn't store the plan: " + q(error));
             }
             if (!storeSimbriefPlan(db_, id, *plan, body.toStdString(), utcNowInstant(), &error)) {
@@ -477,7 +496,7 @@ void DispatchModel::importPlan() {
         ++importCount_;
         message_ = ratesError_;  // "" when rates.yaml read
         if (offload.any()) {
-            const QString note = q(offloadNote(offload, cargoNowLb));
+            const QString note = q(offloadNote(offload, cargoNowLb, plan->passengers));
             message_ = message_.isEmpty() ? note : note + "\n" + message_;
         }
         emit changed();

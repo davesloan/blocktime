@@ -135,6 +135,9 @@ bool cancelPlannedFlight(db::Database& db, std::string* error);  // deletes it w
 // The planned flight's cargo becomes what SimBrief carries after offloading for its weight limits (D-297). Runs in the
 // caller's transaction, with the plan's store.
 bool setPlannedCargo(db::Database& db, std::int64_t plannedFlightId, int cargoLb, std::string* error);
+// A journey leg's passengers become what SimBrief carries (D-307), by cabin. In the caller's transaction too.
+bool setPlannedCabins(db::Database& db, std::int64_t plannedFlightId, const std::vector<CabinLoad>& cabins,
+                      std::string* error);
 bool storeSimbriefPlan(db::Database& db, std::int64_t plannedFlightId, const SimbriefPlan& plan,
                        std::string_view ofpJson, std::string_view importedAt, std::string* error);
 

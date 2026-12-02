@@ -13,6 +13,8 @@
 #include <string_view>
 #include <vector>
 
+#include "loads.h"
+
 namespace blocktime {
 
 struct DispatchRequest {
@@ -84,26 +86,33 @@ struct ExpectedLoad {
     int cargoLb = 0;
     std::string flightNumber;
     int bagsLb = 0;  // passengers x bag weight
+    bool journeyLeg = false;  // fewer passengers are SimBrief's cut, not a mismatch (D-307)
 };
 
 // nullopt when SimBrief planned this flight's loads and flight number, else what to regenerate (review 4.7):
 // passengers exactly, cargo no more than max(100 lb, 1% of the flight's cargo) above the flight's (D-251). Less
-// cargo isn't refused: SimBrief offloads it for its weight limits (D-297, see cargoOffload). Run after planMismatch.
+// cargo isn't refused: SimBrief offloads it for its weight limits (D-297, see cargoOffload). On a journey leg fewer
+// passengers aren't refused either (D-307); more still are. Run after planMismatch.
 std::optional<std::string> loadMismatch(const SimbriefPlan& plan, const ExpectedLoad& flight);
 
 // What SimBrief left behind for its weight limits (D-297).
 struct Offload {
     int cargoLb = 0;  // freight: the flight's cargo minus SimBrief's freight_added
     int bagsLb = 0;   // the flight's bags minus SimBrief's (weights.cargo minus freight_added)
-    bool any() const { return cargoLb > 0 || bagsLb > 0; }
+    int passengers = 0;  // a journey leg's passengers SimBrief left behind (D-307)
+    bool any() const { return cargoLb > 0 || bagsLb > 0 || passengers > 0; }
 };
+
+// The cabins with only `keep` passengers left: economy loses them first, then business, then first (D-309).
+std::vector<CabinLoad> trimPassengers(std::vector<CabinLoad> cabins, int keep);
 
 // None when what SimBrief left behind is within max(100 lb, 1% of the flight's bags and cargo); bags only when the
 // plan has weights.cargo. Run after loadMismatch.
 Offload cargoOffload(const SimbriefPlan& plan, const ExpectedLoad& flight);
 
 // The dispatch report's line for an offload, with the cargo the flight now carries.
-std::string offloadNote(const Offload& offload, int cargoNowLb);
+// With passengers cut (a journey leg), it names them and the passengers the flight now carries.
+std::string offloadNote(const Offload& offload, int cargoNowLb, int passengersNow = 0);
 
 // nullopt when the plan belongs to the planned flight, else why not (D-105).
 std::optional<std::string> planMismatch(const SimbriefPlan& plan, const PlanKey& flight);

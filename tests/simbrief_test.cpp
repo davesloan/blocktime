@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+#include <vector>
 
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
@@ -333,4 +334,50 @@ TEST(Simbrief, OffloadNote) {
     EXPECT_EQ(offloadNote({45, 1701}, 0),
               "SimBrief offloaded 45 lb of cargo and left 1,701 lb of bags behind for its weight limits; this flight "
               "now carries no cargo.");
+}
+
+// D-307: a journey leg takes SimBrief's passenger cut (fewer only); free flights keep D-297's refusal.
+TEST(Simbrief, JourneyLegAcceptsFewerPassengers) {
+    SimbriefPlan p = plan();
+    p.passengers = 148;
+    p.freightLb = 5000;
+    p.flightNumber = "1201";
+    ExpectedLoad flight{160, 5000, "1201", 8800};
+    EXPECT_TRUE(loadMismatch(p, flight).has_value()) << "a free flight is refused";
+    flight.journeyLeg = true;
+    EXPECT_FALSE(loadMismatch(p, flight).has_value());
+    p.passengers = 170;
+    EXPECT_TRUE(loadMismatch(p, flight).has_value()) << "more passengers are still refused";
+    p.passengers = 148;
+    p.flightNumber = "1205";
+    EXPECT_TRUE(loadMismatch(p, flight).has_value()) << "so is another flight number";
+}
+
+TEST(Simbrief, TrimPassengersEconomyFirst) {  // D-309
+    const std::vector<CabinLoad> cabins{{"first", 12}, {"economy", 148}};
+    const auto trimmed = trimPassengers(cabins, 150);
+    ASSERT_EQ(trimmed.size(), 2u);
+    EXPECT_EQ(trimmed[0].cabinClass, "first");
+    EXPECT_EQ(trimmed[0].passengers, 12);
+    EXPECT_EQ(trimmed[1].passengers, 138);
+    const auto few = trimPassengers(cabins, 5);
+    EXPECT_EQ(few[0].passengers, 5);
+    EXPECT_EQ(few[1].passengers, 0);
+    const auto three = trimPassengers({{"first", 12}, {"business", 42}, {"economy", 316}}, 40);
+    EXPECT_EQ(three[0].passengers, 12);
+    EXPECT_EQ(three[1].passengers, 28);
+    EXPECT_EQ(three[2].passengers, 0);
+}
+
+TEST(Simbrief, OffloadNoteWithPassengers) {
+    Offload o;
+    o.passengers = 12;
+    o.cargoLb = 1200;
+    EXPECT_EQ(offloadNote(o, 5800, 148),
+              "SimBrief offloaded 12 passengers and 1,200 lb of cargo for its weight limits; this flight now carries "
+              "148 passengers and 5,800 lb.");
+    o.cargoLb = 0;
+    EXPECT_EQ(offloadNote(o, 7000, 148),
+              "SimBrief offloaded 12 passengers for its weight limits; this flight now carries 148 passengers.");
+    EXPECT_TRUE(o.any());
 }

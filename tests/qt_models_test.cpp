@@ -13,6 +13,7 @@
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <iterator>
 #include <sstream>
 #include <string>
@@ -4058,6 +4059,16 @@ protected:
         ASSERT_GT(v->cargoLb, 5000);
     }
 
+    // Ship 2 (737-800 Premium) on the test journey, its leg 1 KBFI–KSAN dispatched at full load (D-307).
+    void dispatchJourneyLeg(DispatchModel& d) {
+        const std::int64_t journey = test::createTestJourney(db_);
+        std::string error;
+        ASSERT_TRUE(startJourney(db_, journey, test::k738Ship, &error)) << error;
+        ASSERT_TRUE(d.openForJourneyLeg(static_cast<int>(test::k738Ship))) << d.message().toStdString();
+        d.dispatch();
+        ASSERT_TRUE(currentPlannedFlight(db_).has_value()) << d.message().toStdString();
+    }
+
     std::int64_t count(const char* sql) {
         db::Statement q(db_, sql);
         return q.next() ? q.integer(0) : -1;
@@ -4115,6 +4126,58 @@ TEST_F(Dispatch, OpensJourneyLeg) {
     d->changeFlight();  // Change flight keeps it a journey leg
     EXPECT_TRUE(d->journeyLeg());
     EXPECT_EQ(d->destination(), "KSAN");
+}
+
+// D-307: SimBrief cut passengers (and cargo) on a journey leg: the import takes its count, economy first (D-309).
+TEST_F(Dispatch, JourneyLegTakesSimbriefsPassengers) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatchJourneyLeg(*d);
+    const int cargo = y->view()->cargoLb;
+    const Cents faresBefore = line(*d->preview(), "economy_fares");
+    planner_.ofpBody = ofpFor(14200, -12, -1200);
+    d->importPlan();
+    ASSERT_TRUE(d->imported()) << d->message().toStdString();
+    const auto v = currentPlannedFlight(db_);
+    std::map<std::string, int> cabins;
+    for (const CabinLoad& c : v->cabins) cabins[c.cabinClass] = c.passengers;
+    EXPECT_EQ(cabins, (std::map<std::string, int>{{"economy", 136}, {"first", 12}}));
+    EXPECT_EQ(v->cargoLb, cargo - 1200);
+    EXPECT_EQ(d->message().toStdString(),
+              std::format("SimBrief offloaded 12 passengers and 1,200 lb of cargo for its weight limits; this flight "
+                          "now carries 148 passengers and {} lb.",
+                          formatNumber(cargo - 1200)));
+    EXPECT_LT(line(*d->preview(), "economy_fares"), faresBefore);
+}
+
+TEST_F(Dispatch, JourneyLegPassengerCutAfterAcceptRefused) {
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatchJourneyLeg(*d);
+    planner_.ofpBody = ofpFor();
+    d->importPlan();
+    ASSERT_TRUE(d->imported()) << d->message().toStdString();
+    d->accept();
+    ASSERT_TRUE(d->accepted());
+    planner_.ofpBody = ofpFor(14200, -12);
+    d->importPlan();
+    EXPECT_EQ(d->message(), "SimBrief has 148 passengers; this flight was accepted with 160. Open SimBrief to generate "
+                            "it again with this flight's loads.");
+    const auto v = currentPlannedFlight(db_);
+    ASSERT_TRUE(v.has_value());
+    int seats = 0;
+    for (const CabinLoad& c : v->cabins) seats += c.passengers;
+    EXPECT_EQ(seats, 160);
+}
+
+TEST_F(Dispatch, FreeFlightPassengerCutStillRefused) {  // D-297 unchanged
+    auto y = your();
+    auto d = dispatchOn(*y);
+    dispatch738WithCargo(*d);
+    planner_.ofpBody = ofpFor(14200, -12);
+    d->importPlan();
+    EXPECT_FALSE(d->imported());
+    EXPECT_TRUE(d->message().startsWith("SimBrief has 148 passengers and ")) << d->message().toStdString();
 }
 
 TEST_F(Dispatch, FormToReportToAccept) {

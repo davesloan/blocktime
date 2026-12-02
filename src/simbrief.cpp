@@ -231,7 +231,8 @@ int cargoToleranceLb(const ExpectedLoad& flight) { return std::max(100, flight.c
 }  // namespace
 
 std::optional<std::string> loadMismatch(const SimbriefPlan& plan, const ExpectedLoad& flight) {
-    if (plan.passengers != flight.passengers || plan.freightLb - flight.cargoLb > cargoToleranceLb(flight)) {
+    const bool cut = flight.journeyLeg && plan.passengers < flight.passengers;  // SimBrief's cut (D-307)
+    if ((plan.passengers != flight.passengers && !cut) || plan.freightLb - flight.cargoLb > cargoToleranceLb(flight)) {
         return std::format("SimBrief has {} passengers and {} lb cargo; this flight has {} and {} lb. Open SimBrief to "
                            "generate it again with this flight's loads.",
                            formatNumber(plan.passengers), formatNumber(plan.freightLb),
@@ -252,8 +253,34 @@ Offload cargoOffload(const SimbriefPlan& plan, const ExpectedLoad& flight) {
     return o.cargoLb + o.bagsLb > tolerance ? o : Offload{};
 }
 
-std::string offloadNote(const Offload& o, int cargoNowLb) {
+std::vector<CabinLoad> trimPassengers(std::vector<CabinLoad> cabins, int keep) {
+    int people = 0;
+    for (const CabinLoad& c : cabins) people += c.passengers;
+    int remove = std::max(0, people - std::max(0, keep));
+    for (const char* cabinClass : {"economy", "business", "first"}) {
+        for (CabinLoad& c : cabins) {
+            if (c.cabinClass != cabinClass || remove == 0) continue;
+            const int off = std::min(remove, c.passengers);
+            c.passengers -= off;
+            remove -= off;
+        }
+    }
+    return cabins;
+}
+
+std::string offloadNote(const Offload& o, int cargoNowLb, int passengersNow) {
     const std::string now = cargoNowLb > 0 ? formatNumber(cargoNowLb) + " lb" : "no cargo";
+    if (o.passengers > 0) {
+        const std::string people = std::format("{} passengers", formatNumber(o.passengers));
+        const std::string peopleNow = std::format("{} passengers", formatNumber(passengersNow));
+        if (o.cargoLb == 0) {
+            return std::format("SimBrief offloaded {} for its weight limits; this flight now carries {}.", people,
+                               peopleNow);
+        }
+        return std::format("SimBrief offloaded {} and {} lb of cargo for its weight limits; this flight now carries {} "
+                           "and {}.",
+                           people, formatNumber(o.cargoLb), peopleNow, now);
+    }
     if (o.bagsLb == 0) {
         return std::format("SimBrief offloaded {} lb of cargo for its weight limits; this flight now carries {}.",
                            formatNumber(o.cargoLb), now);
