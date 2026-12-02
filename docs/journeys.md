@@ -250,6 +250,34 @@ From the leg's flight, nothing stored again:
 - **`--demo`** adds two journeys to its scratch copy (`src/demo_journeys.*`): "Demo North Atlantic" flying with two
   legs flown, and "Demo West" planned.
 
+## As built in 19b (0.27.0, D-311, D-312, D-313)
+
+- **One draft check** (`src/journey_draft.*`): `checkDraft` gives each leg its origin, airport, distance, course,
+  flight number, lock and warning ("2,840 nm, past the layout's range"; "Longest runway 4,000 ft, under the layout's
+  6,500"; "Not in the airport data"), the rules over the legs as typed, and the refusals (name, layout, numbers,
+  locked legs). New Journey's preview, `createJourney` and `updateJourney` all use it. Numbering stops at the first
+  leg that isn't in the airport data. Names are compared ignoring case.
+- **Edit legs** (`updateJourney`, one transaction): flown legs and the planned one are locked and only re-sequenced;
+  the rest are deleted and written again, renumbered in flying order from the leg after the locked run, above every
+  locked number. The locked legs must stay one run ("New legs can't go between flown legs: …"). Refusals: a
+  locked leg dropped, changed or reordered ("Leg 3 is planned (XLY 1205); it can't change."), the leg before a locked
+  one ending elsewhere ("Leg 5 was flown from BIKF, so leg 4 must end there."), the layout, start, starting number or
+  skipped digits once a leg is locked, the layout while a ship is on it, and a started ship left with no
+  non-connecting leg from where it is. No button yet: 19c's page adds it (`JourneysPage.editLegs(id)` is ready).
+- **The Journeys list** (`JourneyListModel`, `JourneyCard.qml`, `LegBar.qml`, `LoopMap.qml`): a card per journey,
+  flying, paused, planned, complete. The state's edge colour (none while planned), the name, the "⟲ KBOS Boston"
+  badge, the layout; the leg bar (shares by distance; flown filled, the next striped, the rest dark; a connecting leg
+  butts onto its chain); "2 of 4 legs · 4,336 of 9,660 nm" (planned "4 legs · 2,918 nm", complete "· 8,515 nm · 21:24
+  block" from its legs' measurements); where it stands ("At BIKF Keflavik · next BIKF → EIDW", "Any 737-800 Premium
+  at KABQ can resume it", "Can start at KDEN, KSLC or KSEA" or "… any of 4 airports", a complete loop's airports);
+  the mini map (longitudes unwrapped leg by leg, no tiles) and the pill. Cards aren't clickable until 19c.
+- **New Journey** (`NewJourneyModel`, `NewJourneyPage.qml`): opens in place of the list. The starting number offered
+  is the hundred above every journey leg's number (from 1000). A code is applied on Enter or leaving the field. Every
+  refusal is a ✕ line under the rules; Create is enabled only when every line passes. In edit mode the locked rows are
+  read-only and dimmed, and the layout, start and numbers are fixed once a leg is locked.
+- **`--demo`** seeds four journeys, one per state: Demo North Atlantic (flying), Demo Rockies (paused), Demo West
+  (planned), Demo Pacific (complete). **`--new-journey`** opens the form at startup (with `--demo`, the mockup's draft).
+
 ## Left to the builder
 
 Table and column names, the migration, the models' shapes, the exact fold rule for flown legs, the mini maps'

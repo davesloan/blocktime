@@ -17,6 +17,9 @@ Item {
     id: page
 
     required property NewJourneyModel model
+    // The row whose To field takes the keyboard once the rows are rebuilt: the next one after a code is applied, so
+    // Dave can type a loop with Enter or Tab between codes (the rows are rebuilt on every change).
+    property int focusRow: -1
 
     signal back()
 
@@ -306,9 +309,17 @@ Item {
                                     placeholderText: leg.modelData.trailing ? "····" : ""
                                     font.family: Theme.monoFontFamily
                                     font.capitalization: Font.AllUppercase
+                                    Component.onCompleted: {
+                                        if (leg.index === page.focusRow) {
+                                            page.focusRow = -1;
+                                            forceActiveFocus();
+                                        }
+                                    }
                                     onEditingFinished: {
-                                        if (text.trim().toUpperCase() !== leg.modelData.to)
-                                            page.model.setLegDestination(leg.index, text);
+                                        const typed = text.trim().toUpperCase();
+                                        if (typed === leg.modelData.to) return;
+                                        page.focusRow = typed === "" ? leg.index : leg.index + 1;
+                                        page.model.setLegDestination(leg.index, text);
                                     }
                                 }
 

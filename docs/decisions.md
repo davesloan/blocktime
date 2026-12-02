@@ -5286,3 +5286,32 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   makes sense in flying order once a journey can start mid-loop.
 - Alternatives considered: renumbering by leg order (could leave no room between locked numbers); a schema
   `COLLATE NOCASE` on `journey.name` (needs a table rebuild); tiles behind the mini maps (a tile fetch per card).
+
+## D-313 — Claude's calls while building milestone 19b
+- Date: 2026-12-02
+- Status: Proposed
+- Decided by: Claude
+- Area: app, data
+- Decision:
+  - **Order of a refused create:** an unknown airport first, then the rules (legs, loop, leg 1, distance), then the
+    refusals (name, layout, numbers). One fault alone gives the same message as in 19a.
+  - **Refusal texts the plan left open:** "Leg N was flown; it can't change.", "The flown legs can't be put in another
+    order.", "The skipped digits can't change once a leg is flown." ("… once a leg is planned." when only a planned leg
+    locks it), "The layout can't change while Ship N is on the journey.", "Leg 1 was flown from X, so the journey must
+    start there." Two warnings on one leg are joined with "; ".
+  - **The card:** the model's role is `journeyState` (a QML `state` would shadow `Item.state`); legs to fly are dark
+    filled, as the mockup draws them, not outlined; a planned card has no coloured edge; a paused card shows "X of Y nm"
+    like a flying one; `JourneyLegView` gains each airport's city (or name) for "At BIKF Keflavik".
+  - **The form:** a code is applied on Enter or leaving the field, not per keystroke; the starting number offered is the
+    hundred above every journey leg's number, from 1000; every refusal is a ✕ line in the checks (the `refusal`
+    property is the first of them, not drawn twice); Close the loop shows only once there's a leg.
+  - **The demo:** "Demo Rockies" paused after one leg and "Demo Pacific" complete, so every state can be looked at. The
+    mockup's range warning on LFPG–OMDB doesn't show with real data (about 2,829 nm, under the 737-800's 2,900);
+    tests cut the range to 2,500 nm.
+  - **From the review:** locked legs must stay one run ("New legs can't go between flown legs: keep them one after
+    another."), so legs can't be appended after a start that wrapped past leg 1; the legs still to fly are numbered
+    above every locked number, not just the run's last (a wrapped run ends on leg 1's low number); after a code is
+    applied the next row's field takes the keyboard.
+- Why: small calls needed to build the plan; each is cheap to change.
+- Alternatives considered: per-keystroke codes (a half-typed "K" would become a leg); a separate refusal line under the
+  footer (the same text twice).

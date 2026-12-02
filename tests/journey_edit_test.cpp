@@ -314,3 +314,43 @@ TEST_F(JourneyEdit, RulesStillApply) {
     EXPECT_EQ(refusal(id, d), "A journey needs at least 4 legs.");
     EXPECT_EQ(dump(), before);
 }
+
+// Review: legs added after a start that wrapped past leg 1 would split the flown legs into two runs, leaving the ship
+// at the end of one with the next leg starting elsewhere.
+TEST_F(JourneyEdit, LockedLegsStayOneRun) {
+    const std::int64_t id = create(nine());
+    moveShip(test::k738Ship, "KSLC");
+    start(id, test::k738Ship);
+    fly(id, 8, 2);  // leg 9, KSLC–KBOS
+    fly(id, 0, 3);  // leg 1, KBOS–CYYR
+    const std::string before = dump();
+    JourneyDraft d = draftOf(id);
+    d.legs.push_back({"CYYR", false, {}});
+    d.legs.push_back({"KBOS", false, {}});
+    EXPECT_EQ(refusal(id, d), "New legs can't go between flown legs: keep them one after another.");
+    EXPECT_EQ(dump(), before);
+}
+
+// Review: after a start that wrapped past leg 1, the legs still to fly are numbered above every flown number, so a
+// changed course can't land on a flown leg's number.
+TEST_F(JourneyEdit, NumbersAboveEveryLockedNumber) {
+    const std::int64_t id = create(nine());
+    moveShip(test::k738Ship, "KSLC");
+    start(id, test::k738Ship);
+    fly(id, 8, 2);  // leg 9
+    fly(id, 0, 3);  // leg 1
+    const auto before = loadJourney(db_, id);
+    const int highest = std::max(std::stoi(before->legs[8].flightNumber), std::stoi(before->legs[0].flightNumber));
+    JourneyDraft d = draftOf(id);
+    d.legs[6].destinationIcao = "EIDW";  // BIKF–EIDW, then EIDW–KSLC
+    update(id, d);
+    const auto j = loadJourney(db_, id);
+    EXPECT_EQ(j->legs[8].flightNumber, before->legs[8].flightNumber);
+    EXPECT_EQ(j->legs[0].flightNumber, before->legs[0].flightNumber);
+    int previous = highest;
+    for (std::size_t i = 1; i <= 7; ++i) {
+        const int number = std::stoi(j->legs[i].flightNumber);
+        EXPECT_GT(number, previous) << "leg " << i + 1;
+        previous = number;
+    }
+}

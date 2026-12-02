@@ -163,8 +163,14 @@ DraftCheck checkDraft(db::Database& db, const Catalog* catalog, const JourneyDra
     const std::size_t n = check.legs.size();
     std::vector<std::size_t> order;
     std::optional<std::size_t> runEnd;
+    int runs = 0;  // locked legs must be one run in loop order (D-309)
+    int highestLocked = 0;
     for (std::size_t i = 0; i < n; ++i) {
-        if (check.legs[i].locked && !check.legs[(i + 1) % n].locked) runEnd = i;
+        if (check.legs[i].locked && !check.legs[(i + 1) % n].locked) {
+            runEnd = i;
+            ++runs;
+        }
+        if (check.legs[i].locked) highestLocked = std::max(highestLocked, std::stoi(check.legs[i].flightNumber));
     }
     const bool anyLocked = std::any_of(check.legs.begin(), check.legs.end(), [](const DraftLeg& l) { return l.locked; });
     if (!anyLocked) {
@@ -176,7 +182,9 @@ DraftCheck checkDraft(db::Database& db, const Catalog* catalog, const JourneyDra
         }
     }
     const int first = existing && anyLocked ? existing->firstFlightNumber : draft.firstFlightNumber;
-    int previous = runEnd ? std::stoi(check.legs[*runEnd].flightNumber) : first - 1;
+    // Above every locked number, not just the run's last: a start that wrapped past leg 1 leaves leg 1's low number
+    // at the run's end, and numbering from it could reach a flown leg's.
+    int previous = runEnd ? highestLocked : first - 1;
     std::string numberError;
     const std::int64_t journeyId = draft.journeyId.value_or(-1);
     for (const std::size_t i : order) {
@@ -208,6 +216,8 @@ DraftCheck checkDraft(db::Database& db, const Catalog* catalog, const JourneyDra
             break;
         }
     }
+
+    if (runs > 1) check.refusals.push_back("New legs can't go between flown legs: keep them one after another.");
 
     // Locked legs: each starts where it was flown (or planned) from.
     for (std::size_t i = 0; i < n; ++i) {
