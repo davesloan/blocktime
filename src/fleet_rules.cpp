@@ -8,7 +8,6 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <numeric>
 #include <utility>
 
 namespace blocktime {
@@ -50,28 +49,6 @@ std::vector<std::string> zeroFields(const SimbriefReading& r) {
     positive(r.maxCargoLb, "Max Cargo Weight");
     positive(r.minRunwayFt, "Min Runway");
     return out;
-}
-
-std::vector<LayoutChoice> candidateLayouts(const Catalog& catalog, std::string_view baseType, int maxPassengers) {
-    std::vector<LayoutChoice> out;
-    for (const CatalogType& type : catalog.types) {
-        const auto& bases = type.simbriefBaseTypes;
-        if (std::find(bases.begin(), bases.end(), baseType) == bases.end()) continue;
-        for (const CatalogAirframe& layout : catalog.airframes) {
-            if (layout.typeCode != type.code) continue;
-            const int seats = std::accumulate(layout.cabins.begin(), layout.cabins.end(), 0,
-                                              [](int sum, const Cabin& c) { return sum + c.seats; });
-            out.push_back({&type, &layout, seats, seats == maxPassengers});
-        }
-    }
-    return out;
-}
-
-std::optional<std::size_t> preselectedLayout(const std::vector<LayoutChoice>& choices) {
-    for (std::size_t i = 0; i < choices.size(); ++i) {
-        if (choices[i].seatsMatch) return i;
-    }
-    return std::nullopt;
 }
 
 std::vector<Hold> holdsForMaxCargo(const std::vector<Hold>& layoutHolds, int maxCargoLb) {

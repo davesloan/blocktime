@@ -17,6 +17,7 @@
 
 #include "airframe_read.h"
 #include "airline_queries.h"
+#include "dates.h"
 #include "money.h"
 
 using namespace blocktime;
@@ -62,16 +63,14 @@ QString holdName(const std::string& hold) {
     return name;
 }
 
-QString seatsText(const CatalogAirframe& layout) {
-    if (layout.cabins.empty()) return QStringLiteral("Freighter, no seats");
+int seatsOf(const CatalogAirframe& layout) {
     int total = 0;
-    QStringList parts;
-    for (const Cabin& c : layout.cabins) {
-        total += c.seats;
-        parts.push_back(QStringLiteral("%1 %2").arg(c.seats).arg(q(c.cabinClass)));
-    }
-    if (parts.size() == 1) return QStringLiteral("%1 seats").arg(total);
-    return parts.join(QStringLiteral(" + ")) + QStringLiteral(" = %1 seats").arg(total);
+    for (const Cabin& c : layout.cabins) total += c.seats;
+    return total;
+}
+
+QString seatsText(const CatalogAirframe& layout) {
+    return layout.cabins.empty() ? QStringLiteral("Freighter") : QStringLiteral("%1 seats").arg(seatsOf(layout));
 }
 
 }  // namespace
@@ -87,15 +86,25 @@ AddAircraftModel::AddAircraftModel(db::Database& db, const Catalog& catalog, std
 
 void AddAircraftModel::clear() {
     ++attempt_;  // an answer still on its way is dropped
-    state_ = QStringLiteral("empty");
+    state_ = QStringLiteral("pick");
     readError_.clear();
     image_.clear();
     reading_ = {};
-    layouts_.clear();
     layoutIndex_ = -1;
     flightNumber_.clear();
     delivery_ = QStringLiteral("factory");
     deliveryIcao_.clear();
+    leaseError_.clear();
+    emit changed();
+}
+
+void AddAircraftModel::newScreenshot() {
+    if (state_ == "pick" || state_ == "ready") return;
+    ++attempt_;
+    state_ = QStringLiteral("empty");
+    readError_.clear();
+    image_.clear();
+    reading_ = {};
     leaseError_.clear();
     emit changed();
 }
@@ -137,6 +146,7 @@ void AddAircraftModel::retry() {
 }
 
 void AddAircraftModel::send() {
+    if (state_ == "pick" || state_ == "ready") return;  // only a layout without its profile takes a screenshot
     leaseError_.clear();
     if (!claude_.hasKey()) {
         state_ = QStringLiteral("failed");
@@ -159,7 +169,6 @@ void AddAircraftModel::send() {
                                  a.reading) {
                           reading_ = *a.reading;
                           state_ = QStringLiteral("read");
-                          refreshLayouts();
                       } else {
                           state_ = QStringLiteral("failed");
                           readError_ = q(a.error);
@@ -186,29 +195,32 @@ void AddAircraftModel::setField(const QString& key, const QString& value) {
         const int n = digits.toInt(&ok);
         reading_.*f.member = ok && n >= 0 ? std::optional<int>(n) : std::nullopt;
     }
-    if (k == "baseType" || k == "maxPassengers") refreshLayouts();
     emit changed();
 }
 
-void AddAircraftModel::refreshLayouts() {
-    layouts_ = candidateLayouts(catalog_, reading_.baseType, reading_.maxPassengers.value_or(-1));
-    const auto pick = preselectedLayout(layouts_);
-    layoutIndex_ = pick ? static_cast<int>(*pick) : -1;
+std::optional<SimbriefProfile> AddAircraftModel::profileOf(const CatalogAirframe& layout) const {
+    const auto id = layoutId(db_, layout.name);
+    return id ? layoutProfile(db_, *id) : std::nullopt;
 }
 
 const CatalogType* AddAircraftModel::type() const { return layout() ? catalog_.type(layout()->typeCode) : nullptr; }
 
 const CatalogAirframe* AddAircraftModel::layout() const {
-    if (layoutIndex_ < 0 || layoutIndex_ >= static_cast<int>(layouts_.size())) return nullptr;
-    return layouts_[static_cast<std::size_t>(layoutIndex_)].layout;
+    if (layoutIndex_ < 0 || layoutIndex_ >= static_cast<int>(catalog_.airframes.size())) return nullptr;
+    return &catalog_.airframes[static_cast<std::size_t>(layoutIndex_)];
 }
 
+// Picking a layout starts its form again: a layout with its SimBrief profile is ready to lease, one without asks for
+// the screenshot (D-304).
 void AddAircraftModel::setLayoutIndex(int index) {
-    if (index < 0 || index >= static_cast<int>(layouts_.size()) || !layouts_[static_cast<std::size_t>(index)].seatsMatch) {
-        return;
-    }
+    if (index < 0 || index >= static_cast<int>(catalog_.airframes.size())) return;
+    ++attempt_;
     layoutIndex_ = index;
+    image_.clear();
+    reading_ = {};
+    readError_.clear();
     leaseError_.clear();
+    state_ = profileOf(*layout()) ? QStringLiteral("ready") : QStringLiteral("empty");
     emit changed();
 }
 
@@ -246,52 +258,75 @@ QVariantList AddAircraftModel::fields() const {
     return out;
 }
 
+// What the screenshot says against the picked layout: its type's base type and its seats.
 QVariantList AddAircraftModel::checks() const {
-    if (state_ == "empty" || state_ == "reading") return {};
+    if ((state_ != "read" && state_ != "failed") || !layout() || !type()) return {};
     QVariantList out;
     const QString base = q(reading_.baseType);
+    const auto& bases = type()->simbriefBaseTypes;
     if (base.isEmpty()) {
         out.push_back(QVariantMap{{"ok", false}, {"text", "Base type not read yet"}});
-    } else if (layouts_.empty()) {
-        out.push_back(QVariantMap{{"ok", false}, {"text", QStringLiteral("No supported aircraft has base type %1").arg(base)}});
+    } else if (std::find(bases.begin(), bases.end(), reading_.baseType) == bases.end()) {
+        out.push_back(QVariantMap{{"ok", false},
+                                  {"text", QStringLiteral("SimBrief's base type %1 isn't a %2").arg(base, q(type()->code))}});
     } else {
-        QStringList types;
-        for (const LayoutChoice& c : layouts_) {
-            if (!types.contains(q(c.type->code))) types.push_back(q(c.type->code));
-        }
-        out.push_back(QVariantMap{
-            {"ok", true},
-            {"text", QStringLiteral("%1 is a %2, which BlockTime supports").arg(base, types.join(QStringLiteral(" or ")))}});
-        const bool seats = std::any_of(layouts_.begin(), layouts_.end(), [](const LayoutChoice& c) { return c.seatsMatch; });
-        const QString passengers = reading_.maxPassengers ? QString::number(*reading_.maxPassengers) : QStringLiteral("?");
-        out.push_back(QVariantMap{{"ok", seats},
-                                  {"text", seats ? QStringLiteral("A layout has SimBrief's %1 seats").arg(passengers)
-                                                 : QStringLiteral("No layout has SimBrief's %1 seats").arg(passengers)}});
+        out.push_back(QVariantMap{{"ok", true}, {"text", QStringLiteral("%1 is a %2").arg(base, q(type()->code))}});
+    }
+    const int seats = seatsOf(*layout());
+    if (!reading_.maxPassengers) {
+        out.push_back(QVariantMap{{"ok", false}, {"text", "Max Passengers not read yet"}});
+    } else if (*reading_.maxPassengers != seats) {
+        out.push_back(QVariantMap{{"ok", false}, {"text", QStringLiteral("SimBrief says %1 seats; the %2 has %3")
+                                                              .arg(*reading_.maxPassengers)
+                                                              .arg(q(layout()->name))
+                                                              .arg(seats)}});
+    } else {
+        out.push_back(QVariantMap{{"ok", true}, {"text", QStringLiteral("SimBrief's %1 seats match the layout").arg(seats)}});
     }
     return out;
 }
 
+// Every layout in the aircraft files, with whether it has its SimBrief profile yet.
 QVariantList AddAircraftModel::layouts() const {
     QVariantList out;
-    for (const LayoutChoice& c : layouts_) {
-        QString detail = seatsText(*c.layout);
-        if (!c.seatsMatch && reading_.maxPassengers) detail += QStringLiteral("; SimBrief says %1").arg(*reading_.maxPassengers);
-        out.push_back(QVariantMap{{"name", q(c.layout->name)}, {"detail", detail}, {"enabled", c.seatsMatch}});
+    for (const CatalogAirframe& l : catalog_.airframes) {
+        const auto profile = profileOf(l);
+        const QString state = profile ? QStringLiteral("profile read %1").arg(q(profile->readAt.substr(0, 10)))
+                                      : QStringLiteral("needs a SimBrief screenshot");
+        out.push_back(QVariantMap{{"name", q(l.name)},
+                                  {"detail", seatsText(l) + QStringLiteral(" · ") + state},
+                                  {"hasProfile", profile.has_value()}});
     }
     return out;
 }
 
+QString AddAircraftModel::profileText() const {
+    if (state_ != "ready" || !layout()) return {};
+    const auto profile = profileOf(*layout());
+    if (!profile) return {};
+    const auto read = parseDate(profile->readAt.substr(0, 10));
+    return QStringLiteral("SimBrief profile %1, read %2. Every ship of the %3 flies it; no screenshot needed.")
+        .arg(q(profile->internalId), read ? q(formatDayMonthYear(*read)) : q(profile->readAt), q(layout()->name));
+}
+
+// The holds: the profile's in "ready", else the layout's shares split from the screenshot's Max Cargo.
 QVariantList AddAircraftModel::holds() const {
     QVariantList out;
-    if (!layout() || !reading_.maxCargoLb) return out;
-    for (const Hold& h : holdsForMaxCargo(layout()->holds, *reading_.maxCargoLb)) {
+    if (!layout()) return out;
+    std::vector<Hold> holds;
+    if (state_ == "ready") {
+        if (const auto id = layoutId(db_, layout()->name)) holds = layoutHolds(db_, *id);
+    } else if (reading_.maxCargoLb) {
+        holds = holdsForMaxCargo(layout()->holds, *reading_.maxCargoLb);
+    }
+    for (const Hold& h : holds) {
         out.push_back(QVariantMap{{"name", holdName(h.hold)}, {"lb", q(formatNumber(h.maxLb))}, {"share", h.maxLb}});
     }
     return out;
 }
 
 QString AddAircraftModel::holdsText() const {
-    if (!layout() || !reading_.maxCargoLb) return {};
+    if (state_ == "ready" || !layout() || !reading_.maxCargoLb) return {};
     QStringList shares;
     for (const Hold& h : layout()->holds) shares.push_back(q(formatNumber(h.maxLb)));
     return QStringLiteral("SimBrief's %1 lb Max Cargo, shared %2 like the layout")
@@ -336,13 +371,17 @@ QVariantList AddAircraftModel::leaseLines() const {
 }
 
 LeaseRequest AddAircraftModel::request() const {
-    LeaseRequest r{reading_, type(), layout(), flightNumber_.toStdString(), std::nullopt, today_()};
+    // Only a layout without its SimBrief profile sends the screenshot's values (D-304).
+    std::optional<SimbriefReading> reading;
+    if (state_ != "ready") reading = reading_;
+    LeaseRequest r{std::move(reading), type(), layout(), flightNumber_.toStdString(), std::nullopt, today_()};
     if (delivery_ == "instant") r.instantDeliveryIcao = deliveryIcao_.toStdString();
     return r;
 }
 
 QString AddAircraftModel::refusal() const {
-    if (state_ == "empty") return QStringLiteral("Drop in a screenshot of the airplane's SimBrief airframe first.");
+    if (state_ == "pick" || !layout()) return QStringLiteral("Pick a layout.");
+    if (state_ == "empty") return QStringLiteral("Drop the %1's SimBrief profile screenshot first.").arg(q(layout()->name));
     if (state_ == "reading") return QStringLiteral("Reading the screenshot…");
     if (!leaseError_.isEmpty()) return leaseError_;
     if (delivery_ == "instant" && deliveryIcao_.isEmpty()) return QStringLiteral("Type the airport to deliver it to.");

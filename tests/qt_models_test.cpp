@@ -3631,12 +3631,84 @@ QVariantMap fieldNamed(const AddAircraftModel& m, const QString& key) {
     return {};
 }
 
+// The layout's entry in Add Aircraft's list, and picking it (D-304).
+QVariantMap layoutNamed(const AddAircraftModel& m, const QString& name) {
+    for (const QVariant& l : m.layouts()) {
+        if (l.toMap()["name"].toString() == name) return l.toMap();
+    }
+    return {};
+}
+
+void pick(AddAircraftModel& m, const QString& name) {
+    const QVariantList layouts = m.layouts();
+    for (int i = 0; i < layouts.size(); ++i) {
+        if (layouts[i].toMap()["name"].toString() == name) {
+            m.setLayoutIndex(i);
+            return;
+        }
+    }
+    ADD_FAILURE() << "no layout " << name.toStdString();
+}
+
 }  // namespace
 
-TEST(AddAircraft, ReadFillsFormAndPreselects) {
+// D-304: Add Aircraft starts from the layout list, each saying whether it has its SimBrief profile.
+TEST(AddAircraft, StartsWithLayouts) {
     db::Database db = airlineWithASlot();
     FakeReviewClient claude;
     AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    m.clear();
+    EXPECT_EQ(m.state(), "pick");
+    EXPECT_EQ(m.refusal(), "Pick a layout.");
+    EXPECT_EQ(m.layouts().size(), static_cast<qsizetype>(shippedAircraft().airframes.size()));
+    const QVariantMap economy = layoutNamed(m, "737-800 Economy");
+    EXPECT_FALSE(economy["hasProfile"].toBool());
+    EXPECT_EQ(economy["detail"].toString(), "184 seats · needs a SimBrief screenshot");
+    const QVariantMap bbj = layoutNamed(m, "737-800 BBJ2 VIP");
+    EXPECT_TRUE(bbj["hasProfile"].toBool());
+    EXPECT_TRUE(bbj["detail"].toString().startsWith("48 seats · profile read 20")) << bbj["detail"].toString().toStdString();
+    EXPECT_TRUE(layoutNamed(m, "737-800 BCF Freighter")["detail"].toString().startsWith("Freighter · "));
+}
+
+TEST(AddAircraft, LayoutWithProfileNeedsNoScreenshot) {
+    db::Database db = airlineWithASlot();
+    ASSERT_TRUE(db.exec("INSERT INTO airport (icao_code, name, latitude, longitude, elevation_ft, country_code,"
+                        " time_zone, longest_runway_ft) VALUES ('KPAE', 'Paine Field', 47.906, -122.282, 608, 'US',"
+                        " 'America/Los_Angeles', 9010)"));
+    std::string error;
+    ASSERT_TRUE(blocktime::writeProfile(db, *blocktime::layoutId(db, "777-300ER Standard"), "test_77w",
+                                        test::test77wReading(), "2026-12-01T09:00:00Z", error))
+        << error;
+    FakeReviewClient claude;
+    AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    pick(m, "777-300ER Standard");
+    EXPECT_EQ(m.state(), "ready");
+    EXPECT_EQ(m.refusal(), "");
+    EXPECT_TRUE(m.profileText().startsWith("SimBrief profile test_77w, read 1 Dec 2026.")) << m.profileText().toStdString();
+    EXPECT_FALSE(m.holds().isEmpty());  // the profile's holds
+    m.readImage(QByteArray("png bytes"), "image/png");
+    EXPECT_TRUE(claude.bodies.empty());  // no screenshot is read for it
+    int leased = 0;
+    QObject::connect(&m, &AddAircraftModel::leased, [&](int id) { leased = id; });
+    EXPECT_TRUE(m.lease());
+    EXPECT_EQ(leased, 3);  // one above the test airline's Ships 1 and 2
+}
+
+TEST(AddAircraft, LayoutWithoutProfileAsksForScreenshot) {
+    db::Database db = airlineWithASlot();
+    FakeReviewClient claude;
+    AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    pick(m, "737-800 Premium");
+    EXPECT_EQ(m.state(), "empty");
+    EXPECT_EQ(m.refusal(), "Drop the 737-800 Premium's SimBrief profile screenshot first.");
+    EXPECT_FALSE(m.lease());
+}
+
+TEST(AddAircraft, ReadFillsForm) {
+    db::Database db = airlineWithASlot();
+    FakeReviewClient claude;
+    AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    pick(m, "737-800 Premium");
     m.readImage(QByteArray("png bytes"), "image/png");
     EXPECT_EQ(m.state(), "reading");
     ASSERT_EQ(claude.bodies.size(), 1u);
@@ -3644,13 +3716,30 @@ TEST(AddAircraft, ReadFillsFormAndPreselects) {
     EXPECT_EQ(m.state(), "read");
     EXPECT_EQ(fieldNamed(m, "internalId")["value"].toString(), "730097_1791702236118");
     EXPECT_FALSE(fieldNamed(m, "internalId")["missing"].toBool());
-    ASSERT_GE(m.layoutIndex(), 0);
-    EXPECT_EQ(m.layouts()[m.layoutIndex()].toMap()["name"].toString(), "737-800 Premium");
     const QVariantList holds = m.holds();
     ASSERT_EQ(holds.size(), 2);
     EXPECT_EQ(holds[0].toMap()["lb"].toString(), "8,003");  // 18,000 lb split 7,846 : 9,799 (D-302)
     EXPECT_EQ(holds[1].toMap()["lb"].toString(), "9,997");
+    const QVariantList checks = m.checks();
+    ASSERT_EQ(checks.size(), 2);
+    EXPECT_TRUE(checks[0].toMap()["ok"].toBool());
+    EXPECT_EQ(checks[1].toMap()["text"].toString(), "SimBrief's 160 seats match the layout");
     EXPECT_EQ(m.refusal(), "");
+}
+
+// D-305: no registration or Fin Number is read or asked for.
+TEST(AddAircraft, FieldsHaveNoRegistration) {
+    db::Database db = airlineWithASlot();
+    FakeReviewClient claude;
+    AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    pick(m, "737-800 Premium");
+    m.readImage(QByteArray("png bytes"), "image/png");
+    claude.answer(200, readTestFile("airframe_read_ok.json"));
+    for (const QVariant& f : m.fields()) {
+        const QString key = f.toMap()["key"].toString();
+        EXPECT_FALSE(key.contains("registration", Qt::CaseInsensitive) || key.contains("fin", Qt::CaseInsensitive))
+            << key.toStdString();
+    }
 }
 
 // Review Focus 1: a field Claude couldn't read blocks Lease until Dave types it in.
@@ -3658,6 +3747,7 @@ TEST(AddAircraft, MissingFieldBlocksLease) {
     db::Database db = airlineWithASlot();
     FakeReviewClient claude;
     AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    pick(m, "737-800 Premium");
     m.readImage(QByteArray("png bytes"), "image/png");
     claude.answer(200, readTestFile("airframe_read_partial.json"));
     EXPECT_TRUE(fieldNamed(m, "mlwLb")["missing"].toBool());
@@ -3672,6 +3762,7 @@ TEST(QtModels, AddAircraftLeaseLinesHourly) {
     db::Database db = airlineWithASlot();
     FakeReviewClient claude;
     AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    pick(m, "737-800 Premium");
     m.readImage(QByteArray("png bytes"), "image/png");
     claude.answer(200, readTestFile("airframe_read_ok.json"));
     QVariantList lines = m.leaseLines();
@@ -3690,6 +3781,7 @@ TEST(AddAircraft, NetworkErrorAllowsRetry) {
     db::Database db = airlineWithASlot();
     FakeReviewClient claude;
     AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    pick(m, "737-800 Premium");
     m.readImage(QByteArray("png bytes"), "image/png");
     claude.answer(0, "", "Host not found");
     EXPECT_EQ(m.state(), "failed");
@@ -3704,26 +3796,34 @@ TEST(AddAircraft, NoKeyLetsDaveType) {
     FakeReviewClient claude;
     claude.key = false;
     AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    pick(m, "737-800 Premium");
     m.readImage(QByteArray("png bytes"), "image/png");
     EXPECT_EQ(m.state(), "failed");
     EXPECT_TRUE(m.readError().contains("claude_api_key"));
     EXPECT_TRUE(claude.bodies.empty());
-    m.setField("baseType", "BBJ2");
-    m.setField("maxPassengers", "48");
-    EXPECT_EQ(m.layouts()[m.layoutIndex()].toMap()["name"].toString(), "737-800 BBJ2 VIP");
+    m.setField("baseType", "b738");
+    m.setField("maxPassengers", "184");
+    const QVariantList checks = m.checks();
+    ASSERT_EQ(checks.size(), 2);
+    EXPECT_EQ(checks[0].toMap()["text"].toString(), "B738 is a 737-800");
+    EXPECT_EQ(checks[1].toMap()["text"].toString(), "SimBrief says 184 seats; the 737-800 Premium has 160");
+    m.newScreenshot();
+    EXPECT_EQ(m.state(), "empty");
 }
 
 TEST(AddAircraft, LeaseEmitsAndResets) {
     db::Database db = airlineWithASlot();
     FakeReviewClient claude;
     AddAircraftModel m(db, shippedAircraft(), kRatesFile, claude, day27);
+    pick(m, "737-800 Premium");
     m.readImage(QByteArray("png bytes"), "image/png");
     claude.answer(200, readTestFile("airframe_read_ok.json"));
     int leased = 0;
     QObject::connect(&m, &AddAircraftModel::leased, [&](int id) { leased = id; });
     EXPECT_TRUE(m.lease());
     EXPECT_EQ(leased, 3);  // the test airline has Ships 1 and 2
-    EXPECT_EQ(m.state(), "empty");
+    EXPECT_EQ(m.state(), "pick");
+    EXPECT_TRUE(layoutNamed(m, "737-800 Premium")["hasProfile"].toBool());  // the screenshot is the layout's now
     bool found = false;
     for (const auto& a : blocktime::listAirplanes(db)) found = found || a.airplaneId == 3;
     EXPECT_TRUE(found);
@@ -3787,6 +3887,15 @@ TEST(QtModels, ReturnTextNoRefund) {
     ASSERT_TRUE(m.open(test::kBbjShip));
     EXPECT_EQ(m.returnText(), "The lease ends today. Its slot becomes empty. Its flights stay in your history. "
                               "This can't be undone.");
+}
+
+TEST(Aircraft, NewScreenshotPromptNamesTheLayout) {
+    db::Database db = test::testAirline();
+    FakeReviewClient claude;
+    AircraftModel m(db, shippedAircraft(), claude, day27);
+    ASSERT_TRUE(m.open(test::k738Ship));
+    EXPECT_EQ(m.rereadPrompt(),
+              "Drop the 737-800 Premium's SimBrief profile screenshot here. It updates every ship of this layout.");
 }
 
 TEST(Aircraft, NoScreenshotYet) {

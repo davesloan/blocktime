@@ -22,17 +22,6 @@ namespace {
 
 constexpr Date d(int y, unsigned m, unsigned day) { return Date{year{y}, month{m}, std::chrono::day{day}}; }
 
-const Catalog& shipped() {
-    static const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
-    return catalog;
-}
-
-const LayoutChoice* find(const std::vector<LayoutChoice>& choices, const std::string& name) {
-    const auto it = std::find_if(choices.begin(), choices.end(),
-                                 [&](const LayoutChoice& c) { return c.layout->name == name; });
-    return it == choices.end() ? nullptr : &*it;
-}
-
 std::vector<int> maxima(const std::vector<Hold>& holds) {
     std::vector<int> out;
     for (const Hold& h : holds) out.push_back(h.maxLb);
@@ -53,49 +42,6 @@ TEST(Slots, TwoAtStartOnePerTenHoursCappedAtTwenty) {
     EXPECT_DOUBLE_EQ(hoursForSlot(5), 30);
     EXPECT_DOUBLE_EQ(hoursForSlot(20), 180);
     EXPECT_EQ(kMaxSlots, 20);
-}
-
-TEST(Layouts, SeatsPickTheLayout) {
-    const auto choices = candidateLayouts(shipped(), "B738", 160);
-    const LayoutChoice* two = find(choices, "737-800 Premium");
-    ASSERT_NE(two, nullptr);
-    EXPECT_TRUE(two->seatsMatch);
-    EXPECT_EQ(two->seats, 160);
-    const LayoutChoice* economy = find(choices, "737-800 Economy");
-    ASSERT_NE(economy, nullptr);
-    EXPECT_FALSE(economy->seatsMatch);
-    EXPECT_EQ(economy->seats, 184);
-    const auto pick = preselectedLayout(choices);
-    ASSERT_TRUE(pick.has_value());
-    EXPECT_EQ(choices[*pick].layout->name, "737-800 Premium");
-}
-
-TEST(Layouts, BbjAndBcfBySeats) {
-    const auto bbj = candidateLayouts(shipped(), "BBJ2", 48);
-    ASSERT_TRUE(preselectedLayout(bbj).has_value());
-    EXPECT_EQ(bbj[*preselectedLayout(bbj)].layout->name, "737-800 BBJ2 VIP");
-    const auto bcf = candidateLayouts(shipped(), "B738", 0);
-    ASSERT_TRUE(preselectedLayout(bcf).has_value());
-    EXPECT_EQ(bcf[*preselectedLayout(bcf)].layout->name, "737-800 BCF Freighter");
-}
-
-TEST(Layouts, TieGoesToFileOrder) {
-    Catalog c;
-    c.types = {CatalogType{"A", "737", "airliner", 35, 450, 100'000, "PMDG A", 35.8, {"B738"}, "KBFI"},
-               CatalogType{"B", "737", "airliner", 35, 450, 100'000, "PMDG B", 35.8, {"B738"}, "KBFI"}};
-    c.airframes = {CatalogAirframe{"A one", "A", {{"economy", 150}}, {{"forward", 1, 1}}},
-                   CatalogAirframe{"B one", "B", {{"economy", 150}}, {{"forward", 1, 1}}}};
-    const auto choices = candidateLayouts(c, "B738", 150);
-    ASSERT_EQ(choices.size(), 2u);
-    EXPECT_TRUE(choices[0].seatsMatch);
-    EXPECT_TRUE(choices[1].seatsMatch);
-    EXPECT_EQ(preselectedLayout(choices), std::optional<std::size_t>(0));
-    EXPECT_EQ(choices[0].type->code, "A");
-}
-
-TEST(Layouts, UnknownBaseTypeGivesNone) {
-    EXPECT_TRUE(candidateLayouts(shipped(), "A20N", 150).empty());
-    EXPECT_FALSE(preselectedLayout({}).has_value());
 }
 
 TEST(Holds, SplitByShareRemainderLast) {

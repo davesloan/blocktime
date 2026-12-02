@@ -2,9 +2,10 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Add Aircraft (D-242, D-245, docs/fleet.md): the screenshot, then what Claude read (fields Dave can fix), the type
-// and layout with the hold split, the flight number, the delivery (factory or instant, with its money lines) and the
-// lease. Lease is greyed with the reason while any check fails.
+// Add Aircraft (D-242, D-245, D-304, docs/fleet.md): the layout first. A layout with its SimBrief profile is leased
+// as it is; one without asks for the profile's screenshot, then shows what Claude read (fields Dave can fix) with the
+// hold split. Then the flight number, the delivery (factory or instant, with its money lines) and the lease. Lease
+// is greyed with the reason while any check fails.
 
 pragma ComponentBehavior: Bound
 
@@ -194,59 +195,9 @@ Item {
             }
         }
 
-        ScreenshotDrop {
-            visible: page.model.state === "empty"
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            onFileChosen: file => page.model.readImageFile(file)
-            onPasteRequested: page.model.readClipboard()
-        }
-
-        // The screenshot's status once one is in.
-        Rectangle {
-            visible: page.model.state !== "empty"
-            Layout.fillWidth: true
-            implicitHeight: status.implicitHeight + 2 * Theme.gap10
-            radius: Theme.radius
-            color: Theme.surface
-            border.color: page.model.state === "failed" ? Theme.warn : Theme.border
-            border.width: Theme.borderWidth
-
-            RowLayout {
-                id: status
-
-                anchors.fill: parent
-                anchors.margins: Theme.gap10
-                spacing: Theme.gap12
-
-                Text {
-                    Layout.fillWidth: true
-                    text: page.model.state === "reading" ? "Claude is reading the screenshot…"
-                        : page.model.state === "read" ? "✓ Read by Claude. Check each value against SimBrief."
-                        : page.model.readError
-                    wrapMode: Text.WordWrap
-                    color: page.model.state === "failed" ? Theme.warn : Theme.textPrimary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSizeBody
-                }
-
-                SecondaryButton {
-                    visible: page.model.canRetry
-                    text: "Retry"
-                    onClicked: page.model.retry()
-                }
-
-                SecondaryButton {
-                    text: "Use another screenshot"
-                    onClicked: page.model.clear()
-                }
-            }
-        }
-
         Flickable {
             id: form
 
-            visible: page.model.state !== "empty"
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentHeight: columns.implicitHeight
@@ -260,16 +211,104 @@ Item {
                 width: form.width
                 spacing: Theme.spacing
 
-                // 1. What SimBrief says.
+                // 1. The layout.
                 Section {
                     Layout.alignment: Qt.AlignTop
                     Layout.preferredWidth: 1
                     number: "1"
-                    title: "From SimBrief"
-                    note: "must match SimBrief"
+                    title: "Layout"
+                    note: "aircraft files"
 
                     Repeater {
-                        model: page.model.fields
+                        model: page.model.layouts
+
+                        Choice {
+                            required property var modelData
+                            required property int index
+
+                            title: modelData.name
+                            detail: modelData.detail
+                            selected: index === page.model.layoutIndex
+                            onPicked: page.model.layoutIndex = index
+                        }
+                    }
+                }
+
+                // 2. Its SimBrief profile: the one it has, or the screenshot of it.
+                Section {
+                    Layout.alignment: Qt.AlignTop
+                    Layout.preferredWidth: 1
+                    number: "2"
+                    title: "SimBrief profile"
+                    note: page.model.state === "read" || page.model.state === "failed" ? "must match SimBrief" : ""
+
+                    Text {
+                        visible: page.model.state === "pick" || page.model.state === "ready"
+                        Layout.fillWidth: true
+                        text: page.model.state === "pick" ? "Pick a layout." : page.model.profileText
+                        wrapMode: Text.WordWrap
+                        color: Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeBody
+                    }
+
+                    ScreenshotDrop {
+                        visible: page.model.state === "empty"
+                        Layout.fillWidth: true
+                        prompt: page.model.layoutIndex < 0 ? ""
+                            : "Drop the " + page.model.layouts[page.model.layoutIndex].name
+                              + "'s SimBrief profile screenshot here. Every ship of this layout will fly it."
+                        onFileChosen: file => page.model.readImageFile(file)
+                        onPasteRequested: page.model.readClipboard()
+                    }
+
+                    // The screenshot's status once one is in.
+                    RowLayout {
+                        visible: page.model.state === "reading" || page.model.state === "read"
+                            || page.model.state === "failed"
+                        Layout.fillWidth: true
+                        spacing: Theme.gap12
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: page.model.state === "reading" ? "Claude is reading the screenshot…"
+                                : page.model.state === "read" ? "✓ Read by Claude. Check each value against SimBrief."
+                                : page.model.readError
+                            wrapMode: Text.WordWrap
+                            color: page.model.state === "failed" ? Theme.warn : Theme.textPrimary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeBody
+                        }
+
+                        SecondaryButton {
+                            visible: page.model.canRetry
+                            text: "Retry"
+                            onClicked: page.model.retry()
+                        }
+
+                        SecondaryButton {
+                            text: "Use another screenshot"
+                            onClicked: page.model.newScreenshot()
+                        }
+                    }
+
+                    Repeater {
+                        model: page.model.checks
+
+                        Text {
+                            required property var modelData
+
+                            Layout.fillWidth: true
+                            text: (modelData.ok ? "✓  " : "✗  ") + modelData.text
+                            wrapMode: Text.WordWrap
+                            color: modelData.ok ? Theme.textPrimary : Theme.warn
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeBody
+                        }
+                    }
+
+                    Repeater {
+                        model: page.model.state === "read" || page.model.state === "failed" ? page.model.fields : []
 
                         RowLayout {
                             id: field
@@ -303,77 +342,41 @@ Item {
                             }
                         }
                     }
+
+                    Text {
+                        visible: text !== ""
+                        Layout.fillWidth: true
+                        text: page.model.holdsText
+                        wrapMode: Text.WordWrap
+                        color: Theme.textSecondary
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.fontSizeSmall
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: Theme.gap4
+
+                        Repeater {
+                            model: page.model.holds
+
+                            HoldBar {
+                                required property var modelData
+
+                                name: modelData.name
+                                lb: modelData.lb
+                                share: modelData.share
+                            }
+                        }
+                    }
                 }
 
                 ColumnLayout {
+                    visible: page.model.state !== "pick"
                     Layout.alignment: Qt.AlignTop
                     Layout.preferredWidth: 1
                     Layout.fillWidth: true
                     spacing: Theme.spacing
-
-                    // 2. The type and layout.
-                    Section {
-                        number: "2"
-                        title: "Type and layout"
-                        note: "aircraft files"
-
-                        Repeater {
-                            model: page.model.checks
-
-                            Text {
-                                required property var modelData
-
-                                Layout.fillWidth: true
-                                text: (modelData.ok ? "✓  " : "✗  ") + modelData.text
-                                wrapMode: Text.WordWrap
-                                color: modelData.ok ? Theme.textPrimary : Theme.warn
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSizeBody
-                            }
-                        }
-
-                        Repeater {
-                            model: page.model.layouts
-
-                            Choice {
-                                required property var modelData
-                                required property int index
-
-                                title: modelData.name
-                                detail: modelData.detail
-                                selectable: modelData.enabled
-                                selected: index === page.model.layoutIndex
-                                onPicked: page.model.layoutIndex = index
-                            }
-                        }
-
-                        Text {
-                            visible: text !== ""
-                            Layout.fillWidth: true
-                            text: page.model.holdsText
-                            wrapMode: Text.WordWrap
-                            color: Theme.textSecondary
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSizeSmall
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.gap4
-
-                            Repeater {
-                                model: page.model.holds
-
-                                HoldBar {
-                                    required property var modelData
-
-                                    name: modelData.name
-                                    lb: modelData.lb
-                                    share: modelData.share
-                                }
-                            }
-                        }
-                    }
 
                     // 3. Dave's own.
                     Section {
@@ -400,13 +403,6 @@ Item {
                             }
                         }
                     }
-                }
-
-                ColumnLayout {
-                    Layout.alignment: Qt.AlignTop
-                    Layout.preferredWidth: 1
-                    Layout.fillWidth: true
-                    spacing: Theme.spacing
 
                     // 4. Where it starts.
                     Section {
@@ -463,12 +459,18 @@ Item {
                         }
                     }
                 }
+
+                // Keeps the two columns at their width while the third is hidden.
+                Item {
+                    visible: page.model.state === "pick"
+                    Layout.preferredWidth: 1
+                    Layout.fillWidth: true
+                }
             }
         }
 
         // The footer: why Lease is greyed, or the lease itself.
         RowLayout {
-            visible: page.model.state !== "empty"
             Layout.fillWidth: true
             spacing: Theme.gap12
 

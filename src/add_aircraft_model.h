@@ -24,6 +24,7 @@
 #include "catalog.h"
 #include "dates.h"
 #include "fleet_rules.h"
+#include "layouts.h"
 #include "leasing.h"
 #include "rates.h"
 #include "review_client.h"
@@ -33,11 +34,14 @@ class AddAircraftModel : public QObject {
     Q_OBJECT
     QML_ELEMENT
     QML_UNCREATABLE("Created by the app")
-    Q_PROPERTY(QString state READ state NOTIFY changed)  // "empty" | "reading" | "read" | "failed"
+    // "pick" (no layout yet) | "ready" (the layout has its SimBrief profile) | "empty" (it needs one: drop the
+    // screenshot) | "reading" | "read" | "failed" (D-304)
+    Q_PROPERTY(QString state READ state NOTIFY changed)
     Q_PROPERTY(QString readError READ readError NOTIFY changed)
     Q_PROPERTY(QVariantList fields READ fields NOTIFY changed)  // {key, label, value, missing}
     Q_PROPERTY(QVariantList checks READ checks NOTIFY changed)  // {ok, text}
-    Q_PROPERTY(QVariantList layouts READ layouts NOTIFY changed)  // {name, detail, enabled}
+    Q_PROPERTY(QVariantList layouts READ layouts NOTIFY changed)  // every catalog layout: {name, detail, hasProfile}
+    Q_PROPERTY(QString profileText READ profileText NOTIFY changed)  // the picked layout's profile, in "ready"
     Q_PROPERTY(int layoutIndex READ layoutIndex WRITE setLayoutIndex NOTIFY changed)
     Q_PROPERTY(QString holdsText READ holdsText NOTIFY changed)
     Q_PROPERTY(QVariantList holds READ holds NOTIFY changed)  // {name, lb, share}
@@ -56,8 +60,10 @@ public:
                      ReviewClient& claude, std::function<blocktime::Date()> today = blocktime::utcToday,
                      QObject* parent = nullptr);
 
-    // Starts over: no screenshot, nothing typed.
+    // Starts over: no layout, no screenshot, nothing typed.
     Q_INVOKABLE void clear();
+    // Drops the screenshot read so far for the picked layout and asks for another.
+    Q_INVOKABLE void newScreenshot();
     // Sends a screenshot (PNG or JPEG bytes) to Claude. Without a key, the fields are left for Dave to type.
     Q_INVOKABLE void readImage(const QByteArray& bytes, const QString& mediaType);
     Q_INVOKABLE void readImageFile(const QUrl& file);
@@ -72,6 +78,7 @@ public:
     QVariantList fields() const;
     QVariantList checks() const;
     QVariantList layouts() const;
+    QString profileText() const;
     int layoutIndex() const { return layoutIndex_; }
     void setLayoutIndex(int index);
     QString holdsText() const;
@@ -95,7 +102,7 @@ signals:
 
 private:
     void send();
-    void refreshLayouts();
+    std::optional<blocktime::SimbriefProfile> profileOf(const blocktime::CatalogAirframe& layout) const;
     const blocktime::CatalogType* type() const;
     const blocktime::CatalogAirframe* layout() const;
     blocktime::LeaseRequest request() const;
@@ -106,14 +113,13 @@ private:
     ReviewClient& claude_;
     std::function<blocktime::Date()> today_;
 
-    QString state_ = QStringLiteral("empty");
+    QString state_ = QStringLiteral("pick");
     QString readError_;
     QByteArray image_;
     QString mediaType_;
     int attempt_ = 0;  // an answer for an older attempt is dropped
     blocktime::SimbriefReading reading_;
-    std::vector<blocktime::LayoutChoice> layouts_;
-    int layoutIndex_ = -1;
+    int layoutIndex_ = -1;  // into catalog_.airframes
     QString flightNumber_;
     QString delivery_ = QStringLiteral("factory");
     QString deliveryIcao_;

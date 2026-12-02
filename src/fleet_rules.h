@@ -38,19 +38,6 @@ std::vector<std::string> missingFields(const SimbriefReading& reading);
 // runway). Max Passengers and Baggage Weight may be 0 (a freighter, no bags).
 std::vector<std::string> zeroFields(const SimbriefReading& reading);
 
-// A layout a screenshot could be: every layout of every type that accepts its base type, with whether its seats
-// equal SimBrief's Max Passengers (they must, D-242). Pointers into the catalog.
-struct LayoutChoice {
-    const CatalogType* type = nullptr;
-    const CatalogAirframe* layout = nullptr;
-    int seats = 0;
-    bool seatsMatch = false;
-};
-
-std::vector<LayoutChoice> candidateLayouts(const Catalog& catalog, std::string_view baseType, int maxPassengers);
-// The first choice whose seats match, in file order (D-246); nullopt if none does.
-std::optional<std::size_t> preselectedLayout(const std::vector<LayoutChoice>& choices);
-
 // The airplane's holds: SimBrief's Max Cargo split in the layout's shares (each hold's maxLb), each rounded down to
 // whole pounds with the remainder to the last hold (D-246). The ratios are kept.
 std::vector<Hold> holdsForMaxCargo(const std::vector<Hold>& layoutHolds, int maxCargoLb);
