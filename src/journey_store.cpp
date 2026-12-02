@@ -361,7 +361,7 @@ bool updateJourney(db::Database& db, std::int64_t journeyId, const JourneyDraft&
 
 std::optional<JourneyView> loadJourney(db::Database& db, std::int64_t journeyId) {
     db::Statement q(db, "SELECT j.journey_id, j.name, l.name, t.code, t.family, s.icao_code, s.name, s.latitude,"
-                        " s.longitude, j.airplane_id, j.first_flight_number FROM journey j"
+                        " s.longitude, j.airplane_id, j.first_flight_number, s.city FROM journey j"
                         " JOIN layout l USING (layout_id) JOIN aircraft_type t USING (aircraft_type_id)"
                         " JOIN airport s ON s.airport_id = j.start_airport_id WHERE j.journey_id = ?");
     q.bind(1, journeyId);
@@ -377,28 +377,35 @@ std::optional<JourneyView> loadJourney(db::Database& db, std::int64_t journeyId)
     double lat = q.real(7), lon = q.real(8);
     if (!q.isNull(9)) j.airplaneId = q.integer(9);
     j.firstFlightNumber = static_cast<int>(q.integer(10));
+    j.startCity = q.text(11).empty() ? j.startName : q.text(11);
 
     db::Statement digits(db, "SELECT digit FROM journey_skipped_digit WHERE journey_id = ?");
     digits.bind(1, journeyId);
     while (digits.next()) j.skip.set(static_cast<std::size_t>(digits.integer(0)));
 
     db::Statement legs(db, "SELECT l.journey_leg_id, l.seq, d.icao_code, d.name, d.latitude, d.longitude,"
-                           " l.connecting, l.flight_number, jf.flight_id, p.planned_flight_id IS NOT NULL"
+                           " l.connecting, l.flight_number, jf.flight_id, p.planned_flight_id IS NOT NULL, d.city"
                            " FROM journey_leg l JOIN airport d ON d.airport_id = l.destination_airport_id"
                            " LEFT JOIN journey_leg_flight jf ON jf.journey_leg_id = l.journey_leg_id"
                            " LEFT JOIN planned_flight_journey_leg p ON p.journey_leg_id = l.journey_leg_id"
                            " WHERE l.journey_id = ? ORDER BY l.seq");
     legs.bind(1, journeyId);
-    std::string origin = j.startIcao, originName = j.startName;
+    std::string origin = j.startIcao, originName = j.startName, originCity = j.startCity;
     while (legs.next()) {
         JourneyLegView leg;
         leg.id = legs.integer(0);
         leg.seq = static_cast<int>(legs.integer(1));
         leg.originIcao = origin;
         leg.originName = originName;
+        leg.originCity = originCity;
         leg.destinationIcao = legs.text(2);
         leg.destinationName = legs.text(3);
+        leg.destinationCity = legs.text(10).empty() ? leg.destinationName : legs.text(10);
         const double dlat = legs.real(4), dlon = legs.real(5);
+        leg.originLat = lat;
+        leg.originLon = lon;
+        leg.destLat = dlat;
+        leg.destLon = dlon;
         leg.distanceNm = distanceMeters(lat, lon, dlat, dlon) / 1852.0;
         leg.courseDeg = initialCourseDeg(lat, lon, dlat, dlon);
         leg.connecting = legs.integer(6) != 0;
@@ -407,6 +414,7 @@ std::optional<JourneyView> loadJourney(db::Database& db, std::int64_t journeyId)
         leg.planned = legs.integer(9) != 0;
         origin = leg.destinationIcao;
         originName = leg.destinationName;
+        originCity = leg.destinationCity;
         lat = dlat;
         lon = dlon;
         j.legs.push_back(std::move(leg));

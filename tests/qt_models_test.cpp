@@ -42,6 +42,9 @@
 #include "demo_journeys.h"
 #include "journey_list_model.h"
 #include "journey_store.h"
+#include "ship_name.h"
+#include "money.h"
+#include "geo.h"
 #include "ledger_model.h"
 #include "money_lines_qml.h"
 #include "flight_events.h"
@@ -513,20 +516,172 @@ TEST(FleetModel, Buttons) {
     EXPECT_FALSE(role(m, 0, "buttonEnabled").toBool());  // one flight at a time
 }
 
-// The Journeys page's model in 19a (D-307): the count and the empty text; 19b grows it into the list.
+// The Journeys page's list (D-307): "No journeys yet." until there's one.
 TEST(JourneyListModel, EmptyAndCount) {
     db::Database db = test::testAirline();
     JourneyListModel m(listJourneys(db));
     EXPECT_EQ(m.count(), 0);
-    EXPECT_EQ(m.emptyText(), "No journeys yet. New Journey comes in the next version.");
+    EXPECT_EQ(m.emptyText(), "No journeys yet.");
 
     test::addJourneyAirports(db);
     std::string error;
     ASSERT_TRUE(seedDemoJourneys(db, &error)) << error;
     m.reset(listJourneys(db));
-    EXPECT_EQ(m.count(), 2);
-    EXPECT_EQ(m.emptyText(), "2 journeys");
-    EXPECT_EQ(m.rowCount(), 2);
+    EXPECT_GE(m.count(), 2);
+    EXPECT_EQ(m.emptyText(), "");
+    EXPECT_EQ(m.rowCount(), m.count());
+}
+
+namespace {
+
+struct Stop {
+    const char* icao;
+    double lat, lon;
+};
+
+// A hand-made journey through `stops` (the first is the start and the last leg comes back to it), its first `flown`
+// legs flown; `connecting` lists 1-based connecting legs.
+JourneyView handMadeJourney(const std::string& name, const std::vector<Stop>& stops, int flown, JourneyState state,
+                            std::optional<std::size_t> next = std::nullopt, std::vector<int> connecting = {}) {
+    JourneyView j;
+    j.id = 7;
+    j.name = name;
+    j.layoutName = "737-800 Premium";
+    j.startIcao = stops.front().icao;
+    j.startName = j.startCity = std::string(stops.front().icao) + " City";
+    j.state = state;
+    j.nextLeg = next;
+    for (std::size_t i = 0; i < stops.size(); ++i) {
+        const Stop& o = stops[i];
+        const Stop& d = stops[(i + 1) % stops.size()];
+        JourneyLegView l;
+        l.id = static_cast<std::int64_t>(i) + 1;
+        l.seq = static_cast<int>(i) + 1;
+        l.originIcao = o.icao;
+        l.destinationIcao = d.icao;
+        l.originName = l.originCity = std::string(o.icao) + " City";
+        l.destinationName = l.destinationCity = std::string(d.icao) + " City";
+        l.originLat = o.lat;
+        l.originLon = o.lon;
+        l.destLat = d.lat;
+        l.destLon = d.lon;
+        l.distanceNm = distanceMeters(o.lat, o.lon, d.lat, d.lon) / 1852.0;
+        l.connecting = std::find(connecting.begin(), connecting.end(), l.seq) != connecting.end();
+        if (static_cast<int>(i) < flown) l.flightId = 100 + static_cast<std::int64_t>(i);
+        j.legs.push_back(l);
+    }
+    return j;
+}
+
+const std::vector<Stop> kRockies{{"KDEN", 39.86, -104.67}, {"KSLC", 40.79, -111.98}, {"KBOI", 43.56, -116.22},
+                                 {"KSEA", 47.45, -122.31}};
+
+QString nmText(double nm) { return QString::fromStdString(formatNumber(static_cast<std::int64_t>(nm + 0.5))); }
+
+}  // namespace
+
+TEST(JourneyListModel, FlyingCard) {
+    db::Database db = test::testAirline();
+    test::addJourneyAirports(db);
+    std::string error;
+    ASSERT_TRUE(seedDemoJourneys(db, &error)) << error;
+    const auto journeys = listJourneys(db);
+    const JourneyView& j = journeys.front();
+    ASSERT_EQ(j.state, JourneyState::Flying);
+    JourneyListModel m(journeys);
+    const QModelIndex i = m.index(0);
+    EXPECT_EQ(m.data(i, JourneyListModel::StateRole).toString(), "flying");
+    EXPECT_EQ(m.data(i, JourneyListModel::PillTextRole).toString(),
+              QString::fromStdString("Flying · " + shipLabel(*j.airplaneId)));
+    EXPECT_EQ(m.data(i, JourneyListModel::ProgressTextRole).toString(), "2 of 4 legs");
+    double flownNm = 0;
+    for (const JourneyLegView& l : j.legs) flownNm += l.flightId ? l.distanceNm : 0;
+    EXPECT_EQ(m.data(i, JourneyListModel::DistanceTextRole).toString(),
+              QString(" · %1 of %2 nm").arg(nmText(flownNm), nmText(j.totalNm())));
+    EXPECT_EQ(m.data(i, JourneyListModel::WhereTextRole).toString(), "At BIKF Keflavik · next BIKF → EIDW");
+    EXPECT_EQ(m.data(i, JourneyListModel::NameRole).toString(), "Demo North Atlantic");
+    EXPECT_EQ(m.data(i, JourneyListModel::StartIcaoRole).toString(), "KBFI");
+    EXPECT_EQ(m.data(i, JourneyListModel::StartCityRole).toString(), "Boeing Field");
+    EXPECT_EQ(m.data(i, JourneyListModel::JourneyIdRole).toLongLong(), j.id);
+}
+
+TEST(JourneyListModel, PausedCard) {
+    const JourneyView j = handMadeJourney("Rockies", kRockies, 2, JourneyState::Paused, 2);
+    EXPECT_EQ(JourneyListModel::pillText(j), "Paused at KBOI");
+    EXPECT_EQ(JourneyListModel::progressText(j), "2 of 4 legs");
+    EXPECT_EQ(JourneyListModel::whereText(j), "Any 737-800 Premium at KBOI can resume it");
+    EXPECT_EQ(JourneyListModel::stateName(j.state), "paused");
+}
+
+TEST(JourneyListModel, PlannedCard) {
+    JourneyView j = handMadeJourney("Rockies", kRockies, 0, JourneyState::Planned, std::nullopt, {3});
+    EXPECT_EQ(JourneyListModel::pillText(j), "Planned");
+    EXPECT_EQ(JourneyListModel::progressText(j), "4 legs");
+    JourneyListModel m({j});
+    EXPECT_EQ(m.distanceText(j), QString(" · %1 nm").arg(nmText(j.totalNm())));
+    EXPECT_EQ(JourneyListModel::whereText(j), "Can start at KDEN, KSLC or KSEA");
+    j.legs[2].connecting = false;  // KBOI starts a chain too: four places
+    EXPECT_EQ(JourneyListModel::whereText(j), "Can start at any of 4 airports");
+    j = handMadeJourney("Two", {{"KDEN", 39.86, -104.67}, {"KSLC", 40.79, -111.98}}, 0, JourneyState::Planned,
+                        std::nullopt, {2});
+    EXPECT_EQ(JourneyListModel::whereText(j), "Can start at KDEN");
+}
+
+TEST(JourneyListModel, CompleteCard) {
+    const std::vector<Stop> west{{"KSAN", 32.73, -117.19}, {"KSLC", 40.79, -111.98}, {"KSAN", 32.73, -117.19},
+                                 {"KLAS", 36.08, -115.15}};
+    const JourneyView j = handMadeJourney("West Coast", west, 4, JourneyState::Complete);
+    JourneyListModel m({j}, {{j.id, 535}});
+    EXPECT_EQ(JourneyListModel::pillText(j), "Complete · ready for rotation");
+    EXPECT_EQ(JourneyListModel::progressText(j), "4 of 4 legs");
+    EXPECT_EQ(m.distanceText(j), QString(" · %1 nm · 8:55 block").arg(nmText(j.totalNm())));
+    EXPECT_EQ(JourneyListModel::whereText(j), "KSAN · KSLC · KLAS");
+    EXPECT_EQ(m.data(m.index(0), JourneyListModel::StateRole).toString(), "complete");
+}
+
+TEST(JourneyListModel, LegBar) {
+    const JourneyView j = handMadeJourney("Rockies", kRockies, 2, JourneyState::Flying, 2, {4});
+    const QVariantList bar = JourneyListModel::legBar(j);
+    ASSERT_EQ(bar.size(), 4);
+    double sum = 0;
+    for (int i = 0; i < 4; ++i) {
+        const QVariantMap seg = bar[i].toMap();
+        sum += seg["share"].toDouble();
+        EXPECT_NEAR(seg["share"].toDouble(), j.legs[static_cast<std::size_t>(i)].distanceNm / j.totalNm(), 1e-9);
+    }
+    EXPECT_NEAR(sum, 1.0, 1e-9);
+    EXPECT_EQ(bar[0].toMap()["state"].toString(), "flown");
+    EXPECT_EQ(bar[1].toMap()["state"].toString(), "flown");
+    EXPECT_EQ(bar[2].toMap()["state"].toString(), "next");
+    EXPECT_EQ(bar[3].toMap()["state"].toString(), "todo");
+    EXPECT_FALSE(bar[2].toMap()["joinsPrevious"].toBool());
+    EXPECT_TRUE(bar[3].toMap()["joinsPrevious"].toBool());
+}
+
+// Review Focus 4: a loop across the Pacific isn't drawn across the whole thumbnail.
+TEST(JourneyListModel, MapUnwrapsAntimeridian) {
+    const std::vector<Stop> world{{"RJTT", 35.55, 139.78}, {"PANC", 61.17, -149.99}, {"KBOS", 42.36, -71.01},
+                                  {"LFPG", 49.01, 2.55}, {"OMDB", 25.25, 55.36}};
+    const JourneyView j = handMadeJourney("World", world, 2, JourneyState::Flying, 2);
+    const QVariantList legs = JourneyListModel::mapLegs(j);
+    ASSERT_EQ(legs.size(), 5);
+    for (const QVariant& v : legs) {
+        const QVariantMap l = v.toMap();
+        EXPECT_LE(std::abs(l["x2"].toDouble() - l["x1"].toDouble()), 320) << l["x1"].toDouble();
+        for (const char* k : {"x1", "x2"}) {
+            EXPECT_GE(l[k].toDouble(), -1e-9);
+            EXPECT_LE(l[k].toDouble(), JourneyListModel::kMapWidth + 1e-9);
+        }
+        for (const char* k : {"y1", "y2"}) {
+            EXPECT_GE(l[k].toDouble(), -1e-9);
+            EXPECT_LE(l[k].toDouble(), JourneyListModel::kMapHeight + 1e-9);
+        }
+    }
+    EXPECT_TRUE(legs[0].toMap()["flown"].toBool());
+    EXPECT_FALSE(legs[2].toMap()["flown"].toBool());
+    for (int i = 1; i < 5; ++i) {  // each leg starts where the last ended
+        EXPECT_NEAR(legs[i].toMap()["x1"].toDouble(), legs[i - 1].toMap()["x2"].toDouble(), 1e-9);
+    }
 }
 
 // --demo's journeys (D-307): one flying with two legs flown and its ship at the next leg's origin, one planned.

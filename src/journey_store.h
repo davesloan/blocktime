@@ -40,6 +40,8 @@ struct JourneyLegView {
     std::int64_t id = 0;
     int seq = 0;
     std::string originIcao, destinationIcao, originName, destinationName;
+    std::string originCity, destinationCity;  // the airport's city, or its name with no city (D-181)
+    double originLat = 0, originLon = 0, destLat = 0, destLon = 0;
     double distanceNm = 0, courseDeg = 0;
     bool connecting = false;
     std::string flightNumber;
@@ -50,6 +52,7 @@ struct JourneyLegView {
 struct JourneyView {
     std::int64_t id = 0;
     std::string name, layoutName, typeCode, family, startIcao, startName;
+    std::string startCity;  // the start's city, or its name with no city (D-181)
     std::optional<std::int64_t> airplaneId;  // the ship on it now
     int firstFlightNumber = 0;
     SkippedDigits skip;

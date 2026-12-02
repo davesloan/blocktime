@@ -35,6 +35,7 @@
 #include <filesystem>
 #include <functional>
 #include <iostream>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -535,7 +536,24 @@ int main(int argc, char* argv[]) {
         }
     }
     LedgerModel ledger(airline.ledger(), airline.cash());
+    // A complete journey's block time on its card: the sum of its legs' (D-307).
+    const auto journeyBlockMinutes = [&airline](const std::vector<blocktime::JourneyView>& list) {
+        std::map<std::int64_t, int> minutes;
+        for (const blocktime::JourneyView& j : list) {
+            if (j.state != blocktime::JourneyState::Complete) continue;
+            int seconds = 0;
+            for (const blocktime::LegMeasurement& m : airline.journeyMeasurements(j.id)) seconds += m.blockS;
+            minutes[j.id] = (seconds + 30) / 60;
+        }
+        return minutes;
+    };
+    const auto resetJourneys = [&](JourneyListModel& model) {
+        auto list = airline.journeys();
+        auto minutes = journeyBlockMinutes(list);
+        model.reset(std::move(list), std::move(minutes));
+    };
     JourneyListModel journeys(airline.journeys());
+    resetJourneys(journeys);
 
     // Planning (design.md §13.1-13.3): New Flight and the planned flight before departure. Without a database the
     // models work on an empty one, so the screens still open.
@@ -629,7 +647,7 @@ int main(int argc, char* argv[]) {
     QObject::connect(&plannedFlight, &YourFlightModel::settled, [&](const QString& logFlightId) {
         fleet.reset(fleetState());
         ledger.reset(airline.ledger(), airline.cash());
-        journeys.reset(airline.journeys());  // a leg flown, a journey complete or paused (D-307)
+        resetJourneys(journeys);  // a leg flown, a journey complete or paused (D-307)
         flights.reload();
         reviews.onSettled(logFlightId, plannedFlight.takeSettledLines());
     });
