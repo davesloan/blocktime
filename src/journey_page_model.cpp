@@ -4,8 +4,13 @@
 
 #include "journey_page_model.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+
+#include <QDateTime>
+#include <QLocale>
+#include <QStringList>
 
 #include "header_text.h"
 #include "journey_list_model.h"
@@ -260,4 +265,370 @@ std::optional<std::size_t> JourneyPageModel::selectedLeg() const {
     const QVariantMap m = rows_[selectedRow_].toMap();
     if (m[QStringLiteral("kind")].toString() != QStringLiteral("leg")) return std::nullopt;
     return static_cast<std::size_t>(m[QStringLiteral("leg")].toInt());
+}
+
+
+namespace {
+
+QVariantMap kv(const QString& k, const QString& v) { return {{QStringLiteral("k"), k}, {QStringLiteral("v"), v}}; }
+
+QString minutesText(double minutes) { return QStringLiteral("%1 min").arg(std::llround(minutes)); }
+
+QString pounds(int lb) { return text(blocktime::formatNumber(lb)) + QStringLiteral(" lb"); }
+
+// "$32,780", "−$8,705".
+QString money(blocktime::Cents cents) {
+    QString s = text(blocktime::formatMoneyFull(cents));
+    if (s.startsWith('-')) s[0] = QChar(0x2212);
+    return s;
+}
+
+QString cabinName(const std::string& cabinClass) {
+    if (cabinClass == "first") return QStringLiteral("First");
+    if (cabinClass == "business") return QStringLiteral("Business");
+    if (cabinClass == "economy") return QStringLiteral("Economy");
+    return text(cabinClass);
+}
+
+bool endsWith(const std::string& s, std::string_view suffix) {
+    return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
+// The money lines grouped as the page shows them (D-314): fares, cargo, any other income by its label, fuel, then
+// "Crew, fees, lease" for every other cost, and the total last in bold.
+QVariantList moneyGroups(const std::vector<blocktime::MoneyLine>& income, const std::vector<blocktime::MoneyLine>& costs,
+                         int passengers, int cargoLb, blocktime::Cents total, const QString& totalLabel) {
+    QVariantList out;
+    const auto add = [&](const QString& k, blocktime::Cents cents, bool bold = false) {
+        out << QVariantMap{{QStringLiteral("k"), k},
+                           {QStringLiteral("v"), money(cents)},
+                           {QStringLiteral("negative"), cents < 0},
+                           {QStringLiteral("bold"), bold}};
+    };
+    blocktime::Cents fares = 0, cargo = 0, fuel = 0, other = 0;
+    bool hasFares = false, hasCargo = false, hasFuel = false, hasOther = false;
+    std::vector<std::pair<QString, blocktime::Cents>> otherIncome;
+    for (const blocktime::MoneyLine& l : income) {
+        if (endsWith(l.category, "_fares")) {
+            fares += l.cents;
+            hasFares = true;
+        } else if (l.category == "cargo") {
+            cargo += l.cents;
+            hasCargo = true;
+        } else {
+            otherIncome.emplace_back(text(l.label), l.cents);
+        }
+    }
+    for (const blocktime::MoneyLine& l : costs) {
+        if (l.category == "fuel") {
+            fuel += l.cents;
+            hasFuel = true;
+        } else {
+            other += l.cents;
+            hasOther = true;
+        }
+    }
+    if (hasFares) add(QStringLiteral("Fares (%1 passengers)").arg(passengers), fares);
+    if (hasCargo) add(QStringLiteral("Cargo ") + pounds(cargoLb), cargo);
+    for (const auto& [label, cents] : otherIncome) add(label, cents);
+    if (hasFuel) add(QStringLiteral("Fuel"), fuel);
+    if (hasOther) add(QStringLiteral("Crew, fees, lease"), other);
+    add(totalLabel, total, true);
+    return out;
+}
+
+}  // namespace
+
+QVariantMap JourneyPageModel::detail() const {
+    if (!facts_) return {};
+    const blocktime::JourneyView& j = facts_->journey;
+    const auto legIndex = selectedLeg();
+    if (!legIndex) {
+        double flownNm = 0;
+        for (const blocktime::JourneyLegView& l : j.legs) flownNm += l.flightId ? l.distanceNm : 0;
+        const QString progress =
+            j.state == JourneyState::Planned
+                ? QStringLiteral("%1 legs · %2 nm").arg(j.legs.size()).arg(nm(j.totalNm()))
+                : QStringLiteral("%1 of %2 legs · %3 of %4 nm")
+                      .arg(j.legsFlown())
+                      .arg(j.legs.size())
+                      .arg(nm(flownNm), nm(j.totalNm()));
+        return {{QStringLiteral("kind"), QStringLiteral("whole")},
+                {QStringLiteral("mapLegs"), JourneyListModel::mapLegs(j)},
+                {QStringLiteral("progress"), progress},
+                {QStringLiteral("where"), JourneyListModel::whereText(j)}};
+    }
+    const std::size_t i = *legIndex;
+    const std::size_t n = j.legs.size();
+    const blocktime::JourneyLegView& leg = j.legs[i];
+    const QString title = QStringLiteral("%1 → %2").arg(text(leg.originCity), text(leg.destinationCity));
+    const QString number =
+        airlineIcao_.isEmpty() ? text(leg.flightNumber) : airlineIcao_ + QStringLiteral(" ") + text(leg.flightNumber);
+    QString sub = QStringLiteral("%1 · %2 → %3 · %4 nm")
+                      .arg(number, text(leg.originIcao), text(leg.destinationIcao), nm(leg.distanceNm));
+    const QString of = QStringLiteral("LEG %1 OF %2").arg(leg.seq).arg(n);
+
+    if (leg.flightId && facts_->flown[i]) {
+        const blocktime::FlownLeg& f = *facts_->flown[i];
+        const blocktime::LegMeasurement& m = f.measured;
+        if (f.plan && f.plan->cruiseAltitudeFt > 0) sub += QStringLiteral(" · FL%1").arg(f.plan->cruiseAltitudeFt / 100);
+        const QString from = text(f.flight.originParking), to = text(f.flight.arrivalParking);
+        if (!from.isEmpty() && !to.isEmpty()) {
+            sub += QStringLiteral(" · %1 → %2").arg(from, to);
+        } else if (!from.isEmpty()) {
+            sub += QStringLiteral(" · from ") + from;
+        } else if (!to.isEmpty()) {
+            sub += QStringLiteral(" · to ") + to;
+        }
+        QString eyebrow = of + QStringLiteral(" · FLOWN");
+        const QDateTime in = QDateTime::fromString(text(f.flight.blockInAt), Qt::ISODate);
+        if (in.isValid()) eyebrow += QStringLiteral(" ") + QLocale::c().toString(in.toLocalTime().date(), "d MMM").toUpper();
+        eyebrow += QStringLiteral(" · ") + text(f.shipLabel).toUpper();
+
+        QVariantList times{kv(QStringLiteral("Block"), hours(m.blockS)),
+                           kv(QStringLiteral("Taxi out / in"),
+                              QStringLiteral("%1 / %2 min").arg(std::llround(m.taxiOutS / 60.0)).arg(std::llround(m.taxiInS / 60.0))),
+                           kv(QStringLiteral("Airborne"), hours(m.airborneS)),
+                           kv(QStringLiteral("Fuel used"), pounds(m.fuelUsedLb))};
+        QVariantList ground;
+        const auto service = [&](const QString& k, const blocktime::ServiceMinutes& s) {
+            QVariantMap e = kv(k, minutesText(s.minutes));
+            e[QStringLiteral("estimated")] = s.estimated;
+            ground << e;
+        };
+        if (!leg.connecting) {
+            service(QStringLiteral("Deboarding (leg %1)").arg(j.legs[(i + n - 1) % n].seq), m.deboardingBefore);
+        }
+        service(QStringLiteral("Catering"), m.catering);
+        service(QStringLiteral("Refuelling"), m.refuelling);
+        if (!leg.connecting) service(QStringLiteral("Boarding"), m.boarding);
+        return {{QStringLiteral("kind"), QStringLiteral("flown")},
+                {QStringLiteral("eyebrow"), eyebrow},
+                {QStringLiteral("title"), title},
+                {QStringLiteral("sub"), sub},
+                {QStringLiteral("logFlightId"), text(f.flight.logFlightId)},
+                {QStringLiteral("times"), times},
+                {QStringLiteral("ground"), ground},
+                {QStringLiteral("money"), moneyGroups(f.flight.income, f.flight.costs, m.passengers, m.cargoLb,
+                                                      f.flight.totalCents, QStringLiteral("Profit"))}};
+    }
+
+    const bool active = j.state == JourneyState::Flying || j.state == JourneyState::Paused;
+    const QString eyebrow = of + (leg.planned                     ? QStringLiteral(" · PLANNED")
+                                  : active && j.nextLeg == i      ? QStringLiteral(" · NEXT")
+                                                                  : QStringLiteral(" · TO FLY"));
+    QVariantMap d{{QStringLiteral("kind"), QStringLiteral("toFly")},
+                  {QStringLiteral("eyebrow"), eyebrow},
+                  {QStringLiteral("title"), title},
+                  {QStringLiteral("sub"), sub},
+                  {QStringLiteral("ground"),
+                   leg.connecting ? QStringLiteral("Connecting stop: catering and refuelling only")
+                                  : QStringLiteral("Full turnaround before it: deboarding, catering, refuelling, boarding")}};
+    QVariantList load, moneyList;
+    QString loadNote, block, moneyNote;
+    if (const auto& t = facts_->toFly[i]) {
+        int passengers = 0;
+        for (const blocktime::CabinLoad& c : t->loads.cabins) {
+            if (c.passengers <= 0) continue;
+            passengers += c.passengers;
+            load << kv(cabinName(c.cabinClass), QStringLiteral("%1 passengers").arg(c.passengers));
+        }
+        if (t->loads.cargoLb > 0) load << kv(QStringLiteral("Cargo"), pounds(t->loads.cargoLb));
+        if (t->carriedFromLeg && *t->carriedFromLeg < n) {
+            const blocktime::JourneyLegView& from = j.legs[*t->carriedFromLeg];
+            loadNote = QStringLiteral("Carried from %1: leg %2's %3")
+                           .arg(text(from.originIcao))
+                           .arg(from.seq)
+                           .arg(t->carriedAsFlown ? QStringLiteral("load as flown") : QStringLiteral("full load"));
+        }
+        block = estimate(t->estimatedBlockHours);
+        if (t->money) {
+            moneyList = moneyGroups(t->money->income, t->money->costs, passengers, t->loads.cargoLb,
+                                    t->money->totalCents,
+                                    t->money->fuelIncluded ? QStringLiteral("Profit") : QStringLiteral("Profit before fuel"));
+            if (!t->money->fuelIncluded) moneyNote = QStringLiteral("Fuel: once SimBrief plans it");
+        } else {
+            moneyNote = QStringLiteral("Add the layout's SimBrief profile to see the money.");
+        }
+    }
+    d[QStringLiteral("load")] = load;
+    d[QStringLiteral("loadNote")] = loadNote;
+    d[QStringLiteral("block")] = block;
+    d[QStringLiteral("money")] = moneyList;
+    d[QStringLiteral("moneyNote")] = moneyNote;
+    return d;
+}
+
+qint64 JourneyPageModel::airplaneId() const { return facts_ ? facts_->journey.airplaneId.value_or(0) : 0; }
+
+namespace {
+
+bool nextLegPlanned(const blocktime::JourneyView& j) { return j.nextLeg && j.legs[*j.nextLeg].planned; }
+
+}  // namespace
+
+bool JourneyPageModel::canEdit() const { return facts_ && facts_->journey.state != JourneyState::Complete; }
+
+bool JourneyPageModel::canDelete() const { return facts_ && !nextLegPlanned(facts_->journey); }
+
+bool JourneyPageModel::canPause() const {
+    return facts_ && facts_->journey.state == JourneyState::Flying && !nextLegPlanned(facts_->journey);
+}
+
+QString JourneyPageModel::mainAction() const {
+    if (!facts_) return {};
+    switch (facts_->journey.state) {
+        case JourneyState::Planned: return QStringLiteral("start");
+        case JourneyState::Flying:
+            return nextLegPlanned(facts_->journey) ? QStringLiteral("yourFlight") : QStringLiteral("continue");
+        case JourneyState::Paused: return QStringLiteral("resume");
+        case JourneyState::Complete: return {};
+    }
+    return {};
+}
+
+QString JourneyPageModel::mainText() const {
+    const QString a = mainAction();
+    if (a == QStringLiteral("start")) return QStringLiteral("Start");
+    if (a == QStringLiteral("continue")) return QStringLiteral("Continue Journey");
+    if (a == QStringLiteral("yourFlight")) return QStringLiteral("Your flight");
+    if (a == QStringLiteral("resume")) return QStringLiteral("Resume");
+    return {};
+}
+
+QVariantList JourneyPageModel::shipChoices() const {
+    QVariantList out;
+    if (!facts_) return out;
+    for (const blocktime::LayoutShip& s : facts_->canFly) {
+        out << QVariantMap{{QStringLiteral("airplaneId"), static_cast<qint64>(s.airplaneId)},
+                           {QStringLiteral("text"), QStringLiteral("%1 at %2").arg(text(s.label), text(s.airportIcao))}};
+    }
+    return out;
+}
+
+QString JourneyPageModel::noShipText() const {
+    if (!facts_ || !facts_->canFly.empty()) return {};
+    const blocktime::JourneyView& j = facts_->journey;
+    const QString layout = text(j.layoutName);
+    if (facts_->layoutShips.empty()) return QStringLiteral("No %1 in the fleet: lease one on Fleet.").arg(layout);
+    QStringList why;
+    for (const blocktime::LayoutShip& s : facts_->layoutShips) {
+        const QString label = text(s.label);
+        if (s.awaitingDelivery) {
+            why << label + QStringLiteral(" is awaiting delivery");
+        } else if (!s.journeyName.empty()) {
+            why << label + QStringLiteral(" is on ") + text(s.journeyName);
+        } else if (s.plannedFlight) {
+            why << label + QStringLiteral(" has a planned flight");
+        } else {
+            why << label + QStringLiteral(" is at ") + text(s.airportIcao);
+        }
+    }
+    const QString can = j.state == JourneyState::Paused && j.nextLeg
+                            ? QStringLiteral("can resume it at %1").arg(text(j.legs[*j.nextLeg].originIcao))
+                            : QStringLiteral("can start it here");
+    return QStringLiteral("No %1 %2: %3.").arg(layout, can, why.join(QStringLiteral(", ")));
+}
+
+QString JourneyPageModel::deleteQuestion() const { return facts_ ? QStringLiteral("Delete %1?").arg(name()) : QString(); }
+
+QString JourneyPageModel::deleteText() const {
+    if (!facts_) return {};
+    const blocktime::JourneyView& j = facts_->journey;
+    const int flown = j.legsFlown();
+    QString out = flown == 0   ? QStringLiteral("Nothing has been flown.")
+                  : flown == 1 ? QStringLiteral("Its 1 flown leg stays in Flights and Money.")
+                               : QStringLiteral("Its %1 flown legs stay in Flights and Money.").arg(flown);
+    if (j.airplaneId) {
+        for (const blocktime::LayoutShip& s : facts_->layoutShips) {
+            if (s.airplaneId == *j.airplaneId) {
+                out += QStringLiteral(" %1 stays parked at %2.").arg(text(s.label), text(s.airportIcao));
+            }
+        }
+    }
+    return out;
+}
+
+void JourneyPageModel::selectLeg(int legIndex) {
+    if (!facts_ || legIndex < 0 || static_cast<std::size_t>(legIndex) >= facts_->journey.legs.size()) return;
+    int row = rowOfLeg(static_cast<std::size_t>(legIndex));
+    if (row < 0) {
+        unfolded_ = true;
+        build();
+        row = rowOfLeg(static_cast<std::size_t>(legIndex));
+    }
+    selectedRow_ = std::max(0, row);
+    emit changed();
+}
+
+void JourneyPageModel::chooseShip() {
+    message_.clear();
+    confirmingDelete_ = false;
+    choosing_ = true;
+    emit changed();
+}
+
+void JourneyPageModel::cancelChoice() {
+    choosing_ = false;
+    emit changed();
+}
+
+bool JourneyPageModel::pickShip(qint64 airplaneId) {
+    if (!facts_) return false;
+    message_.clear();
+    const bool paused = facts_->journey.state == JourneyState::Paused;
+    const auto& act = paused ? actions_.resume : actions_.start;
+    std::string error;
+    if (!act || !act(facts_->journey.id, airplaneId, &error)) {
+        message_ = text(error);
+        emit changed();
+        return false;
+    }
+    choosing_ = false;
+    reload();
+    emit journeyChanged();
+    return true;
+}
+
+bool JourneyPageModel::pause() {
+    if (!facts_) return false;
+    message_.clear();
+    std::string error;
+    if (!actions_.pause || !actions_.pause(facts_->journey.id, &error)) {
+        message_ = text(error);
+        emit changed();
+        return false;
+    }
+    reload();
+    emit journeyChanged();
+    return true;
+}
+
+void JourneyPageModel::askDelete() {
+    message_.clear();
+    choosing_ = false;
+    confirmingDelete_ = true;
+    emit changed();
+}
+
+void JourneyPageModel::cancelDelete() {
+    confirmingDelete_ = false;
+    emit changed();
+}
+
+bool JourneyPageModel::confirmDelete() {
+    if (!facts_) return false;
+    message_.clear();
+    std::string error;
+    if (!actions_.remove || !actions_.remove(facts_->journey.id, &error)) {
+        message_ = text(error);
+        confirmingDelete_ = false;
+        emit changed();
+        return false;
+    }
+    confirmingDelete_ = false;
+    emit changed();
+    emit journeyChanged();
+    emit deleted();
+    return true;
 }

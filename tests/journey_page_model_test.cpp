@@ -19,6 +19,7 @@
 
 #include "geo.h"
 #include "journey_page.h"
+#include "journey_list_model.h"
 #include "journey_page_model.h"
 #include "journey_store.h"
 #include "money.h"
@@ -262,3 +263,296 @@ TEST(JourneyPageModel, OpensOnWholeWhenPlannedOrComplete) {
     EXPECT_EQ(complete->selectedRow(), 2);
 }
 
+
+// Task 4: the selected leg and the actions.
+namespace {
+
+QVariantMap detailOf(JourneyPageModel& m, const QString& row) {
+    m.select(static_cast<int>(rowNames(m).indexOf(row)));
+    return m.detail();
+}
+
+// "k=v" per entry of a {k, v} list, with "*" after an estimated one and "!" after a bold one.
+QStringList pairs(const QVariant& list) {
+    QStringList out;
+    for (const QVariant& v : list.toList()) {
+        const QVariantMap e = v.toMap();
+        out << e["k"].toString() + "=" + e["v"].toString() + (e["estimated"].toBool() ? "*" : "") +
+                   (e["bold"].toBool() ? "!" : "");
+    }
+    return out;
+}
+
+MoneyLine line(const char* category, const char* label, Cents cents) { return MoneyLine{category, label, cents}; }
+
+// A flying 4-leg journey on Ship 4 with leg 1 flown in full: plan FL370, gates, services (catering missing), money.
+JourneyPageFacts flownInFull() {
+    JourneyView j = handMadeJourney("Around the World", kRockies, 1, JourneyState::Flying, 1);
+    j.airplaneId = 4;
+    JourneyPageFacts f = handMadeFacts(j);
+    FlownLeg& fl = *f.flown[0];
+    fl.plan = PlanFacts{12000, 15000, 37000};
+    fl.flight.originParking = "Gate 23";
+    fl.flight.arrivalParking = "Gate N12";
+    fl.flight.blockInAt = "2026-11-26T15:00:00Z";
+    fl.measured.blockS = 3 * 3600 + 26 * 60;
+    fl.measured.taxiOutS = 14 * 60;
+    fl.measured.taxiInS = 9 * 60;
+    fl.measured.airborneS = 3 * 3600 + 3 * 60;
+    fl.measured.fuelUsedLb = 15840;
+    fl.measured.passengers = 160;
+    fl.measured.cargoLb = 7400;
+    fl.measured.deboardingBefore = {17, false};
+    fl.measured.catering = {21, true};
+    fl.measured.refuelling = {24, false};
+    fl.measured.boarding = {26, false};
+    fl.flight.income = {line("first_fares", "First fares", 1000000), line("economy_fares", "Economy fares", 2278000),
+                        line("cargo", "Cargo", 410000)};
+    fl.flight.costs = {line("fuel", "Fuel", -870500), line("pilots", "Pilots", -1000000),
+                       line("lease", "Lease", -314000)};
+    fl.flight.totalCents = 1503500;
+    f.layoutShips = {{4, "Ship 4", "KSLC", "Around the World", false, false}};
+    return f;
+}
+
+}  // namespace
+
+TEST(JourneyPageModel, WholeDetail) {
+    JourneyView j = handMadeJourney("Around the World", kRockies, 2, JourneyState::Flying, 2);
+    j.airplaneId = 4;
+    const auto m = pageOf(handMadeFacts(j));
+    m->select(0);
+    const QVariantMap d = m->detail();
+    EXPECT_EQ(d["kind"].toString(), "whole");
+    EXPECT_EQ(d["progress"].toString(),
+              QString("2 of 4 legs · %1 of %2 nm")
+                  .arg(nmText(j.legs[0].distanceNm + j.legs[1].distanceNm), nmText(j.totalNm())));
+    EXPECT_EQ(d["mapLegs"].toList().size(), 4);
+    EXPECT_EQ(d["where"].toString(), JourneyListModel::whereText(j));
+}
+
+TEST(JourneyPageModel, FlownLegDetail) {
+    JourneyPageFacts f = flownInFull();
+    auto m = pageOf(f);
+    QVariantMap d = detailOf(*m, "leg 1");
+    EXPECT_EQ(d["kind"].toString(), "flown");
+    EXPECT_EQ(d["eyebrow"].toString(), "LEG 1 OF 4 · FLOWN 26 NOV · SHIP 4");
+    EXPECT_EQ(d["title"].toString(), "KDEN City → KSLC City");
+    const QString start = "XLY 1201 · KDEN → KSLC · " + nmText(f.journey.legs[0].distanceNm) + " nm";
+    EXPECT_EQ(d["sub"].toString(), start + " · FL370 · Gate 23 → Gate N12");
+    EXPECT_EQ(d["logFlightId"].toString(), "log-1");
+    EXPECT_EQ(pairs(d["times"]),
+              (QStringList{"Block=3:26", "Taxi out / in=14 / 9 min", "Airborne=3:03", "Fuel used=15,840 lb"}));
+    EXPECT_EQ(pairs(d["ground"]), (QStringList{"Deboarding (leg 4)=17 min", "Catering=21 min*", "Refuelling=24 min",
+                                               "Boarding=26 min"}));
+    EXPECT_EQ(pairs(d["money"]), (QStringList{"Fares (160 passengers)=$32,780", "Cargo 7,400 lb=$4,100",
+                                              "Fuel=−$8,705", "Crew, fees, lease=−$13,140",
+                                              "Profit=$15,035!"}));
+    EXPECT_TRUE(d["money"].toList()[2].toMap()["negative"].toBool());
+
+    f.flown[0]->flight.originParking = "";
+    EXPECT_TRUE(detailOf(*pageOf(f), "leg 1")["sub"].toString().endsWith("· FL370 · to Gate N12"));
+    f.flown[0]->flight.originParking = "Gate 23";
+    f.flown[0]->flight.arrivalParking = "";
+    EXPECT_TRUE(detailOf(*pageOf(f), "leg 1")["sub"].toString().endsWith("· FL370 · from Gate 23"));
+}
+
+// Review Focus 4: nothing extra stored.
+TEST(JourneyPageModel, BareFlownLeg) {
+    JourneyView j = handMadeJourney("Loop", kRockies, 1, JourneyState::Paused, 1);
+    JourneyPageFacts f = handMadeFacts(j);
+    f.flown[0]->flight.totalCents = 0;
+    const auto m = pageOf(f);
+    const QVariantMap d = detailOf(*m, "leg 1");
+    EXPECT_EQ(d["sub"].toString(), "XLY 1201 · KDEN → KSLC · " + nmText(j.legs[0].distanceNm) + " nm");
+    EXPECT_EQ(pairs(d["money"]), (QStringList{"Profit=$0!"}));
+}
+
+TEST(JourneyPageModel, ToFlyDetail) {
+    JourneyPageFacts f = flownInFull();
+    Preview p;
+    p.income = {line("first_fares", "First fares", 1000000), line("economy_fares", "Economy fares", 2000000),
+                line("cargo", "Cargo", 400000)};
+    p.costs = {line("pilots", "Pilots", -1000000)};
+    p.totalCents = 2400000;
+    f.toFly[1]->money = p;
+    const auto m = pageOf(f);
+    const QVariantMap d = detailOf(*m, "leg 2");
+    EXPECT_EQ(d["kind"].toString(), "toFly");
+    EXPECT_EQ(d["eyebrow"].toString(), "LEG 2 OF 4 · NEXT");
+    EXPECT_EQ(d["sub"].toString(), "XLY 1202 · KSLC → KBOI · " + nmText(f.journey.legs[1].distanceNm) + " nm");
+    EXPECT_EQ(pairs(d["load"]), (QStringList{"First=12 passengers", "Economy=148 passengers", "Cargo=7,400 lb"}));
+    EXPECT_EQ(d["loadNote"].toString(), "");
+    EXPECT_EQ(d["block"].toString(), "~3:40");
+    EXPECT_EQ(d["ground"].toString(), "Full turnaround before it: deboarding, catering, refuelling, boarding");
+    EXPECT_EQ(pairs(d["money"]), (QStringList{"Fares (160 passengers)=$30,000", "Cargo 7,400 lb=$4,000",
+                                              "Crew, fees, lease=−$10,000", "Profit before fuel=$24,000!"}));
+    EXPECT_EQ(d["moneyNote"].toString(), "Fuel: once SimBrief plans it");
+    EXPECT_EQ(detailOf(*m, "leg 3")["eyebrow"].toString(), "LEG 3 OF 4 · TO FLY");
+    const QVariantMap none = detailOf(*m, "leg 4");
+    EXPECT_TRUE(none["money"].toList().isEmpty());
+    EXPECT_EQ(none["moneyNote"].toString(), "Add the layout's SimBrief profile to see the money.");
+}
+
+TEST(JourneyPageModel, ConnectingLegDetail) {
+    JourneyView j = handMadeJourney("Loop", kRockies, 1, JourneyState::Flying, 1, {2});
+    j.airplaneId = 4;
+    JourneyPageFacts f = handMadeFacts(j);
+    f.toFly[1]->carriedFromLeg = 0;
+    f.toFly[1]->carriedAsFlown = true;
+    auto m = pageOf(f);
+    QVariantMap d = detailOf(*m, "leg 2");
+    EXPECT_EQ(d["loadNote"].toString(), "Carried from KDEN: leg 1's load as flown");
+    EXPECT_EQ(d["ground"].toString(), "Connecting stop: catering and refuelling only");
+    f.toFly[1]->carriedAsFlown = false;
+    EXPECT_EQ(detailOf(*pageOf(f), "leg 2")["loadNote"].toString(), "Carried from KDEN: leg 1's full load");
+
+    // Flown, a connecting leg shows only catering and refuelling.
+    JourneyView k = handMadeJourney("Loop", kRockies, 2, JourneyState::Flying, 2, {2});
+    k.airplaneId = 4;
+    JourneyPageFacts g = handMadeFacts(k);
+    g.flown[1]->measured.catering = {10, false};
+    g.flown[1]->measured.refuelling = {12, false};
+    EXPECT_EQ(pairs(detailOf(*pageOf(g), "leg 2")["ground"]), (QStringList{"Catering=10 min", "Refuelling=12 min"}));
+}
+
+TEST(JourneyPageModel, ButtonsByState) {
+    const auto planned = pageOf(handMadeFacts(handMadeJourney("Loop", kRockies, 0, JourneyState::Planned)));
+    EXPECT_EQ(planned->mainAction(), "start");
+    EXPECT_EQ(planned->mainText(), "Start");
+    EXPECT_TRUE(planned->canEdit());
+    EXPECT_TRUE(planned->canDelete());
+    EXPECT_FALSE(planned->canPause());
+
+    JourneyView fj = handMadeJourney("Loop", kRockies, 1, JourneyState::Flying, 1);
+    fj.airplaneId = 4;
+    const auto flying = pageOf(handMadeFacts(fj));
+    EXPECT_EQ(flying->mainAction(), "continue");
+    EXPECT_EQ(flying->mainText(), "Continue Journey");
+    EXPECT_EQ(flying->airplaneId(), 4);
+    EXPECT_TRUE(flying->canPause());
+    EXPECT_TRUE(flying->canDelete());
+    EXPECT_TRUE(flying->canEdit());
+
+    const auto paused = pageOf(handMadeFacts(handMadeJourney("Loop", kRockies, 1, JourneyState::Paused, 1)));
+    EXPECT_EQ(paused->mainAction(), "resume");
+    EXPECT_EQ(paused->mainText(), "Resume");
+    EXPECT_FALSE(paused->canPause());
+
+    const auto complete = pageOf(handMadeFacts(handMadeJourney("Loop", kRockies, 4, JourneyState::Complete)));
+    EXPECT_EQ(complete->mainAction(), "");
+    EXPECT_FALSE(complete->canEdit());
+    EXPECT_TRUE(complete->canDelete());
+    EXPECT_FALSE(complete->canPause());
+}
+
+// Review Focus 3.
+TEST(JourneyPageModel, PlannedLegHidesPauseAndDelete) {
+    JourneyView j = handMadeJourney("Loop", kRockies, 1, JourneyState::Flying, 1);
+    j.airplaneId = 4;
+    j.legs[1].planned = true;
+    JourneyPageModel::Actions a;
+    a.pause = [](std::int64_t, std::string* error) {
+        *error = "Cancel the planned flight XLY 1205 first.";
+        return false;
+    };
+    const auto m = pageOf(handMadeFacts(j), a);
+    EXPECT_EQ(m->mainAction(), "yourFlight");
+    EXPECT_EQ(m->mainText(), "Your flight");
+    EXPECT_FALSE(m->canPause());
+    EXPECT_FALSE(m->canDelete());
+    int changes = 0;
+    QObject::connect(m.get(), &JourneyPageModel::journeyChanged, [&] { ++changes; });
+    EXPECT_FALSE(m->pause());
+    EXPECT_EQ(m->message(), "Cancel the planned flight XLY 1205 first.");
+    EXPECT_EQ(changes, 0);
+}
+
+TEST(JourneyPageModel, StartPicksAShip) {
+    auto facts = std::make_shared<JourneyPageFacts>(
+        handMadeFacts(handMadeJourney("Loop", kRockies, 0, JourneyState::Planned)));
+    facts->canFly = {{4, "Ship 4", "KDEN", "", false, false}};
+    std::vector<std::pair<std::int64_t, std::int64_t>> started;
+    JourneyPageModel::Actions a;
+    a.start = [&](std::int64_t journey, std::int64_t ship, std::string*) {
+        started.emplace_back(journey, ship);
+        facts->journey.airplaneId = ship;
+        facts->journey.state = JourneyState::Flying;
+        facts->journey.nextLeg = 0;
+        return true;
+    };
+    JourneyPageModel m([facts](std::int64_t) { return std::optional(*facts); }, a, "XLY");
+    ASSERT_TRUE(m.open(7));
+    int changes = 0;
+    QObject::connect(&m, &JourneyPageModel::journeyChanged, [&] { ++changes; });
+    m.chooseShip();
+    EXPECT_TRUE(m.choosing());
+    ASSERT_EQ(m.shipChoices().size(), 1);
+    EXPECT_EQ(m.shipChoices()[0].toMap()["airplaneId"].toLongLong(), 4);
+    EXPECT_EQ(m.shipChoices()[0].toMap()["text"].toString(), "Ship 4 at KDEN");
+    EXPECT_EQ(m.noShipText(), "");
+    EXPECT_TRUE(m.pickShip(4));
+    EXPECT_EQ(started, (std::vector<std::pair<std::int64_t, std::int64_t>>{{7, 4}}));
+    EXPECT_EQ(changes, 1);
+    EXPECT_FALSE(m.choosing());
+    EXPECT_EQ(m.mainAction(), "continue") << "the page reads the journey again";
+}
+
+// Review Focus 5.
+TEST(JourneyPageModel, NoShipExplained) {
+    JourneyPageFacts f = handMadeFacts(handMadeJourney("Loop", kRockies, 0, JourneyState::Planned));
+    f.layoutShips = {{4, "Ship 4", "KSEA", "", false, false},
+                     {6, "Ship 6", "BIKF", "Demo North Atlantic", false, false},
+                     {7, "Ship 7", "KDEN", "", true, false},
+                     {8, "Ship 8", "KBFI", "", false, true}};
+    auto m = pageOf(f);
+    m->chooseShip();
+    EXPECT_TRUE(m->choosing());
+    EXPECT_TRUE(m->shipChoices().isEmpty());
+    EXPECT_EQ(m->noShipText(), "No 737-800 Premium can start it here: Ship 4 is at KSEA, Ship 6 is on Demo North "
+                               "Atlantic, Ship 7 has a planned flight, Ship 8 is awaiting delivery.");
+
+    JourneyPageFacts p = handMadeFacts(handMadeJourney("Loop", kRockies, 1, JourneyState::Paused, 2));
+    p.layoutShips = {{4, "Ship 4", "KSEA", "", false, false}};
+    m = pageOf(p);
+    m->chooseShip();
+    EXPECT_EQ(m->noShipText(), "No 737-800 Premium can resume it at KBOI: Ship 4 is at KSEA.");
+
+    f.layoutShips.clear();
+    m = pageOf(f);
+    m->chooseShip();
+    EXPECT_EQ(m->noShipText(), "No 737-800 Premium in the fleet: lease one on Fleet.");
+    m->cancelChoice();
+    EXPECT_FALSE(m->choosing());
+}
+
+TEST(JourneyPageModel, DeleteAsksFirst) {
+    JourneyPageFacts f = flownInFull();
+    std::vector<std::int64_t> removed;
+    JourneyPageModel::Actions a;
+    a.remove = [&](std::int64_t journey, std::string*) {
+        removed.push_back(journey);
+        return true;
+    };
+    const auto m = pageOf(f, a);
+    int deleted = 0;
+    QObject::connect(m.get(), &JourneyPageModel::deleted, [&] { ++deleted; });
+    m->askDelete();
+    EXPECT_TRUE(m->confirmingDelete());
+    EXPECT_EQ(m->deleteQuestion(), "Delete Around the World?");
+    EXPECT_EQ(m->deleteText(), "Its 1 flown leg stays in Flights and Money. Ship 4 stays parked at KSLC.");
+    EXPECT_TRUE(m->confirmDelete());
+    EXPECT_EQ(removed, std::vector<std::int64_t>{7});
+    EXPECT_EQ(deleted, 1);
+    EXPECT_FALSE(m->confirmingDelete());
+
+    JourneyView many = handMadeJourney("Loop", kRockies, 3, JourneyState::Paused, 3);
+    const auto p = pageOf(handMadeFacts(many), a);
+    p->askDelete();
+    EXPECT_EQ(p->deleteText(), "Its 3 flown legs stay in Flights and Money.");
+    const auto none = pageOf(handMadeFacts(handMadeJourney("Loop", kRockies, 0, JourneyState::Planned)), a);
+    none->askDelete();
+    EXPECT_EQ(none->deleteText(), "Nothing has been flown.");
+    none->cancelDelete();
+    EXPECT_FALSE(none->confirmingDelete());
+}

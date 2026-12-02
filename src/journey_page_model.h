@@ -38,6 +38,20 @@ class JourneyPageModel : public QObject {
     Q_PROPERTY(bool profitNegative READ profitNegative NOTIFY changed)
     Q_PROPERTY(QVariantList rows READ rows NOTIFY changed)
     Q_PROPERTY(int selectedRow READ selectedRow NOTIFY changed)
+    Q_PROPERTY(QVariantMap detail READ detail NOTIFY changed)
+    Q_PROPERTY(qint64 airplaneId READ airplaneId NOTIFY changed)
+    Q_PROPERTY(bool canEdit READ canEdit NOTIFY changed)
+    Q_PROPERTY(bool canDelete READ canDelete NOTIFY changed)
+    Q_PROPERTY(bool canPause READ canPause NOTIFY changed)
+    Q_PROPERTY(QString mainAction READ mainAction NOTIFY changed)
+    Q_PROPERTY(QString mainText READ mainText NOTIFY changed)
+    Q_PROPERTY(bool choosing READ choosing NOTIFY changed)
+    Q_PROPERTY(QVariantList shipChoices READ shipChoices NOTIFY changed)
+    Q_PROPERTY(QString noShipText READ noShipText NOTIFY changed)
+    Q_PROPERTY(bool confirmingDelete READ confirmingDelete NOTIFY changed)
+    Q_PROPERTY(QString deleteQuestion READ deleteQuestion NOTIFY changed)
+    Q_PROPERTY(QString deleteText READ deleteText NOTIFY changed)
+    Q_PROPERTY(QString message READ message NOTIFY changed)
 
 public:
     using Load = std::function<std::optional<blocktime::JourneyPageFacts>(std::int64_t journeyId)>;
@@ -56,6 +70,17 @@ public:
     Q_INVOKABLE void reload();
     Q_INVOKABLE void select(int row);
     Q_INVOKABLE void unfold();  // shows every leg until the page is opened again
+    Q_INVOKABLE void selectLeg(int legIndex);  // the leg's row (0-based leg), unfolding if it's folded away
+
+    // Start and Resume (D-314): the main button opens a choice of ships; picking one attaches it.
+    Q_INVOKABLE void chooseShip();
+    Q_INVOKABLE void cancelChoice();
+    Q_INVOKABLE bool pickShip(qint64 airplaneId);  // start or resume by state
+    Q_INVOKABLE bool pause();
+    // Delete asks first, in place.
+    Q_INVOKABLE void askDelete();
+    Q_INVOKABLE void cancelDelete();
+    Q_INVOKABLE bool confirmDelete();
 
     qint64 journeyId() const;
     QString name() const;
@@ -73,9 +98,31 @@ public:
     // moneyNegative}.
     QVariantList rows() const { return rows_; }
     int selectedRow() const { return selectedRow_; }
+    // The selected row's panel, by kind:
+    // whole: {kind, mapLegs, progress, where};
+    // flown: {kind, eyebrow, title, sub, logFlightId, times: [{k, v}], ground: [{k, v, estimated}],
+    //         money: [{k, v, negative, bold}]};
+    // toFly: {kind, eyebrow, title, sub, load: [{k, v}], loadNote, block, ground, money, moneyNote}.
+    QVariantMap detail() const;
+
+    qint64 airplaneId() const;  // the ship on the journey, 0 with none
+    bool canEdit() const;
+    bool canDelete() const;
+    bool canPause() const;
+    QString mainAction() const;  // "start", "continue", "yourFlight", "resume" or ""
+    QString mainText() const;
+    bool choosing() const { return choosing_; }
+    QVariantList shipChoices() const;  // [{airplaneId, text: "Ship 4 at KBOS"}]
+    QString noShipText() const;        // why no ship can, when there's none; "" otherwise
+    bool confirmingDelete() const { return confirmingDelete_; }
+    QString deleteQuestion() const;
+    QString deleteText() const;
+    QString message() const { return message_; }
 
 signals:
     void changed();
+    void journeyChanged();  // an action wrote: the app refreshes the list and Fleet
+    void deleted();
 
 private:
     void build();
@@ -89,4 +136,6 @@ private:
     QVariantList rows_;
     int selectedRow_ = 0;
     bool unfolded_ = false;
+    bool choosing_ = false, confirmingDelete_ = false;
+    QString message_;
 };
