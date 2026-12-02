@@ -9,6 +9,8 @@ code: 737-800 BBJ2
 family: "737"
 role: executive           # VIP airliner or charter, never belly cargo (D-089)
 turnaround_min: 35
+max_range_nm: 5500       # range fully loaded: New Journey warns past it (D-307)
+ground_min: { catering: 5, refuelling: 5, boarding: 10, deboarding: 8 }   # GSX fallbacks for journey legs (D-308)
 cruise_speed_kt: 450      # estimate
 lease_per_block_hour: 600   # charged on each flight's block time (D-284)
 sim_folder: PMDG 737-800BBJ2

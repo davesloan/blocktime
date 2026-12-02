@@ -18,9 +18,16 @@
 
 namespace blocktime {
 
+// GSX fallback minutes for a journey leg whose service wasn't recorded on any leg (D-308).
+struct GroundMinutes {
+    int catering = 0, refuelling = 0, boarding = 0, deboarding = 0;
+};
+
 struct CatalogType {
     std::string code, family, role;  // family "737" | "777"; role "airliner" | "executive" | "freighter"
     int turnaroundMin, cruiseSpeedKt;
+    int maxRangeNm = 0;        // range fully loaded: New Journey warns past it (D-307)
+    GroundMinutes groundMin;   // (D-308)
     Cents hourlyLeaseCents;  // the lease per block hour, copied onto an airplane when it's leased (D-284)
     std::string simFolder;  // the sim's aircraft.cfg folder for this type, "PMDG 737-800BBJ2" (D-112)
     double wingspanM = 0;   // for the arrival gate's size (D-147)

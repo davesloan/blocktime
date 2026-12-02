@@ -41,6 +41,17 @@ bool readType(YamlReader& r, const YAML::Node& node, CatalogType& t) {
     if (!positive(r, node, "turnaround_min", t.turnaroundMin) || !positive(r, node, "cruise_speed_kt", t.cruiseSpeedKt)) {
         return false;
     }
+    if (!positive(r, node, "max_range_nm", t.maxRangeNm)) return false;
+    const YAML::Node ground = node["ground_min"];
+    if (!ground.IsMap()) {
+        return r.fail(node, "needs ground_min, a map like { catering: 5, refuelling: 5, boarding: 10, deboarding: 8 }");
+    }
+    if (!positive(r, ground, "catering", t.groundMin.catering) ||
+        !positive(r, ground, "refuelling", t.groundMin.refuelling) ||
+        !positive(r, ground, "boarding", t.groundMin.boarding) ||
+        !positive(r, ground, "deboarding", t.groundMin.deboarding)) {
+        return false;
+    }
     std::int64_t lease = 0;
     if (!r.integer(node, "lease_per_block_hour", lease)) return false;
     if (lease <= 0 || lease % 5 != 0) {

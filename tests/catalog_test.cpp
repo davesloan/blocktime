@@ -20,6 +20,8 @@ const std::string kFreighter = R"(code: 777F
 family: "777"
 role: freighter
 turnaround_min: 60
+max_range_nm: 4900
+ground_min: { catering: 5, refuelling: 8, boarding: 20, deboarding: 10 }
 cruise_speed_kt: 490
 lease_per_block_hour: 5195
 sim_folder: PMDG 777F
@@ -36,6 +38,8 @@ const std::string k738 = R"(code: 737-800
 family: "737"
 role: airliner
 turnaround_min: 35
+max_range_nm: 2900
+ground_min: { catering: 5, refuelling: 5, boarding: 10, deboarding: 8 }
 cruise_speed_kt: 450
 lease_per_block_hour: 940
 sim_folder: PMDG 737-800
@@ -211,4 +215,47 @@ TEST(AircraftFiles, No737600) {  // D-304
     const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
     EXPECT_EQ(catalog.type("737-600"), nullptr);
     for (const CatalogAirframe& a : catalog.airframes) EXPECT_NE(a.typeCode, "737-600") << a.name;
+}
+
+// D-307, D-308: the range fully loaded (a warning in New Journey) and the GSX fallback minutes (journey gaps).
+TEST(Catalog, ReadsRangeAndGroundMinutes) {
+    std::string error;
+    const auto catalog = parseAircraftFile(k738, "test.yaml", &error);
+    ASSERT_TRUE(catalog.has_value()) << error;
+    const CatalogType& t = catalog->types.at(0);
+    EXPECT_EQ(t.maxRangeNm, 2900);
+    EXPECT_EQ(t.groundMin.catering, 5);
+    EXPECT_EQ(t.groundMin.refuelling, 5);
+    EXPECT_EQ(t.groundMin.boarding, 10);
+    EXPECT_EQ(t.groundMin.deboarding, 8);
+}
+
+TEST(Catalog, RangeAndGroundMinutesRequired) {
+    EXPECT_NE(parseError(replaced(k738, "max_range_nm: 2900\n", "")).find("max_range_nm"), std::string::npos);
+    EXPECT_NE(parseError(replaced(k738, "ground_min: { catering: 5, refuelling: 5, boarding: 10, deboarding: 8 }\n", ""))
+                  .find("ground_min"),
+              std::string::npos);
+    EXPECT_NE(parseError(replaced(k738, "boarding: 10, ", "")).find("boarding"), std::string::npos);
+    EXPECT_NE(parseError(replaced(k738, "max_range_nm: 2900", "max_range_nm: 0")).find("max_range_nm"),
+              std::string::npos);
+    EXPECT_NE(parseError(replaced(k738, "catering: 5", "catering: 0")).find("catering"), std::string::npos);
+    EXPECT_NE(parseError(replaced(k738, "max_range_nm: 2900", "max_range_nm: 0")).find("test.yaml line"),
+              std::string::npos);
+}
+
+TEST(Catalog, ShippedRangesAndGroundMinutes) {
+    const Catalog catalog = loadCatalogDir(BLOCKTIME_SOURCE_DIR "/data/aircraft", nullptr);
+    const std::map<std::string, int> ranges{{"737-800", 2900},   {"737-800 BCF", 2900}, {"737-800 BBJ2", 5500},
+                                            {"777-200ER", 7000}, {"777-300ER", 7350},   {"777F", 4900}};
+    ASSERT_EQ(catalog.types.size(), ranges.size());
+    for (const auto& [code, range] : ranges) {
+        const CatalogType* t = catalog.type(code);
+        ASSERT_NE(t, nullptr) << code;
+        EXPECT_EQ(t->maxRangeNm, range) << code;
+        const bool b737 = t->family == "737";
+        EXPECT_EQ(t->groundMin.catering, 5) << code;
+        EXPECT_EQ(t->groundMin.refuelling, b737 ? 5 : 8) << code;
+        EXPECT_EQ(t->groundMin.boarding, b737 ? 10 : 20) << code;
+        EXPECT_EQ(t->groundMin.deboarding, b737 ? 8 : 10) << code;
+    }
 }

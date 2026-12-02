@@ -9,6 +9,8 @@ code: 777-200ER
 family: "777"
 role: airliner
 turnaround_min: 60
+max_range_nm: 7000       # range fully loaded: New Journey warns past it (D-307)
+ground_min: { catering: 5, refuelling: 8, boarding: 20, deboarding: 10 }   # GSX fallbacks for journey legs (D-308)
 cruise_speed_kt: 490      # estimate
 lease_per_block_hour: 3270   # charged on each flight's block time (D-284)
 sim_folder: PMDG 777-200ER
