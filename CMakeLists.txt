@@ -343,6 +343,9 @@ set(BLOCKTIME_QML_FILES
   qml/HoldBar.qml
   qml/JourneysPage.qml
   qml/JourneyCard.qml
+  qml/JourneyLegList.qml
+  qml/JourneyLegPanel.qml
+  qml/JourneyPage.qml
   qml/LegBar.qml
   qml/LoopMap.qml
   qml/NewJourneyPage.qml

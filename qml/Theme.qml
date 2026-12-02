@@ -286,6 +286,18 @@ QtObject {
     readonly property int fontSizeJourneyName: 17
     readonly property int fontSizePill: 11
     readonly property real pillLetterSpacing: 0.7
+    // A journey's page (milestone 19c, mockup m19 v4 screen 2)
+    readonly property int journeyLegListWidth: 330      // the leg list on the left
+    readonly property int journeyLegRowHeight: 52       // a leg's row: route over its sub line
+    readonly property int journeyHeadingRowHeight: 30   // the whole-journey, fold and chain rows
+    readonly property int journeyRowEdgeWidth: 3        // the next or selected leg's left edge
+    readonly property int journeyChainLineWidth: 2      // the amber line down a connecting chain
+    readonly property int journeyChainIndent: 12        // a chain's legs, right of that line
+    readonly property int journeyPanelMapHeight: 240    // a flown leg's track
+    readonly property int journeyPanelKeyWidth: 170     // the key column of the panel's lists
+    readonly property int journeyMoneyColumnWidth: 420  // the panel's money column, on the right
+    readonly property int journeyTagPadding: 4          // CONN and ESTIMATED tags
+    readonly property color journeyChain: warn          // a connecting chain's heading and line
     // New Journey (mockup m19 v4 screen 3)
     readonly property int journeyNameWidth: 240
     readonly property int journeyLayoutWidth: 220

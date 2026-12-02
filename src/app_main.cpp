@@ -15,6 +15,8 @@
 //   --fly <ship>         open the dispatch form for that ship (its number) at startup, as Fleet's Fly does
 //   --new-journey        open Journeys on New Journey at startup; with --demo it's filled in part-way (the mockup's
 //                       draft), to look at with --grab
+//   --journey <name>     open Journeys on that journey's page at startup (its name, ignoring case), with --leg <n> to
+//                       select leg n instead of where the page opens (D-314); to look at with --grab
 //   --replay <flight>   play a settled flight (its log id, or "last") in a read-only window (D-175), with
 //                       --speed <n>, --at <phase | block_out | block_in | H:MM> and --grab <png>
 
@@ -60,6 +62,7 @@
 #include "airline_db.h"
 #include "demo_journeys.h"
 #include "journey_list_model.h"
+#include "journey_page_model.h"
 #include "new_journey_model.h"
 #include "ledger_model.h"
 #include "dispatch_model.h"
@@ -431,6 +434,8 @@ int main(int argc, char* argv[]) {
     int startPage = 0;  // --page <n>: the page shown first (0 Your Flight, 1 Flights, 2 Fleet, 3 Journeys, 4 Money)
     int flyShip = 0;  // --fly <ship number>: opens the dispatch form at startup, as Fleet's Fly does
     bool newJourneyAtStart = false;  // --new-journey: Journeys opens on New Journey
+    QString journeyAtStart;          // --journey <name>: Journeys opens on that journey's page
+    int legAtStart = 0;              // --leg <n>: with --journey, leg n selected
     blocktime::RecorderOptions recorderOptions;  // --probe (D-116)
     ReplayOptions replay;                        // --replay (D-175)
     for (qsizetype i = 1; i < args.size(); ++i) {
@@ -451,6 +456,11 @@ int main(int argc, char* argv[]) {
         } else if (args[i] == "--new-journey") {
             newJourneyAtStart = true;
             startPage = 3;
+        } else if (args[i] == "--journey" && i + 1 < args.size()) {
+            journeyAtStart = args[++i];
+            startPage = 3;
+        } else if (args[i] == "--leg" && i + 1 < args.size()) {
+            legAtStart = args[++i].toInt();
         } else if (args[i] == "--probe") {
             recorderOptions.probe = true;
         } else if (args[i] == "--replay" && i + 1 < args.size()) {
@@ -673,6 +683,41 @@ int main(int argc, char* argv[]) {
         blocktime::loadRates(blocktime::defaultRatesFile(), nullptr).value_or(blocktime::Rates{});
     InFlightModel inflight(bridge, demo ? static_cast<FlightSource&>(*demoPlanned) : plannedFlight,
                            static_cast<int>(liveRates.vipFlightAttendantsTimes));
+    // A journey's page (D-314): read through the session, its actions through the journey store. An action that wrote
+    // refreshes Journeys and Fleet, as a save does.
+    const std::string airlineCode = airlineIcao.toStdString();
+    JourneyPageModel journeyPage(
+        [&airline, &liveRates](std::int64_t id) { return airline.journeyPage(id, liveRates); },
+        JourneyPageModel::Actions{
+            [&planningDb](std::int64_t journey, std::int64_t ship, std::string* error) {
+                return blocktime::startJourney(planningDb, journey, ship, error);
+            },
+            [&planningDb](std::int64_t journey, std::int64_t ship, std::string* error) {
+                return blocktime::resumeJourney(planningDb, journey, ship, error);
+            },
+            [&planningDb, &airlineCode](std::int64_t journey, std::string* error) {
+                return blocktime::pauseJourney(planningDb, journey, error, airlineCode);
+            },
+            [&planningDb, &airlineCode](std::int64_t journey, std::string* error) {
+                return blocktime::deleteJourney(planningDb, journey, error, airlineCode);
+            }},
+        airlineIcao);
+    QObject::connect(&journeyPage, &JourneyPageModel::journeyChanged, [&] {
+        resetJourneys(journeys);
+        fleet.reset(fleetState());
+    });
+    // A leg settled, planned or cancelled changes the page too.
+    QObject::connect(&plannedFlight, &YourFlightModel::settled, &journeyPage, &JourneyPageModel::reload);
+    QObject::connect(&newJourney, &NewJourneyModel::saved, &journeyPage, &JourneyPageModel::reload);
+    bool journeyOpenAtStart = false;
+    if (!journeyAtStart.isEmpty()) {
+        for (const blocktime::JourneyView& j : airline.journeys()) {
+            if (QString::fromStdString(j.name).compare(journeyAtStart, Qt::CaseInsensitive) != 0) continue;
+            journeyOpenAtStart = journeyPage.open(j.id);
+            if (journeyOpenAtStart && legAtStart > 0) journeyPage.selectLeg(legAtStart - 1);
+        }
+        if (!journeyOpenAtStart) std::cerr << "--journey: no journey named " << journeyAtStart.toStdString() << std::endl;
+    }
     QObject::connect(&reviews, &ReviewWriter::reviewChanged, &flights, &FlightListModel::refreshDebrief);
     // A flight settled: the airplane moved, money was posted and Flights has a new row (D-113).
     QObject::connect(&plannedFlight, &YourFlightModel::settled, [&](const QString& logFlightId) {
@@ -742,6 +787,8 @@ int main(int argc, char* argv[]) {
                             {"journeys", QVariant::fromValue(&journeys)},
                             {"newJourney", QVariant::fromValue(&newJourney)},
                             {"newJourneyOpen", newJourneyAtStart},
+                            {"journey", QVariant::fromValue(&journeyPage)},
+                            {"journeyOpen", journeyOpenAtStart},
                             {"dispatch", QVariant::fromValue(&dispatch)},
                             {"plannedFlight", QVariant::fromValue(&plannedFlight)},
                             {"dashboard", QVariant::fromValue(header)},

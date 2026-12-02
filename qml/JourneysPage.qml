@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Journeys (D-307, mockup m19 v4 screens 1 and 3): New Journey, then a card per journey, flying first; New Journey
-// opens its form in place of the list. Start, Resume, Pause, Delete and Edit legs come with a journey's page in 19c
-// (D-311).
+// Journeys (D-307, mockup m19 v4 screens 1 to 3): New Journey, then a card per journey, flying first. A card opens the
+// journey's page (19c, D-314); New Journey and Edit legs open the form in place of the list or the page, and come back
+// to where they were opened from.
 
 pragma ComponentBehavior: Bound
 
@@ -17,16 +17,32 @@ Item {
 
     required property JourneyListModel journeys
     required property NewJourneyModel newJourney
+    required property JourneyPageModel journey
+    required property FlightListModel flights
+    required property string mapTileUrl
+    required property string mapCacheDir
+    required property string mapUserAgent
     property bool formOpen: false  // New Journey (or Edit legs) instead of the list; --new-journey opens it
+    property bool journeyOpen: false  // a journey's page instead of the list; --journey opens it
 
     signal newJourneyRequested()
+    signal continueJourneyRequested(int airplaneId)
+    signal yourFlightRequested()
+    signal openFlightRequested(string logFlightId)
+
+    // Back on Journeys: the page reads its journey again (a leg may have been planned or flown meanwhile).
+    onVisibleChanged: if (page.visible && page.journeyOpen) page.journey.reload()
+
+    function openJourney(journeyId) {
+        if (page.journey.open(journeyId)) page.journeyOpen = true;
+    }
 
     onNewJourneyRequested: {
         page.newJourney.clear();
         page.formOpen = true;
     }
 
-    // Edit legs (D-312): the button comes with a journey's page in 19c.
+    // Edit legs (D-312), from a journey's page.
     function editLegs(journeyId) {
         if (page.newJourney.edit(journeyId)) page.formOpen = true;
     }
@@ -35,6 +51,27 @@ Item {
         target: page.newJourney
 
         function onSaved() { page.formOpen = false; }
+    }
+
+    Connections {
+        target: page.journey
+
+        function onDeleted() { page.journeyOpen = false; }
+    }
+
+    JourneyPage {
+        anchors.fill: parent
+        visible: page.journeyOpen && !page.formOpen
+        model: page.journey
+        flights: page.flights
+        mapTileUrl: page.mapTileUrl
+        mapCacheDir: page.mapCacheDir
+        mapUserAgent: page.mapUserAgent
+        onBack: page.journeyOpen = false
+        onEditLegs: journeyId => page.editLegs(journeyId)
+        onContinueJourney: airplaneId => page.continueJourneyRequested(airplaneId)
+        onYourFlight: page.yourFlightRequested()
+        onOpenFlight: logFlightId => page.openFlightRequested(logFlightId)
     }
 
     NewJourneyPage {
@@ -46,7 +83,7 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        visible: !page.formOpen
+        visible: !page.formOpen && !page.journeyOpen
         anchors.margins: Theme.pagePadding
         spacing: Theme.gap14
 
@@ -89,6 +126,7 @@ Item {
 
             delegate: JourneyCard {
                 width: ListView.view.width
+                onClicked: journeyId => page.openJourney(journeyId)
             }
         }
     }

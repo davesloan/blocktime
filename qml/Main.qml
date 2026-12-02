@@ -21,6 +21,8 @@ ApplicationWindow {
     required property JourneyListModel journeys
     required property NewJourneyModel newJourney
     property bool newJourneyOpen: false  // --new-journey: Journeys opens on its form
+    required property JourneyPageModel journey
+    property bool journeyOpen: false  // --journey: Journeys opens on that journey's page
     required property DispatchModel dispatch
     required property YourFlightModel plannedFlight
     required property DashboardHeader dashboard
@@ -161,6 +163,8 @@ ApplicationWindow {
                 }
 
                 FlightsPage {
+                    id: flightsPage
+
                     recorder: window.recorder
                     flights: window.flights
                     reviews: window.reviews
@@ -187,7 +191,22 @@ ApplicationWindow {
                 JourneysPage {
                     journeys: window.journeys
                     newJourney: window.newJourney
+                    journey: window.journey
+                    flights: window.flights
+                    mapTileUrl: window.mapTileUrl
+                    mapCacheDir: window.mapCacheDir
+                    mapUserAgent: window.mapUserAgent
                     formOpen: window.newJourneyOpen
+                    journeyOpen: window.journeyOpen
+                    // Continue Journey (D-307), as Fleet's: the form with the journey's next leg.
+                    onContinueJourneyRequested: airplaneId => {
+                        if (window.dispatch.openForJourneyLeg(airplaneId)) sidebar.currentIndex = 0;
+                    }
+                    onYourFlightRequested: sidebar.currentIndex = 0
+                    onOpenFlightRequested: logFlightId => {
+                        sidebar.currentIndex = 1;
+                        flightsPage.select(logFlightId);
+                    }
                 }
 
                 MoneyPage {

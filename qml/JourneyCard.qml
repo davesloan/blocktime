@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // One journey on the Journeys list (D-307, mockup m19 v4 screen 1): the name, the start badge and the layout, the leg
-// bar, the progress and where it stands; on the right the loop's mini map with the status pill under it. Not
-// clickable until the journey's page (19c, D-311).
+// bar, the progress and where it stands; on the right the loop's mini map with the status pill under it. A click opens
+// the journey's page (19c, D-314).
 
 pragma ComponentBehavior: Bound
 
@@ -16,6 +16,7 @@ Rectangle {
     id: card
 
     // JourneyListModel's roles
+    required property var journeyId
     required property string name
     required property string startIcao
     required property string startCity
@@ -38,11 +39,23 @@ Rectangle {
                                        : Theme.surfaceRaised
     readonly property color legColour: card.journeyState === "complete" ? Theme.rotation : Theme.journey
 
+    signal clicked(int journeyId)
+
     implicitHeight: Math.max(body.implicitHeight, side.implicitHeight) + 2 * Theme.gap14
-    color: Theme.surface
+    color: cardHover.hovered ? Theme.surfaceHover : Theme.surface
     radius: Theme.radius
     border.color: Theme.border
     border.width: Theme.borderWidth
+
+    HoverHandler {
+        id: cardHover
+
+        cursorShape: Qt.PointingHandCursor
+    }
+
+    TapHandler {
+        onTapped: card.clicked(card.journeyId)
+    }
 
     // The state's bar down the left edge (none while planned).
     Rectangle {

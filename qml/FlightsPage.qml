@@ -27,6 +27,12 @@ Item {
     property var track
     property var runs: []
 
+    // Open in Flights from a journey's page (D-314): that flight selected.
+    function select(logFlightId) {
+        const row = page.flights.rowOf(logFlightId);
+        if (row >= 0) list.currentIndex = row;
+    }
+
     function showCurrent() {
         page.summary = list.currentIndex >= 0 ? page.flights.summary(list.currentIndex) : ({})
         page.track = list.currentIndex >= 0 ? page.flights.track(list.currentIndex) : undefined

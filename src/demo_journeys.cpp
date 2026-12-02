@@ -153,7 +153,9 @@ bool seedDemoJourneys(db::Database& db, std::string* error) {
                            " WHERE a.returned_on IS NULL AND a.awaiting_delivery = 0"
                            " AND NOT EXISTS (SELECT 1 FROM journey x WHERE x.airplane_id = a.airplane_id)"
                            " AND NOT EXISTS (SELECT 1 FROM planned_flight pf WHERE pf.airplane_id = a.airplane_id)"
-                           " ORDER BY a.airplane_id LIMIT 1");
+                           // A ship whose layout has a SimBrief profile first, so its legs have money (D-314).
+                           " ORDER BY EXISTS (SELECT 1 FROM simbrief_profile sp WHERE sp.layout_id = a.layout_id) DESC,"
+                           " a.airplane_id LIMIT 1");
     if (!ship.next()) return fail("no delivered ship without a journey or a planned flight");
     const std::int64_t airplaneId = ship.integer(0);
     const std::string layout = ship.text(1), at = ship.text(2);
