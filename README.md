@@ -249,6 +249,9 @@ Fleet in the sidebar, so `--page 3` is now Journeys and Money is `--page 4`.
   picture of the form.
 - `--new-journey` opens Journeys on New Journey at startup. With `--demo` the form is filled in part-way (five legs from
   KBOS, the loop not closed yet), so `BlockTime.exe --demo --new-journey --grab %TEMP%\nj.png` is a picture of it.
+- `--journey <name>` opens Journeys on that journey's page at startup (its name, ignoring case), on its next leg or the
+  whole journey; `--leg <n>` selects leg n instead. With `--demo`,
+  `BlockTime.exe --demo --journey "Demo North Atlantic" --leg 2 --grab %TEMP%\jp.png` is a picture of a flown leg.
 - `--dev` is developer mode (D-211): Your Flight also shows the old flight tiles (raw sim values) and the event feed under
   the panels. Without it they're hidden. It works with `--demo` and `--replay` too.
 - `--demo` shows made-up live values and a made-up departure in Flight progress, and records nothing, to look at the

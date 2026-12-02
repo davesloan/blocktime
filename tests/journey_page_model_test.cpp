@@ -590,3 +590,58 @@ TEST(DashboardHeader, JourneyText) {
     DashboardHeader h(b, f, "XLY", "Soxxly Airlines");
     EXPECT_EQ(h.journeyText(), "Around the World · leg 14 of 32");
 }
+
+// Review fixes (D-315).
+TEST(JourneyPageModel, OpenClearsTheLastJourneysQuestion) {
+    JourneyPageFacts a = handMadeFacts(handMadeJourney("Loop", kRockies, 0, JourneyState::Planned));
+    JourneyPageFacts b = a;
+    b.journey.id = 8;
+    b.journey.name = "Other";
+    JourneyPageModel::Actions actions;
+    actions.pause = [](std::int64_t, std::string* error) {
+        *error = "No.";
+        return false;
+    };
+    JourneyPageModel m([&](std::int64_t id) { return id == 7 ? std::optional(a) : std::optional(b); }, actions, "XLY");
+    ASSERT_TRUE(m.open(7));
+    m.askDelete();
+    ASSERT_TRUE(m.confirmingDelete());
+    ASSERT_TRUE(m.open(8));
+    EXPECT_FALSE(m.confirmingDelete());
+    m.chooseShip();
+    m.pause();
+    ASSERT_EQ(m.message(), "No.");
+    ASSERT_TRUE(m.open(7));
+    EXPECT_FALSE(m.choosing());
+    EXPECT_EQ(m.message(), "");
+}
+
+TEST(JourneyPageModel, HeadingsFromTheLoad) {
+    JourneyView j = handMadeJourney("Loop", kRockies, 1, JourneyState::Flying, 1, {2});
+    j.airplaneId = 4;
+    JourneyPageFacts f = handMadeFacts(j);
+    f.toFly[1]->carriedFromLeg = 0;
+    f.toFly[1]->carriedAsFlown = true;
+    auto m = pageOf(f);
+    QVariantMap d = detailOf(*m, "leg 2");
+    EXPECT_EQ(d["loadHeading"].toString(), "Load, carried");
+    EXPECT_EQ(d["moneyHeading"].toString(), "Money at this load");
+    d = detailOf(*m, "leg 3");
+    EXPECT_EQ(d["loadHeading"].toString(), "Load, always full");
+    EXPECT_EQ(d["moneyHeading"].toString(), "Money at full load");
+
+    JourneyPageFacts p = handMadeFacts(handMadeJourney("Loop", kRockies, 1, JourneyState::Paused, 1));
+    p.canFly = {{4, "Ship 4", "KSLC", "", false, false}};
+    m = pageOf(p);
+    m->chooseShip();
+    EXPECT_EQ(m->choiceText(), "Resume with:");
+    JourneyPageFacts s = handMadeFacts(handMadeJourney("Loop", kRockies, 0, JourneyState::Planned));
+    s.canFly = {{4, "Ship 4", "KDEN", "", false, false}};
+    m = pageOf(s);
+    m->chooseShip();
+    EXPECT_EQ(m->choiceText(), "Start with:");
+    s.canFly.clear();
+    m = pageOf(s);
+    m->chooseShip();
+    EXPECT_EQ(m->choiceText(), m->noShipText());
+}

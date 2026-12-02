@@ -63,6 +63,8 @@ bool JourneyPageModel::open(qint64 journeyId) {
     if (!facts) return false;
     facts_ = std::move(facts);
     unfolded_ = false;
+    choosing_ = confirmingDelete_ = false;  // the last journey's open question isn't this one's
+    message_.clear();
     build();
     const auto& j = facts_->journey;
     const bool onNext = j.nextLeg && (j.state == JourneyState::Flying || j.state == JourneyState::Paused);
@@ -84,6 +86,7 @@ void JourneyPageModel::reload() {
         return;
     }
     facts_ = std::move(facts);
+    choosing_ = confirmingDelete_ = false;
     build();
     selectedRow_ = 0;
     if (!whole && leg && *leg < facts_->journey.legs.size()) selectedRow_ = std::max(0, rowOfLeg(*leg));
@@ -426,6 +429,7 @@ QVariantMap JourneyPageModel::detail() const {
                                   : QStringLiteral("Full turnaround before it: deboarding, catering, refuelling, boarding")}};
     QVariantList load, moneyList;
     QString loadNote, block, moneyNote;
+    bool carried = false;
     if (const auto& t = facts_->toFly[i]) {
         int passengers = 0;
         for (const blocktime::CabinLoad& c : t->loads.cabins) {
@@ -436,6 +440,7 @@ QVariantMap JourneyPageModel::detail() const {
         if (t->loads.cargoLb > 0) load << kv(QStringLiteral("Cargo"), pounds(t->loads.cargoLb));
         if (t->carriedFromLeg && *t->carriedFromLeg < n) {
             const blocktime::JourneyLegView& from = j.legs[*t->carriedFromLeg];
+            carried = t->carriedAsFlown;
             loadNote = QStringLiteral("Carried from %1: leg %2's %3")
                            .arg(text(from.originIcao))
                            .arg(from.seq)
@@ -451,6 +456,8 @@ QVariantMap JourneyPageModel::detail() const {
             moneyNote = QStringLiteral("Add the layout's SimBrief profile to see the money.");
         }
     }
+    d[QStringLiteral("loadHeading")] = carried ? QStringLiteral("Load, carried") : QStringLiteral("Load, always full");
+    d[QStringLiteral("moneyHeading")] = carried ? QStringLiteral("Money at this load") : QStringLiteral("Money at full load");
     d[QStringLiteral("load")] = load;
     d[QStringLiteral("loadNote")] = loadNote;
     d[QStringLiteral("block")] = block;
@@ -528,6 +535,12 @@ QString JourneyPageModel::noShipText() const {
                             ? QStringLiteral("can resume it at %1").arg(text(j.legs[*j.nextLeg].originIcao))
                             : QStringLiteral("can start it here");
     return QStringLiteral("No %1 %2: %3.").arg(layout, can, why.join(QStringLiteral(", ")));
+}
+
+QString JourneyPageModel::choiceText() const {
+    if (!facts_) return {};
+    if (facts_->canFly.empty()) return noShipText();
+    return facts_->journey.state == JourneyState::Paused ? QStringLiteral("Resume with:") : QStringLiteral("Start with:");
 }
 
 QString JourneyPageModel::deleteQuestion() const { return facts_ ? QStringLiteral("Delete %1?").arg(name()) : QString(); }

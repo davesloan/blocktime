@@ -5338,3 +5338,28 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: the smallest page that does everything `docs/journeys.md` puts on it, with every text testable in C++.
 - Alternatives considered: Start opening the dispatch form at once; Edit legs on a complete journey (appending legs);
   a modal dialog for Delete; folding by a fixed count from leg 1 (breaks for a journey started mid-loop).
+
+## D-315 — Claude's calls while building milestone 19c
+- Date: 2026-12-02
+- Status: Proposed
+- Decided by: Claude
+- Area: app, tests
+- Decision:
+  - **No new struct for Live's journey line:** `PlannedFlightView` already had `journeyName`, `legNumber` and
+    `legCount` for a planned leg (19a); `flownFlightView` fills the same fields for a settled one.
+  - **A connecting leg's preview** before the leg right before it is flown looks further back up its chain for the
+    load as flown, then takes a full load (`journeyLegLoads(..., fullIfUnflown = true)`); Continue Journey still
+    refuses until the previous leg is flown.
+  - **`AirlineSession::journeyPage(id, rates)`** takes the rates from the app (the session doesn't hold them).
+  - **The buttons** sit on a row under the tiles (the mockup has them beside), so the ship choice and the delete
+    question fit in their place.
+  - **Clicking the fold row unfolds;** a chain heading isn't selectable.
+  - **A flown leg's date** is its block in, in local time (D-264).
+  - **The page re-reads its journey** after a settle, after New Journey or Edit legs saves, and when Journeys is shown;
+    not on every change of the planned flight, which fires often.
+  - **`--demo` picks a ship whose layout has a SimBrief profile** first, so its legs have money.
+  - **The journey page's model tests** are in `tests/journey_page_model_test.cpp`: `qt_models_test.cpp` reached MSVC's
+    object-file section limit (C1128).
+  - **Both test programs link `tests/no_crash_dialogs.cpp`** (Dave asked): a failed assert in a debug test prints to
+    stderr and fails, instead of the debug runtime's Abort / Retry / Ignore dialog blocking ctest.
+- Why: small calls needed to build the plan; each is cheap to change.

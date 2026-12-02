@@ -201,8 +201,7 @@ Item {
             // The ship choice (Start, Resume): one button per ship that can, or why none can.
             Text {
                 visible: page.model.choosing
-                text: page.model.noShipText !== "" ? page.model.noShipText
-                    : (page.journeyState === "paused" ? "Resume with:" : "Start with:")
+                text: page.model.choiceText
                 color: page.model.noShipText !== "" ? Theme.warn : Theme.textSecondary
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSizeBody

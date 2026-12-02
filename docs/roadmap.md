@@ -310,7 +310,9 @@ its own plan in `docs/plans/` first.
    - **19b — The Journeys list, New Journey and Edit legs** (plan
      `docs/plans/2026-12-02-milestone-19b-journeys-list-and-new-journey.md`, D-311, D-312). **Done** (0.27.0,
      2026-12-02, D-313). Edit legs is built in the core and the form; its button comes with 19c's page.
-   - **19c — A journey's page** (plan `docs/plans/2026-12-02-milestone-19c-journey-page.md`, D-314).
+   - **19c — A journey's page** (plan `docs/plans/2026-12-02-milestone-19c-journey-page.md`, D-314). **Done**
+     (0.28.0, 2026-12-02, D-315): the page from a card, its buttons, the leg list and panel, and the journey line in
+     Live's header. Milestone 19 is built; its first real journey flight is still to fly.
 10. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
    settings screen and the MCP server for Claude (D-186), timing open.
 

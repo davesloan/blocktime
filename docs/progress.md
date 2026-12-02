@@ -22,6 +22,57 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — Milestone 19c built: a journey's page (0.28.0)
+
+**Done** (plan `docs/plans/2026-12-02-milestone-19c-journey-page.md`, D-314, D-315):
+- A journey's page facts in one read (`journey_page.h`): flown legs' flights with gates at both ends, plan facts and
+  measurements; legs to fly at full load (or the chain's load as flown) with the money preview; the layout's ships.
+  Continue Journey's load code moved to `journeyLegLoads`, shared with the page.
+- `JourneyPageModel` and the page (`JourneyPage.qml`, `JourneyLegList.qml`, `JourneyLegPanel.qml`): a card opens it;
+  header, tiles, buttons by state; Start/Resume pick a ship in place (or say why none can); Delete asks first; the
+  leg list with chains and the fold; the panel for the whole loop, a flown leg (track, times, ground with ESTIMATED,
+  money, Open in Flights) or a leg to fly (load, estimate, ground, money before fuel). Edit legs returns to the page.
+- Live's header: "Around the World · leg 14 of 32" under the cities for a journey leg, also in a replay.
+- `--journey <name>` and `--leg <n>`; the demo's flown legs have phases, services and money.
+- Tests: failed asserts in debug test runs no longer open the Abort / Retry / Ignore dialog (`tests/no_crash_dialogs.cpp`).
+- Review (fresh reviewer): no Critical; one Important fixed (opening a journey kept the last one's open Delete
+  question, ship choice or message), and the to-fly headings and "Start with:" now come from C++.
+
+**Working / verified:** debug and release build with no warnings; 1535 tests pass in both; qmllint reports only
+ReplayBar's old info line. Release `--demo --grab` checked by eye: the list, North Atlantic's next leg (money at full
+load) and flown leg 2 (track, ESTIMATED catering, money), Rockies paused (Resume), Pacific complete (Delete only),
+and Live's journey line.
+
+**On your next flight you should see** (the first real journey flight, so 19a's items are here too):
+1. Journeys → click a journey's card: its page opens on the next leg (or Whole journey when planned).
+2. Planned journey → Start: a button per ship parked at a leg's start ("Ship 4 at KBOS"); pick one → the page shows
+   Continue Journey, and the Fleet card has the journey border and Continue Journey.
+3. Continue Journey (page or Fleet) opens Your Flight's form with the leg fixed and the journey line above it.
+4. If SimBrief cuts passengers, the form says "SimBrief offloaded N passengers…".
+5. From planning to block in, Live's header shows "<journey> · leg N of M" under the cities.
+6. After block in: Live's notice "<journey>: leg N of M flown."; the page shows the leg flown with its map, gates at
+   both ends, times, ground services and money, and opens on the next leg.
+7. Pause, Resume (pick the ship) and Delete (asks first) do what they say; Pause and Delete are hidden while a leg is
+   planned, and the main button reads "Your flight".
+
+**Unverified or deferred (from the review, minor):**
+- Continue Journey does nothing visible when dispatch refuses it (as Fleet's; the refusal shows only on Live's form).
+- Journey previews use the rates read at startup (a restart picks up an edited `rates.yaml`).
+- Not checked by eye: the leg list scrolling to the next leg when a long, unfolded journey is opened from its card.
+- A few sizes in QML aren't Theme tokens (`fontSizeTitle + 4`, `fontSizeLabel - 1`, the choice text's 60% width).
+- No tests yet for `reload()` keeping the selected leg, `selectLeg` unfolding, or a 3-leg chain whose middle leg
+  isn't flown (the preview carries the start's load).
+- A flown leg's money Profit row sits just below the panel's fold at 1080 p (it scrolls); a 170 px map lost the track.
+- `%LOCALAPPDATA%` holds ~80 old `BlockTime-scratch-*` folders from earlier runs.
+
+**Decisions for Dave:** D-315 (Proposed), Claude's calls while building: reuse the planned flight's journey fields for
+Live's line; a connecting leg's preview looks up its chain for the flown load; buttons on a row under the tiles; the
+fold row unfolds on click; a flown leg's date is local block in; the page re-reads on settle, save and when Journeys
+is shown; the demo prefers a ship with a SimBrief profile; page-model tests in their own file; the no-dialog test file.
+
+**Next step:** milestone 19 is built. Next on the roadmap: rotations and background flying (D-075), then the Flight
+Board (D-144); each starts with a brainstorm and a plan in a new session (D-121).
+
 ## 2026-12-02 — Milestone 19c planned: a journey's page
 
 **Done:**

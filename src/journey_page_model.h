@@ -48,6 +48,7 @@ class JourneyPageModel : public QObject {
     Q_PROPERTY(bool choosing READ choosing NOTIFY changed)
     Q_PROPERTY(QVariantList shipChoices READ shipChoices NOTIFY changed)
     Q_PROPERTY(QString noShipText READ noShipText NOTIFY changed)
+    Q_PROPERTY(QString choiceText READ choiceText NOTIFY changed)
     Q_PROPERTY(bool confirmingDelete READ confirmingDelete NOTIFY changed)
     Q_PROPERTY(QString deleteQuestion READ deleteQuestion NOTIFY changed)
     Q_PROPERTY(QString deleteText READ deleteText NOTIFY changed)
@@ -102,7 +103,8 @@ public:
     // whole: {kind, mapLegs, progress, where};
     // flown: {kind, eyebrow, title, sub, logFlightId, times: [{k, v}], ground: [{k, v, estimated}],
     //         money: [{k, v, negative, bold}]};
-    // toFly: {kind, eyebrow, title, sub, load: [{k, v}], loadNote, block, ground, money, moneyNote}.
+    // toFly: {kind, eyebrow, title, sub, loadHeading, load: [{k, v}], loadNote, block, ground, moneyHeading, money,
+    //         moneyNote}.
     QVariantMap detail() const;
 
     qint64 airplaneId() const;  // the ship on the journey, 0 with none
@@ -114,6 +116,7 @@ public:
     bool choosing() const { return choosing_; }
     QVariantList shipChoices() const;  // [{airplaneId, text: "Ship 4 at KBOS"}]
     QString noShipText() const;        // why no ship can, when there's none; "" otherwise
+    QString choiceText() const;        // "Start with:", "Resume with:", or noShipText
     bool confirmingDelete() const { return confirmingDelete_; }
     QString deleteQuestion() const;
     QString deleteText() const;

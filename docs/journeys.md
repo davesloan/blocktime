@@ -278,6 +278,32 @@ From the leg's flight, nothing stored again:
 - **`--demo`** seeds four journeys, one per state: Demo North Atlantic (flying), Demo Rockies (paused), Demo West
   (planned), Demo Pacific (complete). **`--new-journey`** opens the form at startup (with `--demo`, the mockup's draft).
 
+## As built in 19c (0.28.0, D-314, D-315)
+
+- **The page's facts** (`src/journey_page.*`, `journeyPageFacts`, `AirlineSession::journeyPage`): one read of the
+  journey with each flown leg's flight (`flightByLogId`, now with its origin parking), plan facts and measurements;
+  each leg to fly at full load, or a connecting leg's chain load as flown (`journeyLegLoads`, shared with Continue
+  Journey's `nextLegPlan`), priced with the ship on the journey or the layout at the type's lease rate
+  (`layoutFlightAirplane`); a layout with no SimBrief profile shows its seats and no money. The layout's ships, those
+  that can start or resume it first.
+- **The page** (`JourneyPageModel`, `JourneyPage.qml`, `JourneyLegList.qml`, `JourneyLegPanel.qml`): a card opens it.
+  The header (name, badge, pill, layout line), tiles Legs, Block, Profit, and the buttons by state (D-314) on a row
+  under them; Start and Resume replace the buttons with one per ship that can ("Ship 4 at KBOS") or the reason none
+  can; Delete asks in place ("Delete Around the World?" / "Its 13 flown legs stay in Flights and Money. Ship 4 stays
+  parked at RCTP."). The leg list: Whole journey, then legs, a connecting chain under an amber CONNECTING heading
+  with an amber line, the next leg in the journey colour, the selected one with the accent edge. The fold: the run of
+  all-flown groups before the next leg's group folds all but its last 2 when it has more than 3 ("▸ Legs 1–11 flown
+  · show"; clicking it unfolds). The panel: the loop's map and progress; a flown leg's track (the Flights map),
+  "LEG 12 OF 32 · FLOWN 26 NOV · SHIP 4" (block in, local date), "XLY 1205 · WSSS → VHHH · 1,390 nm · FL370 · Gate 23
+  → Gate N12", Times, Ground before it (ESTIMATED tags), Money (fares, cargo, other income, fuel, "Crew, fees,
+  lease", Profit) and Open in Flights; a leg to fly's load, the carried-load note, the estimate, the ground type and
+  the money "before fuel". The page reads its journey again after a settle, a save and when Journeys is shown.
+- **Live's header** shows "Around the World · leg 14 of 32" under the cities in the journey colour, for a planned or
+  flying leg and in a replay of a flown one (`flownFlightView` reads the leg; none once the journey is deleted).
+- **`--demo`**'s flown legs have cabins, phases, GSX services (North Atlantic's leg 2 without catering) and posted
+  money, on a ship whose layout has a SimBrief profile when there is one. **`--journey <name>`** and **`--leg <n>`**
+  open a journey's page at startup.
+
 ## Left to the builder
 
 Table and column names, the migration, the models' shapes, the exact fold rule for flown legs, the mini maps'

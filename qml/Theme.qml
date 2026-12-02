@@ -293,7 +293,7 @@ QtObject {
     readonly property int journeyRowEdgeWidth: 3        // the next or selected leg's left edge
     readonly property int journeyChainLineWidth: 2      // the amber line down a connecting chain
     readonly property int journeyChainIndent: 12        // a chain's legs, right of that line
-    readonly property int journeyPanelMapHeight: 240    // a flown leg's track
+    readonly property int journeyPanelMapHeight: 240    // a flown leg's track (170 lost the track line, D-315)
     readonly property int journeyPanelKeyWidth: 170     // the key column of the panel's lists
     readonly property int journeyMoneyColumnWidth: 420  // the panel's money column, on the right
     readonly property int journeyTagPadding: 4          // CONN and ESTIMATED tags

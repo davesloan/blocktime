@@ -275,7 +275,7 @@ Rectangle {
                     spacing: Theme.gap6
 
                     Heading {
-                        text: "Load, always full"
+                        text: panel.kind === "toFly" ? panel.detail.loadHeading : ""
                     }
 
                     KvList {
@@ -325,7 +325,7 @@ Rectangle {
                     spacing: Theme.gap6
 
                     Heading {
-                        text: "Money at full load"
+                        text: panel.kind === "toFly" ? panel.detail.moneyHeading : ""
                     }
 
                     KvList {
