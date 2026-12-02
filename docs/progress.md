@@ -42,11 +42,7 @@ Newest entries at the top. Add an entry at the end of every working session.
 5–9, deboarding 2–7; 777-300ER at 352–370 passengers catering 4, refuelling 6–7, boarding 18–19, deboarding 5–9. No
 flight has two runs of one service.
 
-**Waiting on Dave:**
-- The GSX fallback minutes (D-308, Proposed): 737 family catering 5, refuelling 5, boarding 10, deboarding 8; 777
-  family 5, 8, 20, 10.
-- D-309 (the plan's calls): link tables instead of new columns, a derived next leg, economy trimmed first when
-  SimBrief cuts passengers, no returning a ship on a journey.
+**Dave's answers:** the GSX fallback minutes (D-308) and the plan's calls (D-309) approved (2026-12-01).
 
 **Next step:** a new session (D-121) builds 19a from the plan.
 

@@ -5198,7 +5198,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-308 — Claude's calls in the Journeys design
 - Date: 2026-12-01
-- Status: Accepted (approved by Dave, 2026-12-01), except the GSX fallback minutes: Proposed
+- Status: Accepted (approved by Dave, 2026-12-01; the GSX fallback minutes after comparing his flights' times)
 - Decided by: Claude
 - Area: design, data
 - Decision: A diverted leg isn't counted: the journey pauses at the leg's origin, the ship stays at the diversion
@@ -5213,7 +5213,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-309 — Milestone 19a's plan: link tables, derived next leg, economy trimmed first
 - Date: 2026-12-01
-- Status: Proposed
+- Status: Accepted (approved by Dave, 2026-12-01)
 - Decided by: Claude
 - Area: data, app
 - Decision: Plan `docs/plans/2026-12-01-milestone-19a-journeys-foundation.md`. Migration 19 adds tables and changes

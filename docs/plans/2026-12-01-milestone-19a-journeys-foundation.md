@@ -31,8 +31,7 @@ the mockup `docs/mockups/m19-journeys.html` for the screens 19b and 19c build on
 - Ranges fully loaded (`max_range_nm`): 737-800 (Premium, Economy) and 737-800 BCF **2,900**; BBJ2 **5,500**;
   777-200ER **7,000**; 777-300ER **7,350**; 777F **4,900**.
 - GSX fallback minutes (`ground_min`), 737 family (737-800, BCF, BBJ2): catering **5**, refuelling **5**, boarding
-  **10**, deboarding **8**; 777 family: catering **5**, refuelling **8**, boarding **20**, deboarding **10** (D-308,
-  Proposed: values in the aircraft files only, easy to change).
+  **10**, deboarding **8**; 777 family: catering **5**, refuelling **8**, boarding **20**, deboarding **10** (D-308).
 - Full load: `fullLoads()` (D-215) for passenger and cargo kinds; a BBJ2 journey leg is `vip` with every seat (D-308).
 - History is facts (D-078): `flight` and its child rows are never updated; a journey only points at them. Deleting a
   journey never deletes a flight.
