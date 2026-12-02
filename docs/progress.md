@@ -22,6 +22,48 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-02 — Milestone 19a built: the journeys foundation (0.26.0)
+
+**Done** (plan `docs/plans/2026-12-01-milestone-19a-journeys-foundation.md`, D-307–D-310):
+- Aircraft files: `max_range_nm` and the GSX fallback `ground_min` per type.
+- Journey rules and generated flight numbers (odd east, even west, skipped digits, 100–9999, unique).
+- Migration 19: journey tables and two link tables; `flight` and `planned_flight` unchanged.
+- The journey store: create, list, start (mid-loop too), pause, resume, delete, derived state and next leg; the
+  number guards in leasing, planning and Change flight; a ship on a journey can't be returned.
+- Continue Journey on the Fleet card: the dispatch form with the leg fixed, full load or the carried load.
+- SimBrief's passenger cuts accepted on journey legs before Accept (economy first); refused after.
+- Settling: a leg linked in settleFlight's transaction; the ship released after the last leg; a diversion pauses.
+  Live's notice says which leg was flown, that the journey is complete, or why it paused.
+- Measurements per flown leg with GSX gaps filled (`AirlineSession::journeyMeasurements`, for 19c).
+- Journeys in the sidebar after Fleet (a count until 19b); `--demo` seeds a flying and a planned journey.
+
+**Working / verified:** debug and release build with no warnings; 1472 tests pass in both; qmllint reports only
+ReplayBar's old info line. `--demo --grab` of Journeys and Fleet checked by eye (the count; Ship 1's journey card
+with Continue Journey and "Demo North Atlantic · next BIKF → EIDW"). A fresh reviewer found no Critical or Important
+issues.
+
+**Unverified (no journey can be created in the app until 19b, so nothing to fly yet):** on the first journey flight
+after 19b, the Fleet card should show the journey border and Continue Journey; the form the journey line and fixed
+fields; a SimBrief passenger cut the "SimBrief offloaded N passengers…" line; and after block in, Live's notice
+"<journey>: leg N of M flown."
+
+**Deferred minors (from the review):**
+- createPlannedFlight/updatePlannedFlight don't check a linked leg's origin, destination and number against the
+  flight's, and changeFlight would fall back to a free draft if the next leg disagreed (unreachable today).
+- A refused Continue Journey leaves Dave on Fleet without its message (as Fly does).
+- `--fly` on a ship on a journey opens a free-flight form, refused only at Dispatch.
+- pauseJourney/deleteJourney need `AirlineSession::airlineIcao()` from 19b's callers.
+
+**For 19b's plan:** a leg into a runway too short for the layout leaves the journey stuck (refuse at creation, or
+keep Pause reachable); journey names are unique case-sensitively; a diversion on a connecting leg deserves a test
+once journeys can be created.
+
+**Waiting on Dave:** D-310 (Proposed), Claude's calls while building: a diversion on the first leg makes the journey
+Planned again; refuelling gaps as minutes per lb; a leg with no fuel added needs no refuelling; Journeys is
+`--page 3` and Money moves to 4; `--demo` seeds journeys with made-up flights.
+
+**Next step:** a new session (D-121) plans and builds 19b (the Journeys list, New Journey, Edit legs).
+
 ## 2026-12-01 — Milestone 19 designed (Journeys); 19a planned
 
 **Done:**
