@@ -5289,8 +5289,8 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-313 — Claude's calls while building milestone 19b
 - Date: 2026-12-02
-- Status: Proposed
-- Decided by: Claude
+- Status: Accepted (Dave confirmed 2026-12-02)
+- Decided by: Claude, confirmed by Dave
 - Area: app, data
 - Decision:
   - **Order of a refused create:** an unknown airport first, then the rules (legs, loop, leg 1, distance), then the

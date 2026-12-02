@@ -49,7 +49,7 @@ ReplayBar's old info line. Release `--demo --grab` of the list and of `--new-jou
   second click); the ship refusal shows only after Save; a round-the-world mini map draws as an open strip.
 - Edit legs has no button until 19c's journey page (D-311); it's tested through the model only.
 
-**Waiting on Dave:** D-313 (Proposed) — locked legs (flown + planned) must stay one run; unflown legs are renumbered
+**Dave's answers:** D-313 confirmed (2026-12-02) — locked legs (flown + planned) must stay one run; unflown legs are renumbered
 above every locked number; editing a complete journey is allowed (19c decides if the button shows).
 
 **Next step:** a new session (D-121) plans 19c, the journey page.
