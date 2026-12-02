@@ -168,6 +168,7 @@ QVariantList NewJourneyModel::rows() const {
             {"trailing", false},
         };
     }
+    if (loopClosed()) return out;  // no add row once the loop is closed (D-316)
     const std::string from = check_.legs.empty() ? draft_.startIcao : check_.legs.back().destinationIcao;
     out << QVariantMap{{"seq", static_cast<int>(check_.legs.size()) + 1},
                        {"from", qs(from)},
@@ -211,6 +212,41 @@ void NewJourneyModel::setConnecting(int row, bool on) {
 void NewJourneyModel::removeLeg(int row) {
     if (row < 0 || row >= static_cast<int>(draft_.legs.size()) || rowLocked(row)) return;
     setLegDestination(row, QString());
+}
+
+bool NewJourneyModel::loopClosed() const {
+    return !draft_.startIcao.empty() && !draft_.legs.empty() && draft_.legs.back().destinationIcao == draft_.startIcao;
+}
+
+void NewJourneyModel::reverseLegs() {
+    if (!canReverse()) return;
+    // Stops s0 (the start) to sn (the start again). Reversed leg k (1-based) runs s(n-k+1) to s(n-k), and is
+    // connecting when old leg n-k+2 was: the chain is entered from its other end. Leg 1 never connects (D-317).
+    const std::size_t n = draft_.legs.size();
+    std::vector<blocktime::JourneyDraft::Leg> reversed;
+    reversed.reserve(n);
+    for (std::size_t k = 1; k <= n; ++k) {
+        const std::string to = k == n ? draft_.startIcao : draft_.legs[n - k - 1].destinationIcao;
+        const bool connecting = k >= 2 && draft_.legs[n - k + 1].connecting;  // old leg n-k+2 is index n-k+1
+        reversed.push_back({to, connecting, std::nullopt});
+    }
+    draft_.legs = std::move(reversed);
+    saveError_.clear();
+    recheck();
+}
+
+bool NewJourneyModel::cloneFrom(qint64 journeyId) {
+    const auto j = blocktime::loadJourney(db_, journeyId);
+    if (!j) return false;
+    clear();  // not editing, a blank name, the offered starting number
+    draft_.startIcao = j->startIcao;
+    draft_.skip = j->skip;
+    for (const blocktime::JourneyLegView& l : j->legs) {
+        draft_.legs.push_back({l.destinationIcao, l.connecting, std::nullopt});
+    }
+    if (const auto layout = static_cast<int>(layouts_.indexOf(qs(j->layoutName))); layout >= 0) layoutIndex_ = layout;
+    recheck();
+    return true;
 }
 
 QString NewJourneyModel::closeLoopText() const {

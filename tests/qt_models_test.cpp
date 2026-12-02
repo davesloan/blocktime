@@ -856,7 +856,7 @@ TEST_F(NewJourneyRig, CloseLoopThenCreate) {
     NewJourneyModel& m = *model_;
     m.closeLoop();
     EXPECT_EQ(m.closeLoopText(), "");
-    EXPECT_EQ(m.rows().size(), 7);
+    EXPECT_EQ(m.rows().size(), 6) << "a closed loop has no add row (D-316)";
     EXPECT_TRUE(m.canSave()) << m.refusal().toStdString();
     EXPECT_EQ(m.refusal(), "");
     QStringList shown;
@@ -960,7 +960,7 @@ TEST_F(NewJourneyRig, EditLocksFlownLegs) {
     m.setStartIcao("CYYR");
     m.setFirstNumber("3000");
     EXPECT_EQ(row(0)["to"].toString(), "CYYR");
-    EXPECT_EQ(m.rows().size(), 7);
+    EXPECT_EQ(m.rows().size(), 6) << "a closed loop has no add row (D-316)";
     EXPECT_EQ(m.startIcao(), "KBOS");
     EXPECT_EQ(m.firstNumber(), "1200");
     EXPECT_EQ(m.saveText(), "Save legs");
@@ -995,6 +995,129 @@ TEST_F(NewJourneyRig, StartTextNamesShipsParked) {
     const std::int64_t b = test::leaseShipAt(db_, "737-800 Premium", "KBOS");
     m.setStartIcao("KBOS");
     EXPECT_EQ(m.startText(), QString("Boston Logan · Ships %1 and %2 parked here").arg(a).arg(b));
+}
+
+namespace {
+
+// KSAN → KSLC → KABQ → KBOS, then Close the loop (4 legs), in 737-800 Premiums, named "West".
+void typeWestLoop(NewJourneyModel& m) {
+    m.setName("West");
+    m.setLayoutIndex(static_cast<int>(m.layouts().indexOf("737-800 Premium")));
+    m.setStartIcao("KSAN");
+    for (const char* to : {"KSLC", "KABQ", "KBOS"}) m.setLegDestination(static_cast<int>(m.rows().size()) - 1, to);
+    m.closeLoop();
+}
+
+QStringList destinations(NewJourneyModel& m) {
+    QStringList out;
+    for (const QVariant& r : m.rows()) {
+        if (!r.toMap()["trailing"].toBool()) out << r.toMap()["to"].toString();
+    }
+    return out;
+}
+
+QList<bool> connectingFlags(NewJourneyModel& m) {
+    QList<bool> out;
+    for (const QVariant& r : m.rows()) {
+        if (!r.toMap()["trailing"].toBool()) out << r.toMap()["connecting"].toBool();
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_F(NewJourneyRig, ClosedLoopHasNoTrailingRow) {  // D-316
+    NewJourneyModel& m = *model_;
+    typeWestLoop(m);
+    EXPECT_TRUE(m.loopClosed());
+    ASSERT_EQ(m.rows().size(), 4);
+    EXPECT_FALSE(row(3)["trailing"].toBool());
+    EXPECT_EQ(m.closeLoopText(), "");
+    m.setLegDestination(3, "KSLC");
+    EXPECT_FALSE(m.loopClosed());
+    ASSERT_EQ(m.rows().size(), 5);
+    EXPECT_TRUE(row(4)["trailing"].toBool());
+    EXPECT_EQ(m.closeLoopText(), "Close the loop → KSAN");
+}
+
+TEST_F(NewJourneyRig, ReverseLegs) {
+    NewJourneyModel& m = *model_;
+    typeWestLoop(m);
+    const bool couldSave = m.canSave();
+    m.reverseLegs();
+    EXPECT_EQ(destinations(m), (QStringList{"KBOS", "KABQ", "KSLC", "KSAN"}));
+    EXPECT_EQ(m.startIcao(), "KSAN");
+    EXPECT_EQ(m.canSave(), couldSave) << m.refusal().toStdString();
+}
+
+// Review Focus 2.
+TEST_F(NewJourneyRig, ReverseKeepsChains) {
+    NewJourneyModel& m = *model_;
+    m.setName("Atlantic");
+    m.setLayoutIndex(static_cast<int>(m.layouts().indexOf("737-800 Premium")));
+    m.setStartIcao("KBOS");
+    for (const char* to : {"CYYR", "BIKF", "EIDW", "KBOS"}) {
+        m.setLegDestination(static_cast<int>(m.rows().size()) - 1, to);
+    }
+    m.setConnecting(1, true);
+    m.setConnecting(2, true);
+    ASSERT_TRUE(m.canReverse());
+    m.reverseLegs();
+    EXPECT_EQ(destinations(m), (QStringList{"EIDW", "BIKF", "CYYR", "KBOS"}));
+    EXPECT_EQ(connectingFlags(m), (QList<bool>{false, false, true, true}));
+    EXPECT_FALSE(m.checks().contains(checkLine(false, "Leg 1 isn't connecting")));
+}
+
+TEST_F(NewJourneyRig, ReverseOfferedOnlyWhenClosedAndUnlocked) {
+    NewJourneyModel& m = *model_;
+    m.setStartIcao("KSAN");
+    m.setLegDestination(0, "KSLC");
+    EXPECT_FALSE(m.canReverse());
+    const std::int64_t id = createSix();
+    flyLeg(id, 0, 2);
+    ASSERT_TRUE(m.edit(id));
+    EXPECT_TRUE(m.loopClosed());
+    EXPECT_FALSE(m.canReverse());
+    const QStringList before = destinations(m);
+    m.reverseLegs();
+    EXPECT_EQ(destinations(m), before);
+}
+
+TEST_F(NewJourneyRig, CloneFromJourney) {  // D-316
+    NewJourney j;
+    j.name = "West";
+    j.layoutName = "737-800 Premium";
+    j.startIcao = "KSAN";
+    j.firstFlightNumber = 2000;
+    j.skip.set(3);
+    j.skip.set(9);
+    j.legs = {{"KSLC", false}, {"KABQ", true}, {"KBOS", false}, {"KSAN", true}};
+    j.createdAt = "2026-12-01T10:00:00Z";
+    std::string error;
+    const auto id = createJourney(db_, j, &error);
+    ASSERT_TRUE(id.has_value()) << error;
+    NewJourneyModel& m = *model_;
+    m.clear();
+    const QString offered = m.firstNumber();
+    m.setName("leftover");
+    EXPECT_FALSE(m.cloneFrom(*id + 100));
+    ASSERT_TRUE(m.cloneFrom(*id));
+    EXPECT_FALSE(m.editing());
+    EXPECT_EQ(m.name(), "");
+    EXPECT_EQ(m.layouts().at(m.layoutIndex()), "737-800 Premium");
+    EXPECT_EQ(m.startIcao(), "KSAN");
+    EXPECT_EQ(destinations(m), (QStringList{"KSLC", "KABQ", "KBOS", "KSAN"}));
+    EXPECT_EQ(connectingFlags(m), (QList<bool>{false, true, false, true}));
+    EXPECT_TRUE(m.skipDigits().at(3).toBool());
+    EXPECT_TRUE(m.skipDigits().at(9).toBool());
+    EXPECT_FALSE(m.skipDigits().at(4).toBool());
+    EXPECT_EQ(m.firstNumber(), offered);
+    EXPECT_NE(offered, "2000");
+    EXPECT_TRUE(m.loopClosed());
+    m.setName("West Again");
+    ASSERT_TRUE(m.canSave()) << m.refusal().toStdString();
+    EXPECT_TRUE(m.save());
+    EXPECT_EQ(listJourneys(db_).size(), 2u);
 }
 
 // A ship on a journey (D-307): the journey border, Continue Journey, and the journey's next leg; its planned leg

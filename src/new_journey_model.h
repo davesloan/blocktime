@@ -48,6 +48,8 @@ class NewJourneyModel : public QObject {
     Q_PROPERTY(QString refusal READ refusal NOTIFY changed)  // the first thing stopping a save, "" when none
     Q_PROPERTY(bool canSave READ canSave NOTIFY changed)
     Q_PROPERTY(QString saveText READ saveText NOTIFY changed)  // "Create Journey" | "Save legs"
+    Q_PROPERTY(bool loopClosed READ loopClosed NOTIFY changed)  // legs exist and the last ends at the start (D-316)
+    Q_PROPERTY(bool canReverse READ canReverse NOTIFY changed)  // loopClosed and no leg locked (D-317)
 
 public:
     using CreateFn = std::function<std::optional<std::int64_t>(const blocktime::JourneyDraft&, std::string*)>;
@@ -79,6 +81,8 @@ public:
     QString refusal() const;
     bool canSave() const { return check_.ok(); }
     QString saveText() const;
+    bool loopClosed() const;
+    bool canReverse() const { return loopClosed() && !anyLocked(); }
 
     Q_INVOKABLE void clear();
     Q_INVOKABLE bool edit(qint64 journeyId);
@@ -89,6 +93,11 @@ public:
     Q_INVOKABLE void removeLeg(int row);
     Q_INVOKABLE void closeLoop();
     Q_INVOKABLE bool save();
+    // Flies the loop the other way from the same start, chains kept; nothing unless canReverse (D-316, D-317).
+    Q_INVOKABLE void reverseLegs();
+    // New Journey filled from a journey: layout, start, legs, connecting legs and skipped digits; a blank name and the
+    // offered starting number (D-316). False if it doesn't exist.
+    Q_INVOKABLE bool cloneFrom(qint64 journeyId);
 
 signals:
     void changed();
