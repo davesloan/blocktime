@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <filesystem>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <gtest/gtest.h>
 
@@ -318,4 +320,68 @@ TEST(AirlineDb, Schema18ForeignKeysIndexed) {
         }
         EXPECT_GT(n, 0) << table;
     }
+}
+
+// Run by hand on a copy of Dave's airline at schema 17 (never the file itself): set BLOCKTIME_SHIPS_DB to the copy, then
+// blocktime-tests --gtest_also_run_disabled_tests --gtest_filter=Ships.DISABLED_DavesAirlineCopy
+// Its expectations are Dave's airline on 1 Dec 2026 (milestone 18c's plan).
+TEST(Ships, DISABLED_DavesAirlineCopy) {
+    // _wdupenv_s, as EventLog::defaultDir does: getenv is deprecated under MSVC (C4996).
+    wchar_t* env = nullptr;
+    std::size_t len = 0;
+    std::filesystem::path file;
+    if (_wdupenv_s(&env, &len, L"BLOCKTIME_SHIPS_DB") == 0 && env != nullptr) {
+        file = env;
+        std::free(env);
+    }
+    if (file.empty()) GTEST_SKIP() << "BLOCKTIME_SHIPS_DB isn't set";
+    // Never Dave's own airline: only a copy, outside %LOCALAPPDATA%\BlockTime and BlockTime-dev.
+    const std::string folder = std::filesystem::absolute(file).parent_path().filename().string();
+    ASSERT_NE(folder, "BlockTime") << "point BLOCKTIME_SHIPS_DB at a copy";
+    ASSERT_NE(folder, "BlockTime-dev") << "point BLOCKTIME_SHIPS_DB at a copy";
+
+    std::int64_t cashBefore = 0;
+    {
+        std::string error;
+        auto before = db::Database::open(file, &error);
+        ASSERT_TRUE(before.has_value()) << error;
+        ASSERT_EQ(before->userVersion(), 17) << "a copy made before 0.25.0's first start";
+        cashBefore = cashCents(*before);
+    }
+    AirlineDbOpen opened = openAirlineDatabase(file);
+    ASSERT_TRUE(opened.db.has_value()) << opened.error;
+    db::Database& d = *opened.db;
+    std::string error;
+    const Catalog catalog = shipped();
+    ASSERT_TRUE(syncCatalogTypes(d, catalog, &error)) << error;  // as at start
+    ASSERT_TRUE(syncCatalogLayouts(d, catalog, &error)) << error;
+    EXPECT_EQ(d.userVersion(), 18);
+
+    db::Statement ships(d, "SELECT a.airplane_id, (SELECT COUNT(*) FROM flight f WHERE f.airplane_id = a.airplane_id)"
+                           " FROM airplane a ORDER BY a.airplane_id");
+    std::vector<std::pair<std::int64_t, std::int64_t>> counts;
+    while (ships.next()) counts.emplace_back(ships.integer(0), ships.integer(1));
+    EXPECT_EQ(counts, (std::vector<std::pair<std::int64_t, std::int64_t>>{
+                          {1, 6}, {2, 2}, {3, 1}, {4, 2}, {5, 0}, {6, 2}, {7, 2}}));
+
+    db::Statement leased(d, "SELECT a.airplane_id, l.name FROM airplane a JOIN layout l USING (layout_id)"
+                            " WHERE a.returned_on IS NULL ORDER BY a.airplane_id");
+    std::vector<std::string> fleet;
+    while (leased.next()) fleet.push_back(shipName(leased.integer(0), leased.text(1)));
+    EXPECT_EQ(fleet, (std::vector<std::string>{"Ship 4 (737-800 Economy)", "Ship 6 (777-300ER Standard)",
+                                               "Ship 7 (737-800 Premium)"}));
+
+    db::Statement profiles(d, "SELECT simbrief_airframe_id FROM simbrief_profile ORDER BY simbrief_airframe_id");
+    std::vector<std::string> ids;
+    while (profiles.next()) ids.push_back(profiles.text(0));
+    EXPECT_EQ(ids, (std::vector<std::string>{"730097_1795908815588", "730097_1795910862721", "730097_1796154664395"}));
+    EXPECT_FALSE(layoutHasProfile(d, *layoutId(d, "737-800 BBJ2 VIP")));
+
+    const auto logbook = readLogbook(d);
+    ASSERT_TRUE(logbook && logbook->longest);
+    EXPECT_EQ(logbook->longest->airplaneId, 2);
+    EXPECT_EQ(shipName(logbook->longest->airplaneId, logbook->longest->layoutName), "Ship 2 (777-300ER Standard)");
+    EXPECT_EQ(cashCents(d), cashBefore);
+    db::Statement fk(d, "PRAGMA foreign_key_check");
+    EXPECT_FALSE(fk.next());
 }
