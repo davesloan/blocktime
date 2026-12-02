@@ -19,3 +19,13 @@ TEST(Geo, ThousandthDegreeLatitudeIsAbout111m) {
 TEST(Geo, LongitudeShrinksWithLatitude) {
     EXPECT_NEAR(distanceMeters(60.0, 10.0, 60.0, 10.001), 55.6, 0.5);
 }
+
+TEST(Geo, InitialCourse) {  // D-307: a journey leg's parity
+    EXPECT_NEAR(initialCourseDeg(42.3643, -71.0052, 53.4213, -6.2701), 52, 1);   // KBOS → EIDW
+    EXPECT_NEAR(initialCourseDeg(53.4213, -6.2701, 42.3643, -71.0052), 282.5, 1);  // EIDW → KBOS
+    EXPECT_NEAR(initialCourseDeg(10, 20, 30, 20), 0, 1e-9);
+    EXPECT_NEAR(initialCourseDeg(30, 20, 10, 20), 180, 1e-9);
+    const double west = initialCourseDeg(0, 10, 0, 0);
+    EXPECT_NEAR(west, 270, 1e-9);
+    EXPECT_GE(west, 0);
+}

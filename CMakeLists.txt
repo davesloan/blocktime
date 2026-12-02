@@ -91,6 +91,7 @@ add_library(blocktime-core STATIC
   src/flight_stages.cpp
   src/flight_tracker.cpp
   src/geo.cpp
+  src/journey_rules.cpp
   src/gsx_timeline.cpp
   src/gsx_watcher.cpp
   src/layouts.cpp
@@ -224,6 +225,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/flight_match_test.cpp
     tests/flight_settlement_test.cpp
     tests/geo_test.cpp
+    tests/journey_rules_test.cpp
     tests/leasing_test.cpp
     tests/logbook_test.cpp
     tests/ship_name_test.cpp
