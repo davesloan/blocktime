@@ -851,3 +851,37 @@ TEST(JourneyPageModel, RouteLegs) {
     EXPECT_EQ(leg[0].toMap()["dots"].toList().size(), 41);
     EXPECT_TRUE(leg[0].toMap()["line"].toList().isEmpty());
 }
+
+// Review: a click mustn't start the journey when the form can't open, because another flight is planned.
+TEST(JourneyPageModel, FlyLegRefusedWhileAFlightIsPlanned) {
+    JourneyPageFacts f = handMadeFacts(handMadeJourney("Loop", kFive, 0, JourneyState::Planned));
+    f.layoutShips = {idleAt(6, "KBOI")};
+    int starts = 0;
+    JourneyPageModel::Actions a;
+    a.start = [&](std::int64_t, std::int64_t, std::string*) { return ++starts > 0; };
+    a.plannedFlight = [] { return std::string("XLY 77 KSAN–KBFI"); };
+    auto m = pageOf(f, a);
+    FlySpy fly(m.get());
+    EXPECT_FALSE(m->flyLeg(2, 6));
+    EXPECT_EQ(m->message(), "Flight XLY 77 KSAN–KBFI is already planned: cancel it before flying a leg.");
+    EXPECT_EQ(starts, 0);
+    EXPECT_EQ(fly.count(), 0);
+    EXPECT_EQ(fly.wrote, 0);
+}
+
+// Review: started on a clicked chain start, the form closed without dispatching, the same click works again (D-317).
+TEST(JourneyPageModel, FlyingChosenLegClickableAgain) {
+    const std::vector<Stop> twoChains{{"KSAN", 32.73, -117.19}, {"KSLC", 40.79, -111.98}, {"KABQ", 35.04, -106.61},
+                                      {"KSLC", 40.79, -111.98}, {"KBOS", 42.36, -71.01}};
+    JourneyView j = handMadeJourney("Loop", twoChains, 0, JourneyState::Flying, 1);
+    j.airplaneId = 4;
+    JourneyPageFacts f = handMadeFacts(j);
+    f.layoutShips = {{4, "Ship 4", "KSLC", "Loop", false, false}};
+    auto m = pageOf(f);
+    EXPECT_EQ(shipsOf(rowOf(*m, "leg 2")["ships"]), QStringList{"4 Ship 4 1"});
+    EXPECT_EQ(shipsOf(rowOf(*m, "leg 4")["ships"]), QStringList{"4 Ship 4 1"});
+    FlySpy fly(m.get());
+    EXPECT_TRUE(m->flyLeg(3, 4));
+    ASSERT_EQ(fly.count(), 1);
+    EXPECT_EQ(fly.calls[0], (std::pair<qint64, int>{4, 3}));
+}

@@ -703,6 +703,11 @@ int main(int argc, char* argv[]) {
             },
             [&planningDb, &airlineCode](std::int64_t journey, std::string* error) {
                 return blocktime::deleteJourney(planningDb, journey, error, airlineCode);
+            },
+            [&planningDb, &airlineCode]() -> std::string {
+                const auto p = blocktime::currentPlannedFlight(planningDb);
+                if (!p) return {};
+                return std::format("{} {} {}–{}", airlineCode, p->flightNumber, p->origin, p->destination);
             }},
         airlineIcao);
     QObject::connect(&journeyPage, &JourneyPageModel::journeyChanged, [&] {

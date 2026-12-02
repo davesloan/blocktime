@@ -60,6 +60,9 @@ public:
     struct Actions {
         std::function<bool(std::int64_t journeyId, std::int64_t airplaneId, std::string* error)> start, resume;
         std::function<bool(std::int64_t journeyId, std::string* error)> pause, remove;
+        // The flight planned now ("XLY 77 KSAN–KBFI"), "" when none: a click on a ship refuses before it writes,
+        // since the form can't open while another flight is planned. Unset: none.
+        std::function<std::string()> plannedFlight;
     };
 
     // `airlineIcao` goes in front of flight numbers ("XLY 1205").

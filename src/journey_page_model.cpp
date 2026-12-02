@@ -271,7 +271,8 @@ int JourneyPageModel::rowOfLeg(std::size_t leg) const {
 // The ships parked at a leg to fly's origin (D-317): delivered ships of the layout in the fleet, either idle (on no
 // journey, no planned flight) or the journey's own; a connecting leg lists only its own ship, except a paused
 // journey's next leg, where any idle ship can resume. Clickable: planned, a leg starting a chain, idle ships; paused,
-// the next leg, idle ships; flying, the next leg, its own ship, while that leg isn't planned.
+// the next leg, idle ships; flying, the next leg (or a chain start it can still start on), its own ship, while that
+// leg isn't planned.
 QVariantList JourneyPageModel::legShips(std::size_t i) const {
     QVariantList out;
     if (!facts_ || i >= facts_->journey.legs.size()) return out;
@@ -289,7 +290,11 @@ QVariantList JourneyPageModel::legShips(std::size_t i) const {
         switch (j.state) {
             case JourneyState::Planned: clickable = idle && !leg.connecting; break;
             case JourneyState::Paused: clickable = idle && next; break;
-            case JourneyState::Flying: clickable = own && next && !leg.planned; break;
+            // Or a chain start where it is while nothing is flown or planned: started on a clicked leg, the form
+            // closed without dispatching (D-317).
+            case JourneyState::Flying:
+                clickable = own && ((next && !leg.planned) || blocktime::canStartAtLeg(j, i, s.airportIcao));
+                break;
             case JourneyState::Complete: break;
         }
         out << QVariantMap{{QStringLiteral("airplaneId"), static_cast<qint64>(s.airplaneId)},
@@ -705,6 +710,12 @@ bool JourneyPageModel::flyLeg(int legIndex, qint64 airplaneId) {
     if (!clickable) {
         message_ = leg.planned ? QStringLiteral("Leg %1 is planned: open Your flight.").arg(leg.seq)
                                : QStringLiteral("%1 can't fly leg %2 now.").arg(text(blocktime::shipLabel(airplaneId))).arg(leg.seq);
+        emit changed();
+        return false;
+    }
+    // The form can't open while another flight is planned: refuse before starting or resuming anything.
+    if (const std::string planned = actions_.plannedFlight ? actions_.plannedFlight() : std::string(); !planned.empty()) {
+        message_ = QStringLiteral("Flight %1 is already planned: cancel it before flying a leg.").arg(text(planned));
         emit changed();
         return false;
     }
