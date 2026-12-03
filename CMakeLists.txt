@@ -366,6 +366,9 @@ set(BLOCKTIME_QML_FILES
   qml/LampStack.qml
   qml/Odometer.qml
   qml/InstrumentBand.qml
+  qml/PhaseBand.qml
+  qml/LiveMap.qml
+  qml/DarkMapPlugin.qml
   qml/FlipCard.qml
   qml/SteamGauge.qml
   qml/GaugeScale.qml

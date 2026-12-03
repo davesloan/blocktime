@@ -24,6 +24,7 @@ Item {
     property YourFlightModel yourFlight: null
     property DispatchModel dispatch: null
     required property DashboardHeader dashboard
+    required property LiveMapModel liveMap
     required property PreFlightModel preflight
     required property InFlightModel inflight
     required property FlightListModel flights
@@ -133,14 +134,43 @@ Item {
                 }
             }
 
-            // The dashboard header (D-151): from Accept until the summary is done with (D-233).
-            FlightHeader {
+            // The dashboard header (D-151) and the live map beside it (milestone 20), half the width each, the map as
+            // tall as the header: from Accept until the summary is done with (D-233).
+            RowLayout {
                 Layout.fillWidth: true
                 visible: page.dashboard.visible
-                header: page.dashboard
+                spacing: Theme.spacing
+
+                FlightHeader {
+                    id: flightHeader
+
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    header: page.dashboard
+                    reportAvailable: page.dispatch !== null && page.flightSource.stage !== "summary"
+                    onReportRequested: reportPopup.active = true
+                }
+
+                LiveMap {
+                    id: liveMap
+
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: flightHeader.implicitHeight
+                    model: page.liveMap
+                    tileUrl: page.mapTileUrl
+                    cacheDir: page.mapCacheDir
+                    userAgent: page.mapUserAgent
+                    fallbackRuns: page.liveMap.runs.length === 0 ? page.summaryRuns : []
+                    glide: page.inflight.animate && liveMap.visible
+                }
+            }
+
+            // The phase pill, its marker and the status lines, the whole width under both (milestone 20).
+            PhaseBand {
+                Layout.fillWidth: true
+                visible: page.dashboard.visible
                 recorder: page.recorder
-                reportAvailable: page.dispatch !== null && page.flightSource.stage !== "summary"
-                onReportRequested: reportPopup.active = true
             }
 
             // The Pre-Flight panel (D-153): from Accept until block out (D-194), right under the header.

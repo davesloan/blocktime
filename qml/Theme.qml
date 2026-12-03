@@ -297,6 +297,18 @@ QtObject {
     readonly property color lampStackBorder: "#2A3038"
     readonly property int lampStackRadius: 6
     readonly property int lampStackPad: 6
+    // The header and the live map side by side (milestone 20)
+    readonly property int headerRowGap: 18           // the identity line, then the airports
+    readonly property int liveMapMargin: 36          // around the framed route
+    readonly property int liveMapTickLength: 14      // a TOC, step or TOD bar across the route
+    readonly property int liveMapTickWidth: 3
+    readonly property int liveMapTickBox: 60         // room for the bar and its label
+    readonly property int liveMapTickLabelOffset: 18 // the label's centre from the route
+    readonly property int liveMapAirportDot: 7
+    // The map tiles' caches (DarkMapPlugin, D-059)
+    readonly property int mapCacheDiskBytes: 104857600    // 100 MB
+    readonly property int mapCacheMemoryBytes: 16777216   // 16 MB
+    readonly property int mapCacheTextureBytes: 33554432  // 32 MB
 
     // The Fleet screen (D-241): the airline's panel, the airplane cards and the slots.
     readonly property color glyphReady: good          // a plane Dave can fly now

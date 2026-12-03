@@ -96,6 +96,7 @@ ApplicationWindow {
             recorder: window.replay.bridge
             flightSource: window.replay.plannedFlight
             dashboard: window.replay.header
+            liveMap: window.replay.liveMap
             preflight: window.replay.preflight
             inflight: window.replay.inflight
             flights: window.flights

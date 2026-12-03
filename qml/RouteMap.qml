@@ -130,23 +130,10 @@ Rectangle {
             map.copyrightsVisible: false  // replaced by the credit line below, in the theme's colours
             map.center: QtPositioning.coordinate(32.733, -117.19)  // KSAN until a track is shown
             map.zoomLevel: 10
-            map.plugin: Plugin {
-                name: "osm"
-
-                PluginParameter { name: "osm.useragent"; value: root.userAgent }
-                PluginParameter { name: "osm.mapping.custom.host"; value: root.tileUrl }
-                PluginParameter { name: "osm.mapping.custom.mapcopyright"; value: "CARTO" }
-                PluginParameter { name: "osm.mapping.custom.datacopyright"; value: "OpenStreetMap contributors" }
-                // Don't ask Qt's own server for its provider list: only the custom URL is used.
-                PluginParameter { name: "osm.mapping.providersrepository.disabled"; value: true }
-                PluginParameter { name: "osm.mapping.cache.directory"; value: root.cacheDir }
-                PluginParameter { name: "osm.mapping.cache.disk.cost_strategy"; value: "bytesize" }
-                PluginParameter { name: "osm.mapping.cache.disk.size"; value: 104857600 }     // 100 MB
-                PluginParameter { name: "osm.mapping.cache.memory.cost_strategy"; value: "bytesize" }
-                PluginParameter { name: "osm.mapping.cache.memory.size"; value: 16777216 }    // 16 MB
-                PluginParameter { name: "osm.mapping.cache.texture.cost_strategy"; value: "bytesize" }
-                PluginParameter { name: "osm.mapping.cache.texture.size"; value: 33554432 }   // 32 MB
-                PluginParameter { name: "osm.mapping.prefetching_style"; value: "OneNeighbourLayer" }
+            map.plugin: DarkMapPlugin {
+                tileUrl: root.tileUrl
+                cacheDir: root.cacheDir
+                userAgent: root.userAgent
             }
 
             MapItemView {

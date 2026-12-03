@@ -156,6 +156,7 @@ ApplicationWindow {
                     yourFlight: window.plannedFlight
                     dispatch: window.dispatch
                     dashboard: window.dashboard
+                    liveMap: window.liveMap
                     preflight: window.preflight
                     inflight: window.inflight
                     flights: window.flights
