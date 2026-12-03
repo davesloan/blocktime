@@ -51,13 +51,15 @@ Rectangle {
         anchors.centerIn: parent
 
         Repeater {
-            model: wheels.wheels
+            // A fixed count, not the list: the list changes every frame of a glide, and a Repeater given a new list
+            // rebuilds every wheel. Each wheel binds to its entry instead.
+            model: wheels.wheels.length
 
             Row {
                 id: cell
 
-                required property var modelData
                 required property int index
+                readonly property var modelData: wheels.wheels[cell.index]
                 readonly property var leftWheel: cell.index > 0 ? wheels.wheels[cell.index - 1] : undefined
                 // The pinion turns with the wheel on its left, which moves only during a carry.
                 readonly property bool geared: cell.leftWheel !== undefined && cell.leftWheel.fixed === "" && cell.modelData.fixed === ""
