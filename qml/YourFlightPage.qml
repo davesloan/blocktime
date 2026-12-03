@@ -145,9 +145,13 @@ Item {
 
             // The Pre-Flight panel (D-153): from Accept until block out (D-194), right under the header.
             PreFlightPanel {
+                id: preflightPanel
+
                 Layout.fillWidth: true
                 visible: page.preflight.visible
                 model: page.preflight
+                inflight: page.inflight
+                glide: page.inflight.animate && preflightPanel.visible
             }
 
             // The in-flight panel (D-194): from block out to block in, where the Pre-Flight panel was.

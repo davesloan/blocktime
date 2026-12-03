@@ -363,6 +363,9 @@ set(BLOCKTIME_QML_FILES
   qml/PreFlightPanel.qml
   qml/InFlightPanel.qml
   qml/Lamp.qml
+  qml/LampStack.qml
+  qml/Odometer.qml
+  qml/InstrumentBand.qml
   qml/FlipCard.qml
   qml/SteamGauge.qml
   qml/GaugeScale.qml

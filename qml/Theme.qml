@@ -257,7 +257,46 @@ QtObject {
     readonly property int flipWaveStepMs: 60
     // The ATC card's columns: ALTITUDE and APPROACH wide, SPEED narrow (D-203)
     readonly property var atcColumnWeights: [1.3, 1, 0.6, 1.3]
-    readonly property int readoutColumns: 4
+    readonly property int readoutColumns: 6  // milestone 20: one row of at most six
+
+    // Milestone 20's odometer counters and lamp stacks (docs/dashboard-redesign.md, mockup docs/mockups/m20-header-map.html)
+    readonly property int counterWheelWidth: 21
+    readonly property int counterWheelHeight: 38
+    readonly property int counterGap: 7              // between wheels: the carry pinion's room
+    readonly property int counterSlotPadV: 4         // the dark slot around the wheels
+    readonly property int counterSlotPadH: 5
+    readonly property int counterRowHeight: 46       // a counter row and a lamp: the slot's height
+    readonly property int counterRowGap: 16
+    readonly property int counterColumnGap: 12       // label, wheels, unit
+    readonly property int counterStackGap: 56        // between the left and right counter stacks
+    readonly property int counterLampGap: 22         // between a lamp stack and the counters
+    readonly property int counterLabelWidth: 52
+    readonly property int counterUnitWidth: 40
+    readonly property color counterWheelDark: "#26282B"
+    readonly property color counterWheelDarkRim: "#5C6168"
+    readonly property color counterDigitLight: "#E9E6DE"
+    readonly property color counterWheelWhite: "#E6E1D3"
+    readonly property color counterWheelWhiteRim: "#9C978A"
+    readonly property color counterDigitDark: "#16171A"
+    readonly property real counterRimWidth: 1.5
+    readonly property color counterSlot: "#080808"
+    readonly property color counterSlotEdge: "#2E333A"
+    readonly property color counterShadeEdge: "#D9000000"   // the cylinder's shading: dark at top and bottom
+    readonly property color counterShadeNear: "#26000000"
+    readonly property color counterShadeShine: "#0FFFFFFF"
+    readonly property color counterPinionTooth: "#BF3A3E44"
+    readonly property color counterPinionGap: "#BF15171A"
+    readonly property int counterPinionPitch: 5               // a tooth (2 px) and its gap (3 px)
+    readonly property int fontSizeCounterDigit: 25
+    readonly property int fontSizeCounterFixed: 28
+    readonly property string counterFontFamily: "Bahnschrift"
+    readonly property int fontSizeCounterLabel: 11
+    readonly property real counterLabelSpacing: 1.4
+    readonly property int counterGlideMs: 1000      // as the needles (D-205): one sample to the next
+    readonly property int counterMinuteRollMs: 500  // TIME rolls over on the minute
+    readonly property color lampStackBorder: "#2A3038"
+    readonly property int lampStackRadius: 6
+    readonly property int lampStackPad: 6
 
     // The Fleet screen (D-241): the airline's panel, the airplane cards and the slots.
     readonly property color glyphReady: good          // a plane Dave can fly now
