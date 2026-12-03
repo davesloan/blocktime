@@ -22,6 +22,30 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-03 — A PMDG cockpit freeze after landing; the leg credited by hand (D-326)
+
+**Done:**
+- Diagnosed Dave's lost KOAK–KPDX leg (CCR1308, West Coast Hops - Reverse Rotation leg 3). From the event log: touchdown
+  on 10R at 21:52:27Z, then from about 21:53:15Z the PMDG cockpit froze (flaps stopped at 77.8% for 3½ min; Dave
+  couldn't click anything), but the airplane still taxied. The brake read as set at Gate D14 at 21:55:57Z. The engines
+  were never shut down, so no block in; the main menu then discarded it (D-072).
+- BlockTime isn't the cause as far as the evidence goes: it only reads from the sim (no events, SetData or LVar
+  writes), and nothing it did lines up with 21:53 (the last SayIntentions seat-belt call was at 21:16).
+- Credited the leg (Dave's call, D-326): inserted the missing `block_in` and `phase_changed` arrived into the log;
+  the original is in `%LOCALAPPDATA%\BlockTime\originals\`, the database backup in `blocktime.before-credit-1308.db`.
+
+**Working / verified:**
+- On a scratch copy of Dave's data, the release build settled it at startup: "leg 3 of 4 flown", parked at Gate D14,
+  the route on the map, the usual money lines (fares $24,840; fuel $6,710).
+
+**Unverified or broken:**
+- Dave's real airline settles at the app's next start; not yet seen. The debrief (Claude) runs then too.
+
+**Next step:**
+- Dave opens BlockTime and checks the settled leg; then on with milestone 19 testing.
+
+---
+
 ## 2026-12-03 — The dashboard redesign spike is dropped (D-325)
 
 **Done:**

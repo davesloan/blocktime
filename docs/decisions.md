@@ -5538,3 +5538,24 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: Dave saw it working and hated all of it; he wants to test the journey work (milestone 19) on `main` instead.
 - Alternatives considered: keeping parts of it (Dave said no to all of it); deleting the branch, as D-322 planned
   (Dave asked to keep it).
+
+## D-326 — CCR1308 KOAK–KPDX credited by hand after a PMDG cockpit freeze (a one-off exception to D-072)
+- Date: 2026-12-03
+- Status: Accepted
+- Decided by: Dave
+- Area: data
+- Decision: On 2026-12-03 the PMDG 737's cockpit froze about 50 s after touchdown at KPDX: the cockpit ignored clicks,
+  the displays stopped, and the flaps stopped at 77.8% while the airplane still taxied. Dave taxied to Gate D14 and the
+  sim logged the parking brake set at 21:55:57Z, but he couldn't shut the engines down, so block in never fired and the
+  main menu discarded the flight (D-072). Dave asked to credit it. Two lines were inserted into that flight's log
+  after the 21:55:57.647Z telemetry sample: a `block_in` (brake set time and fuel from that sample, `shutdown_fuel_lb`
+  = that fuel, parking "Gate D14", the SayIntentions gate) and `phase_changed` arrived, both with
+  `"credited_by_hand": true` and a note. The `flight_interrupted` line stays: settling and the Flights screen stop at the
+  block in. The untouched log is kept in `%LOCALAPPDATA%\BlockTime\originals\`, and the database as it was in
+  `blocktime.before-credit-1308.db`. The app settles it the normal way at its next start.
+- Why: The flying happened; only the shutdown was lost to a sim/aircraft fault. D-072 is about not crediting flying
+  that didn't happen. Inserting the missing event reuses every normal path (money, the route, the debrief, the
+  journey leg), which a hand-written settle wouldn't.
+- Alternatives considered: refly the leg (Dave said no); a "credit an interrupted flight" feature in the app (not
+  worth building for a rare fault; if it happens again, decide then); settling straight into the database (skips the
+  debrief and the Flights screen's route, which read the log).
