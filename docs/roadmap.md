@@ -320,7 +320,11 @@ its own plan in `docs/plans/` first.
      leg to fly on the dark tiles; the ships parked at each leg's origin, clickable to fly it; red Cancel and Delete
      buttons and a Delete popup. Free flights stay free and legs stay in order (D-316). **Done** (0.29.0, 2026-12-02,
      D-318).
-10. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
+10. **Milestone 20 — dashboard redesign v1, a spike** (`docs/dashboard-redesign.md`, D-322, D-323). Designed with
+   Dave on 2026-12-03: a live map beside a shorter header, the pill full width, odometer counters for the gauges, the
+   lamps beside them, and only the readouts Dave keeps. Built on the branch `dashboard-redesign-v1`; merged into
+   `main` by fast-forward only if Dave keeps it.
+11. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
    settings screen and the MCP server for Claude (D-186), timing open.
 
 **Fix step 5** (the docs, dead code, the shared windows and accessors, the rest of the review's §6 and §7) runs

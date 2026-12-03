@@ -5498,3 +5498,28 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   cargo).
 - Alternatives considered: keeping the refusal for free flights (D-297); an "accept anyway" that keeps the rolled
   passengers (paid for people not flown).
+
+## D-322 — The dashboard redesign is a spike on its own branch
+- Date: 2026-12-03
+- Status: Accepted
+- Decided by: Dave
+- Area: build
+- Decision: Milestone 20, the dashboard redesign (`docs/dashboard-redesign.md`), is built as a spike on the branch
+  `dashboard-redesign-v1`, cut from `main` at `d51d400`. If Dave keeps it: a code review, then `main` is fast-forwarded
+  to the branch (rebased onto `main` first if `main` moved) and pushed. If not: back to `main` and the branch is
+  deleted. An exception to D-038's "no feature branches", like D-051's test builds.
+- Why: Dave wants to try the new look in real flights and be able to drop it without leaving anything on `main`.
+- Alternatives considered: building on `main` (hard to undo); a second Live page behind a flag on `main` (both kept
+  working side by side, and dead code if dropped).
+
+## D-323 — The dashboard redesign changes only what Live shows
+- Date: 2026-12-03
+- Status: Accepted
+- Decided by: Dave
+- Area: app
+- Decision: The redesign (D-322) removes things from the screen only: what BlockTime collects, logs, fetches and
+  scores stays as it is. ATC and the ATIS are still fetched and logged, the debrief still scores every check
+  (the altimeter checks 7 and 9 included, though the ALT STD lamp goes), and the predictions are still computed. Code
+  that only fed something removed from the screen stays in the spike.
+- Why: Dave: "this is a visual change to the UI only, not to anything that actually happens under the hood."
+- Alternatives considered: trimming the fetches and readers that no longer show (left for later, if ever).
