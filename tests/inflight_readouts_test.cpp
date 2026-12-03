@@ -2,8 +2,8 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The in-flight panel's readouts by phase (D-194, D-203), with the values of Dave's KSAN → KSJC leg: SOULS and FUEL
-// REMAINING first in every phase, then the phase's own.
+// The in-flight panel's readouts by phase (D-194, D-203; milestone 20's trimmed lists), with the values of Dave's
+// KSAN → KSJC leg: SOULS first in every phase, then the phase's own, at most six.
 
 #include <ostream>
 
@@ -73,11 +73,6 @@ ReadoutView flagged(ReadoutView v) {
 }
 
 ReadoutView souls() { return r("SOULS", "49", "", "44 PAX + 5 CREW"); }
-ReadoutView fuel(const char* value) {
-    ReadoutView v = r("FUEL REMAINING", value, "H:MM");
-    v.ticks = true;
-    return v;
-}
 
 // The predictions' readouts tick in place, never flip (D-213).
 ReadoutView ticking(ReadoutView v) {
@@ -104,8 +99,8 @@ ReadoutView readoutTitled(const std::vector<ReadoutView>& readouts, const char* 
     return {};
 }
 
-std::vector<ReadoutView> withEmergency(const char* fuelValue, std::vector<ReadoutView> rest) {
-    std::vector<ReadoutView> out{souls(), fuel(fuelValue)};
+std::vector<ReadoutView> withSouls(std::vector<ReadoutView> rest) {
+    std::vector<ReadoutView> out{souls()};
     out.insert(out.end(), rest.begin(), rest.end());
     return out;
 }
@@ -131,8 +126,7 @@ TEST(InFlightReadouts, Departure) {
     InFlightFacts f = ksanKsjc();
     f.fuelLb = 13420;
     EXPECT_EQ(inFlightReadouts(PanelPhase::Departure, f),
-              withEmergency("2:47", {r("RUNWAY", "27", "", "275° · ATC"), r("SQUAWK", "3166"),
-                                     words(r("WIND", "Calm", "", "ATIS")), r("ALTIMETER", "30.09", "inHg")}));
+              withSouls({r("RUNWAY", "27", "", "275° · ATC"), r("ALTIMETER", "30.09", "inHg")}));
 }
 
 TEST(InFlightReadouts, DepartureRunwayChangedIsFlagged) {
@@ -141,12 +135,12 @@ TEST(InFlightReadouts, DepartureRunwayChangedIsFlagged) {
     f.departure.runwayChanged = true;
     f.departure.runwayTag = "PLAN 27";
     f.departure.headingDeg = 95;
-    EXPECT_EQ(inFlightReadouts(PanelPhase::Departure, f)[2], flagged(r("RUNWAY", "09", "", "PLAN 27")));
+    EXPECT_EQ(inFlightReadouts(PanelPhase::Departure, f)[1], flagged(r("RUNWAY", "09", "", "PLAN 27")));
 }
 
 TEST(InFlightReadouts, Climb) {
     EXPECT_EQ(inFlightReadouts(PanelPhase::Climb, ksanKsjc()),
-              withEmergency("1:34", {r("CRUISE", "FL400"), toc(), tod(), landingAt()}));
+              withSouls({r("CRUISE", "FL400"), toc(), tod(), landingAt()}));
 }
 
 // D-192, D-213: the predictions in the climb.
@@ -159,11 +153,11 @@ TEST(InFlightReadouts, ClimbPredictions) {
     f.landingTime = "12:20 PM";
     f.planLandingTime = "12:24 PM";
     EXPECT_EQ(inFlightReadouts(PanelPhase::Climb, f),
-              withEmergency("1:34", {r("CRUISE", "FL400"), toc("42", "11:01 AM"), tod("180", "11:22 AM"),
+              withSouls({r("CRUISE", "FL400"), toc("42", "11:01 AM"), tod("180", "11:22 AM"),
                                      landingAt("12:20 PM", "PLAN 12:24 PM")}));
 }
 
-// Two rows of four in the cruise, and DEST ALTIMETER on a third (D-256).
+// One row in the cruise (milestone 20: DEST ATIS and DEST ALTIMETER no longer shown).
 TEST(InFlightReadouts, CruisePredictions) {
     InFlightFacts f = ksanKsjc();
     f.destinationAtis = &kKsjcAtis;
@@ -175,8 +169,7 @@ TEST(InFlightReadouts, CruisePredictions) {
     f.fuelAtLandingLb = 6380;
     f.planLandingFuelLb = 6175;
     EXPECT_EQ(inFlightReadouts(PanelPhase::Cruise, f),
-              withEmergency("1:34", {r("CRUISE", "FL400"), words(r("DEST ATIS", "JULIETT", "", "30L 30R")),
-                                     destAltimeter(), tod("63", "11:22 AM"), landingAt("12:20 PM", "PLAN 12:24 PM"),
+              withSouls({r("CRUISE", "FL400"), tod("63", "11:22 AM"), landingAt("12:20 PM", "PLAN 12:24 PM"),
                                      fuelAtLanding("6,380", "PLAN 6,175"), r("ARR GATE", "4")}));
 }
 
@@ -185,14 +178,12 @@ TEST(InFlightReadouts, Cruise) {
     f.destinationAtis = &kKsjcAtis;
     f.gate = "Gate 4";  // SayIntentions' pick, usually in cruise (0.15.1)
     EXPECT_EQ(inFlightReadouts(PanelPhase::Cruise, f),
-              withEmergency("1:34", {r("CRUISE", "FL400"), words(r("DEST ATIS", "JULIETT", "", "30L 30R")),
-                                     destAltimeter(), tod(), landingAt(), fuelAtLanding(), r("ARR GATE", "4")}));
+              withSouls({r("CRUISE", "FL400"), tod(), landingAt(), fuelAtLanding(), r("ARR GATE", "4")}));
 }
 
 TEST(InFlightReadouts, CruiseBeforeDestAtis) {
     EXPECT_EQ(inFlightReadouts(PanelPhase::Cruise, ksanKsjc()),
-              withEmergency("1:34", {r("CRUISE", "FL400"), words(r("DEST ATIS", "")), destAltimeter(""), tod(),
-                                     landingAt(), fuelAtLanding(), r("ARR GATE", "")}));
+              withSouls({r("CRUISE", "FL400"), tod(), landingAt(), fuelAtLanding(), r("ARR GATE", "")}));
 }
 
 // D-256: on a flight under 200 nm the destination ATIS arrives just after liftoff, so the climb shows its altimeter
@@ -200,10 +191,10 @@ TEST(InFlightReadouts, CruiseBeforeDestAtis) {
 TEST(InFlightReadouts, ClimbShowsDestAltimeterOnceIn) {
     InFlightFacts f = ksanKsjc();
     EXPECT_EQ(inFlightReadouts(PanelPhase::Climb, f),
-              withEmergency("1:34", {r("CRUISE", "FL400"), toc(), tod(), landingAt()}));
+              withSouls({r("CRUISE", "FL400"), toc(), tod(), landingAt()}));
     f.destinationAtis = &kKsjcAtis;
     EXPECT_EQ(inFlightReadouts(PanelPhase::Climb, f),
-              withEmergency("1:34", {r("CRUISE", "FL400"), toc(), tod(), landingAt(), destAltimeter()}));
+              withSouls({r("CRUISE", "FL400"), toc(), tod(), landingAt(), destAltimeter()}));
 }
 
 TEST(InFlightReadouts, Arrival) {
@@ -211,22 +202,16 @@ TEST(InFlightReadouts, Arrival) {
     f.destinationAtis = &kKsjcAtis;
     f.atcStar = "SILCN6 TROXX";
     f.atcRunway = "30L";
-    ReadoutView approaches = words(r("APPROACHES", "ILS 30L · RNAV-Z 30R"));
-    approaches.wide = true;
     EXPECT_EQ(inFlightReadouts(PanelPhase::Arrival, f),
-              withEmergency("1:34", {words(r("ATIS", "JULIETT")), words(r("RUNWAYS", "30L 30R")), approaches,
-                                     words(r("WIND", "Variable / 4 kt")), r("OAT", "17", "°C"),
-                                     r("ALTIMETER", "30.19", "inHg", "SET AT TL"), words(r("CONDITION", "DRY")),
-                                     words(r("STAR", "SILCN6 TROXX", "", "ATC")), r("LANDING RWY", "30L", "", "ATC"),
-                                     r("ARR GATE", "")}));
+              withSouls({r("ALTIMETER", "30.19", "inHg", "SET AT TL"), words(r("CONDITION", "DRY")),
+                         r("LANDING RWY", "30L", "", "ATC"), r("ARR GATE", "")}));
 }
 
 TEST(InFlightReadouts, ArrivalBeforeAtcUsesThePlan) {
     InFlightFacts f = ksanKsjc();
     f.destinationAtis = &kKsjcAtis;
     const auto out = inFlightReadouts(PanelPhase::Arrival, f);
-    EXPECT_EQ(out[9], words(r("STAR", "SILCN6 TROXX", "", "PLAN")));
-    EXPECT_EQ(out[10], r("LANDING RWY", "30L", "", "ATIS"));  // the ATIS's first arriving runway, the plan's too
+    EXPECT_EQ(readoutTitled(out, "LANDING RWY"), r("LANDING RWY", "30L", "", "ATIS"));  // the ATIS's first arriving runway, the plan's too
 }
 
 TEST(InFlightReadouts, ArrivalFlagsAtcRunway) {
@@ -234,8 +219,7 @@ TEST(InFlightReadouts, ArrivalFlagsAtcRunway) {
     f.atcRunway = "30R";
     f.atcStar = "BRIXX1 TROXX";
     const auto out = inFlightReadouts(PanelPhase::Arrival, f);
-    EXPECT_EQ(out[10], flagged(r("LANDING RWY", "30R", "", "PLAN 30L")));
-    EXPECT_EQ(out[9], flagged(words(r("STAR", "BRIXX1 TROXX", "", "PLAN SILCN6"))));
+    EXPECT_EQ(readoutTitled(out, "LANDING RWY"), flagged(r("LANDING RWY", "30R", "", "PLAN 30L")));
 }
 
 TEST(InFlightReadouts, ShortFinal) {
@@ -248,14 +232,14 @@ TEST(InFlightReadouts, ShortFinal) {
     f.fuelLb = 7410;
     f.gate = "Parking 70";
     EXPECT_EQ(inFlightReadouts(PanelPhase::ShortFinal, f),
-              withEmergency("1:32", {words(r("WIND", "360° / 4 kt", "", "TOWER")), r("RUNWAY", "30L", "", "ATC"),
+              withSouls({words(r("WIND", "360° / 4 kt", "", "TOWER")), r("RUNWAY", "30L", "", "ATC"),
                                      r("VREF", "129", "KT", "FLAPS 40"), words(r("ARR GATE", "Parking 70"))}));
 }
 
 TEST(InFlightReadouts, ShortFinalWindFromTheAtisWithoutTheTower) {
     InFlightFacts f = ksanKsjc();
     f.destinationAtis = &kKsjcAtis;
-    EXPECT_EQ(inFlightReadouts(PanelPhase::ShortFinal, f)[2], words(r("WIND", "Variable / 4 kt", "", "ATIS")));
+    EXPECT_EQ(inFlightReadouts(PanelPhase::ShortFinal, f)[1], words(r("WIND", "Variable / 4 kt", "", "ATIS")));
 }
 
 TEST(InFlightReadouts, Landed) {
@@ -267,20 +251,20 @@ TEST(InFlightReadouts, Landed) {
     f.fuelLb = 7190;
     ReadoutView landing = r("LANDING", "", "", "−100 FPM · 1.18 G");
     landing.stars = 5;
-    EXPECT_EQ(inFlightReadouts(PanelPhase::Landed, f), withEmergency("1:29", {landing, r("ARR GATE", "4")}));
+    EXPECT_EQ(inFlightReadouts(PanelPhase::Landed, f), withSouls({landing, r("ARR GATE", "4")}));
 }
 
-TEST(InFlightReadouts, SoulsAndFuelFirstInEveryPhase) {
+TEST(InFlightReadouts, SoulsFirstInEveryPhase) {
     InFlightFacts f = ksanKsjc();
+    f.destinationAtis = &kKsjcAtis;  // the longest lists
     for (PanelPhase p : {PanelPhase::Departure, PanelPhase::Climb, PanelPhase::Cruise, PanelPhase::Arrival,
                          PanelPhase::ShortFinal, PanelPhase::Landed}) {
         const auto out = inFlightReadouts(p, f);
-        ASSERT_GE(out.size(), 2u);
+        ASSERT_GE(out.size(), 1u);
         EXPECT_EQ(out[0], souls());
-        EXPECT_EQ(out[1], fuel("1:34"));
+        EXPECT_LE(out.size(), 6u);  // one row (milestone 20)
+        for (const ReadoutView& v : out) EXPECT_NE(v.title, "FUEL REMAINING");  // the TIME counter shows it
     }
-    f.plan.enduranceS = 0;  // no endurance figure: a dash
-    EXPECT_EQ(inFlightReadouts(PanelPhase::Climb, f)[1], fuel(""));
     f.passengers = 0;
     f.crew = 2;  // a freighter
     EXPECT_EQ(inFlightReadouts(PanelPhase::Climb, f)[0], r("SOULS", "2", "", "2 CREW"));
@@ -292,7 +276,7 @@ TEST(InFlightReadouts, ArrivalAltimeterNamesTheLevel) {
     f.destinationAtis = &kKsjcAtis;
     f.destinationTransitionLevelFt = 19500;
     EXPECT_EQ(readoutTitled(inFlightReadouts(PanelPhase::Arrival, f), "ALTIMETER").tag, "SET AT FL195");
-    EXPECT_EQ(readoutTitled(inFlightReadouts(PanelPhase::Cruise, f), "DEST ALTIMETER").tag, "SET AT FL195");
+    EXPECT_EQ(readoutTitled(inFlightReadouts(PanelPhase::Climb, f), "DEST ALTIMETER").tag, "SET AT FL195");
     f.destinationTransitionLevelFt = 0;
     EXPECT_EQ(readoutTitled(inFlightReadouts(PanelPhase::Arrival, f), "ALTIMETER").tag, "SET AT TL");
     EXPECT_EQ(transitionLevelText(19500), "FL195");

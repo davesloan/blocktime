@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Dave Sloan
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The in-flight panel's readouts for each phase (D-194, docs/dashboard.md "Phase readouts"). Every phase starts with
-// SOULS and FUEL REMAINING (D-203); a readout with no value is still listed, with "" for the dash, so the grid
-// doesn't jump.
+// The in-flight panel's readouts for each phase (D-194, docs/dashboard.md "Phase readouts"; trimmed in milestone 20,
+// docs/dashboard-redesign.md). Every phase starts with SOULS, at most six in all; a readout with no value is still
+// listed, with "" for the dash, so the row doesn't jump.
 
 #pragma once
 

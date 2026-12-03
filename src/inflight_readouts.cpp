@@ -78,16 +78,11 @@ std::string cruiseText(int ft) {
     return formatNumber(ft);
 }
 
-std::vector<ReadoutView> emergency(const InFlightFacts& f) {
+// SOULS, first in every phase. Milestone 20: FUEL REMAINING went to the TIME counter.
+ReadoutView souls(const InFlightFacts& f) {
     const std::string crew = std::format("{} CREW", f.crew);
-    ReadoutView souls = readout("SOULS", std::to_string(f.passengers + f.crew), "",
-                                f.passengers > 0 ? std::format("{} PAX + {}", f.passengers, crew) : crew);
-    ReadoutView fuel = readout("FUEL REMAINING", "", "H:MM");
-    if (const auto minutes = fuelRemainingMinutes(f.fuelLb, f.plan)) {
-        fuel.value = std::format("{}:{:02}", *minutes / 60, *minutes % 60);
-    }
-    fuel.ticks = true;
-    return {souls, fuel};
+    return readout("SOULS", std::to_string(f.passengers + f.crew), "",
+                   f.passengers > 0 ? std::format("{} PAX + {}", f.passengers, crew) : crew);
 }
 
 void departure(const InFlightFacts& f, std::vector<ReadoutView>& out) {
@@ -100,8 +95,6 @@ void departure(const InFlightFacts& f, std::vector<ReadoutView>& out) {
         runway.tag = d.headingDeg ? std::format("{:03}° · {}", *d.headingDeg, d.runwayTag) : d.runwayTag;
     }
     out.push_back(runway);
-    out.push_back(readout("SQUAWK", f.clearance.squawk));
-    out.push_back(words(readout("WIND", d.wind, "", d.wind.empty() ? "" : "ATIS")));
     const auto [altimeter, unit] = valueAndUnit(d.altimeter);
     const std::string std_ = !altimeter.empty() && f.originTransitionAltitudeFt > 0
                                  ? "STD AT " + formatNumber(f.originTransitionAltitudeFt)
@@ -125,22 +118,11 @@ ReadoutView destinationAltimeter(const InFlightFacts& f) {
 void arrival(const InFlightFacts& f, std::vector<ReadoutView>& out) {
     const nlohmann::json empty = nlohmann::json::object();
     const nlohmann::json& atis = f.destinationAtis ? *f.destinationAtis : empty;
-    out.push_back(words(readout("ATIS", phoneticWord(field(atis, "letter")))));
-    out.push_back(words(readout("RUNWAYS", runwayList(field(atis, "arriving")))));
-    ReadoutView approaches = words(readout("APPROACHES", atisApproaches(field(atis, "text"))));
-    approaches.wide = true;
-    out.push_back(approaches);
-    out.push_back(words(readout("WIND", f.destinationAtis ? atisWindText(atis) : "")));
-    const auto temperature = metarTemperatureC(field(atis, "metar"));
-    out.push_back(readout("OAT", temperature ? std::to_string(*temperature) : "", "°C"));
     const auto [altimeter, unit] = valueAndUnit(altimeterText(field(atis, "altimeter")));
     out.push_back(readout("ALTIMETER", altimeter, unit, altimeter.empty() ? "" : setAtText(f)));
     std::string condition;
     if (f.destinationAtis) condition = metarPrecipitation(field(atis, "metar")) ? "WET" : "DRY";
     out.push_back(words(readout("CONDITION", condition)));
-    std::string planStar = f.plan.star;
-    if (!planStar.empty() && !f.plan.starTransition.empty()) planStar += " " + f.plan.starTransition;
-    out.push_back(words(planAgainst("STAR", f.atcStar, "", "", planStar, true)));
     out.push_back(landingRunwayReadout("LANDING RWY", f));
 }
 
@@ -205,7 +187,7 @@ PanelPhase panelPhase(std::string_view phase, bool onFinal, bool touchedDown) {
 }
 
 std::vector<ReadoutView> inFlightReadouts(PanelPhase phase, const InFlightFacts& f) {
-    std::vector<ReadoutView> out = emergency(f);
+    std::vector<ReadoutView> out{souls(f)};
     switch (phase) {
         case PanelPhase::Departure: departure(f, out); break;
         case PanelPhase::Climb:
@@ -217,13 +199,6 @@ std::vector<ReadoutView> inFlightReadouts(PanelPhase phase, const InFlightFacts&
             break;
         case PanelPhase::Cruise: {
             out.push_back(readout("CRUISE", cruiseText(f.cruiseLevelFt)));
-            ReadoutView dest = words(readout("DEST ATIS", ""));
-            if (f.destinationAtis) {
-                dest.value = phoneticWord(field(*f.destinationAtis, "letter"));
-                dest.tag = runwayList(field(*f.destinationAtis, "arriving"));
-            }
-            out.push_back(dest);
-            out.push_back(destinationAltimeter(f));
             out.push_back(ahead("TOP OF DESCENT", f.todNm, f.todTime));
             out.push_back(landingTime(f));
             out.push_back(fuelAtLanding(f));

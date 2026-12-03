@@ -4070,12 +4070,16 @@ TEST(InFlightModel, KsanKsjcReplay) {
     int latest = 0;
     for (const QVariant& s : m.atcSlots()) latest += s.toMap()["latest"].toBool() ? 1 : 0;
     EXPECT_EQ(latest, 3);
-    bool julietT = false;
+    // The destination ATIS (JULIETT) is in: the arrival's altimeter and condition come from it (milestone 20 dropped
+    // the ATIS readout itself).
+    QString altimeter, condition;
     for (const QVariant& rd : m.readouts()) {
         const QVariantMap map = rd.toMap();
-        if (map["title"].toString() == "ATIS") julietT = map["value"].toString() == "JULIETT";
+        if (map["title"].toString() == "ALTIMETER") altimeter = map["value"].toString();
+        if (map["title"].toString() == "CONDITION") condition = map["value"].toString();
     }
-    EXPECT_TRUE(julietT);
+    EXPECT_FALSE(altimeter.isEmpty());
+    EXPECT_FALSE(condition.isEmpty());
     EXPECT_EQ(m.readouts()[0].toMap()["title"].toString(), "SOULS");
 }
 

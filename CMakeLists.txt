@@ -69,6 +69,7 @@ add_library(blocktime-core STATIC
   src/logbook.cpp
   src/track_bands.cpp
   src/odometer.cpp
+  src/live_track.cpp
   src/flight_summary.cpp
   src/flight_milestones.cpp
   src/settled_money.cpp
@@ -221,6 +222,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/local_time_test.cpp
     tests/track_bands_test.cpp
     tests/odometer_test.cpp
+    tests/live_track_test.cpp
     tests/flight_summary_test.cpp
     tests/error_log_test.cpp
     tests/event_log_test.cpp
