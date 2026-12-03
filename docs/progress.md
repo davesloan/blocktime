@@ -22,6 +22,26 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-03 — The dashboard redesign spike is dropped (D-325)
+
+**Done:**
+- Milestone 20 was built on `dashboard-redesign-v1` (0.30.0: plan, build, its own progress entry and D-324 are all on
+  that branch, pushed to `origin`). Dave tried it in replays and dropped all of it (D-325).
+- Switched back to `main` (0.29.0) and rebuilt x64-release from it. The branch is kept, locally and on `origin`.
+
+**Working / verified:** release builds with no warnings; 1,562 tests pass.
+
+**Unverified or broken:** nothing new on `main`.
+
+**Next step:**
+- Dave test-flies the journey work (milestones 19–19d) on `main`, then audits those flights with the flight-audit
+  skill.
+- An idea Dave raised, not started: warn while building a journey when a stop has no gate big enough for the chosen
+  type (e.g. a 777 at KABQ or KMEM). The recorder already reads each airport's `TAXI_PARKING` (type and radius); it's
+  unknown whether facility requests are answered at the main menu (check Dave's event logs first, then a probe).
+
+---
+
 ## 2026-12-03 — Milestone 20 designed: the dashboard redesign, a spike (D-322, D-323)
 
 **Done:**

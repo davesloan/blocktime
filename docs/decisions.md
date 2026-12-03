@@ -5501,7 +5501,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-322 — The dashboard redesign is a spike on its own branch
 - Date: 2026-12-03
-- Status: Accepted
+- Status: Accepted (the spike was dropped, and the branch kept, by D-325)
 - Decided by: Dave
 - Area: build
 - Decision: Milestone 20, the dashboard redesign (`docs/dashboard-redesign.md`), is built as a spike on the branch
@@ -5524,3 +5524,17 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   that only fed something removed from the screen stays in the spike.
 - Why: Dave: "this is a visual change to the UI only, not to anything that actually happens under the hood."
 - Alternatives considered: trimming the fetches and readers that no longer show (left for later, if ever).
+
+## D-325 — The dashboard redesign spike is dropped; its branch is kept
+- Date: 2026-12-03
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: Dave flew the milestone 20 spike (0.30.0 on `dashboard-redesign-v1`) in replays and doesn't want any of
+  it. `main` stays on the dashboard as built (0.29.0); nothing from the branch is merged. Unlike D-322's plan, the
+  branch is **not deleted**: it stays local and on `origin` as a record. Its own decision, D-324 (Claude's building
+  calls), lives only on the branch, so the next new decision on `main` is D-326. `docs/dashboard-redesign.md` and
+  the m20 mockups stay on `main` as the record of what was tried.
+- Why: Dave saw it working and hated all of it; he wants to test the journey work (milestone 19) on `main` instead.
+- Alternatives considered: keeping parts of it (Dave said no to all of it); deleting the branch, as D-322 planned
+  (Dave asked to keep it).

@@ -1,5 +1,8 @@
 # Dashboard redesign v1 (milestone 20, a spike)
 
+> **Dropped (2026-12-03, D-325).** Built as 0.30.0 on `dashboard-redesign-v1`, which is kept; Dave didn't want any
+> of it, and nothing was merged. Live is as `dashboard.md` describes. This file stays as the record of what was tried.
+
 The design for a lighter Live dashboard, from the brainstorm with Dave on 2026-12-02 and 2026-12-03. It is built as a
 **spike on the branch `dashboard-redesign-v1`** (D-322): if Dave doesn't like it, he switches back to `main` and the
 branch is dropped; if he does, `main` is fast-forwarded to it. The design itself is on `main`. `dashboard.md` describes Live as built on `main`; this
