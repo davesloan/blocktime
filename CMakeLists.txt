@@ -8,7 +8,7 @@ cmake_minimum_required(VERSION 3.25)
 # SimConnect itself is still linked statically, so no SimConnect.dll ships; the VC++ runtime comes with MSFS.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
 
-project(blocktime VERSION 0.29.0 LANGUAGES CXX)
+project(blocktime VERSION 0.30.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -68,6 +68,7 @@ add_library(blocktime-core STATIC
   src/local_time.cpp
   src/logbook.cpp
   src/track_bands.cpp
+  src/odometer.cpp
   src/flight_summary.cpp
   src/flight_milestones.cpp
   src/settled_money.cpp
@@ -219,6 +220,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/dates_test.cpp
     tests/local_time_test.cpp
     tests/track_bands_test.cpp
+    tests/odometer_test.cpp
     tests/flight_summary_test.cpp
     tests/error_log_test.cpp
     tests/event_log_test.cpp
@@ -523,6 +525,8 @@ if(BLOCKTIME_BUILD_TESTS)
     GTest::gtest_main)
   target_include_directories(blocktime-qt-tests PRIVATE tests)
   target_compile_definitions(blocktime-qt-tests PRIVATE BLOCKTIME_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  # qt_models_test.cpp holds most of the Qt model tests: past MSVC's default section limit in debug builds.
+  target_compile_options(blocktime-qt-tests PRIVATE /bigobj)
   add_dependencies(blocktime-qt-tests blocktime-app)
   gtest_discover_tests(blocktime-qt-tests)
 endif()
