@@ -69,6 +69,7 @@
 #include "dispatch_model.h"
 #include "your_flight_model.h"
 #include "dashboard_header.h"
+#include "live_map_model.h"
 #include "inflight_model.h"
 #include "preflight_model.h"
 #include "qml_hot_reload.h"
@@ -680,6 +681,8 @@ int main(int argc, char* argv[]) {
         liveHeader.emplace(bridge, plannedFlight, airlineIcao, QString::fromStdString(airline.airlineName()));
     }
     DashboardHeader* header = demo ? demoHeader.get() : &*liveHeader;
+    // The live map beside the header (milestone 20, D-324).
+    LiveMapModel liveMap(bridge, *header);
     // The Pre-Flight panel (D-153): the planned flight with SayIntentions' ATIS and clearance; --demo's own flight.
     PreFlightModel preflight(bridge, demo ? static_cast<FlightSource&>(*demoPlanned) : plannedFlight);
     // The in-flight panel (D-194): block out to block in. SOULS counts the crew at rates.yaml's VIP multiple (D-203).
@@ -802,6 +805,7 @@ int main(int argc, char* argv[]) {
                             {"dispatch", QVariant::fromValue(&dispatch)},
                             {"plannedFlight", QVariant::fromValue(&plannedFlight)},
                             {"dashboard", QVariant::fromValue(header)},
+                            {"liveMap", QVariant::fromValue(&liveMap)},
                             {"preflight", QVariant::fromValue(&preflight)},
                             {"inflight", QVariant::fromValue(&inflight)},
                             {"airlineName", QString::fromStdString(airline.airlineName())},

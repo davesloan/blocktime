@@ -23,6 +23,7 @@
 #include "rates.h"
 #include "recorder_bridge.h"
 #include "dashboard_header.h"
+#include "live_map_model.h"
 #include "inflight_model.h"
 #include "preflight_model.h"
 #include "replay_planned_flight.h"
@@ -34,6 +35,7 @@ class ReplaySession : public QObject {
     Q_PROPERTY(RecorderBridge* bridge READ bridge NOTIFY restarted)
     Q_PROPERTY(FlightSource* plannedFlight READ plannedFlight NOTIFY restarted)
     Q_PROPERTY(DashboardHeader* header READ header NOTIFY restarted)
+    Q_PROPERTY(LiveMapModel* liveMap READ liveMap NOTIFY restarted)
     Q_PROPERTY(PreFlightModel* preflight READ preflight NOTIFY restarted)
     Q_PROPERTY(InFlightModel* inflight READ inflight NOTIFY restarted)
     Q_PROPERTY(double speed READ speed NOTIFY stateChanged)
@@ -50,6 +52,7 @@ public:
     RecorderBridge* bridge() const { return bridge_; }
     FlightSource* plannedFlight() const { return planned_; }
     DashboardHeader* header() const { return header_; }
+    LiveMapModel* liveMap() const { return liveMap_; }
     PreFlightModel* preflight() const { return preflight_; }
     InFlightModel* inflight() const { return inflight_; }
     double speed() const { return clock_.speed(); }
@@ -91,6 +94,7 @@ private:
     RecorderBridge* bridge_ = nullptr;
     ReplayPlannedFlight* planned_ = nullptr;
     DashboardHeader* header_ = nullptr;
+    LiveMapModel* liveMap_ = nullptr;
     PreFlightModel* preflight_ = nullptr;
     InFlightModel* inflight_ = nullptr;
     QTimer timer_;

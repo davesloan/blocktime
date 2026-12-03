@@ -56,8 +56,10 @@ class DashboardHeader : public QObject {
     // From block out: "On time", "Early ~4m", "Delayed ~4m"; at block in without the ~ (D-192). "" before block out.
     Q_PROPERTY(QString punctualityText READ punctualityText NOTIFY changed)
     Q_PROPERTY(QString punctuality READ punctuality NOTIFY changed)  // "", "on_time", "early", "delayed": the colour
-    // "127 NM flown · 103 NM to go", with " · FL350 · M.74" from liftoff to touchdown (D-210)
+    // "127 NM flown · 103 NM to go"
     Q_PROPERTY(QString distanceText READ distanceText NOTIFY changed)
+    // "FL350 · M.74" from liftoff to touchdown (D-210), on a line of its own (milestone 20); "" otherwise
+    Q_PROPERTY(QString altitudeSpeedText READ altitudeSpeedText NOTIFY changed)
     // D-273: [{kind: "toc" | "step" | "tod", share, reached}], at the plan's places until flown, then where they happened
     Q_PROPERTY(QVariantList routeMarks READ routeMarks NOTIFY changed)
     Q_PROPERTY(double progress READ progress NOTIFY changed)                 // 0..1 along the route
@@ -87,6 +89,7 @@ public:
     QString punctualityText() const;
     QString punctuality() const;
     QString distanceText() const;
+    QString altitudeSpeedText() const;
     QVariantList routeMarks() const;
     // The predictions for the in-flight panel (InFlightModel) and the lines above; nothing without a plan's times.
     blocktime::Predictions predictions() const;

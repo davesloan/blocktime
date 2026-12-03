@@ -58,6 +58,7 @@ ReplaySession::ReplaySession(std::filesystem::path logDir, QString flightId, std
 
 void ReplaySession::makeBridge() {
     if (bridge_) bridge_->deleteLater();
+    if (liveMap_) liveMap_->deleteLater();
     if (header_) header_->deleteLater();
     if (preflight_) preflight_->deleteLater();
     if (inflight_) inflight_->deleteLater();
@@ -68,6 +69,7 @@ void ReplaySession::makeBridge() {
     bridge_->setSettledLookup([view = view_](const QString&) { return view; });
     planned_ = new ReplayPlannedFlight(view_, *bridge_, flightId_, this);
     header_ = new DashboardHeader(*bridge_, *planned_, airlineIcao_, airlineName_, this);
+    liveMap_ = new LiveMapModel(*bridge_, *header_, this);
     preflight_ = new PreFlightModel(*bridge_, *planned_, this);
     inflight_ = new InFlightModel(*bridge_, *planned_, static_cast<int>(rates_.vipFlightAttendantsTimes), this);
 }

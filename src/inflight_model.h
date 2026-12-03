@@ -36,7 +36,8 @@ class InFlightModel : public QObject {
     Q_PROPERTY(bool visible READ visible NOTIFY changed)
     Q_PROPERTY(bool finishable READ finishable NOTIFY changed)      // after block in, until Finish Flight: the button
     Q_PROPERTY(bool animate READ animate NOTIFY animateChanged)     // false while a replay catches up: nothing flips
-    // [{name: "BEACON", lens: "red"|"white"|"amber"|"green", known, lit, wrong}] in the strip's order
+    // [{name: "BEACON", lens: "red"|"white"|"amber"|"green", known, lit, wrong}]: the left stack (BEACON, STROBE,
+    // LANDING), then the right (SEAT BELTS, APU, GEAR DN). ALT STD isn't shown (milestone 20, D-323).
     Q_PROPERTY(QVariantList lamps READ lamps NOTIFY changed)
     Q_PROPERTY(bool flashOn READ flashOn NOTIFY flashChanged)       // toggles every second while a lamp is wrong
     Q_PROPERTY(QString speedFace READ speedFace NOTIFY changed)     // "gs" on the ground below 40 kt, else "ias"
@@ -56,6 +57,12 @@ class InFlightModel : public QObject {
     Q_PROPERTY(double planFuelLb READ planFuelLb NOTIFY changed)    // the plan's fuel here: the gauge's bug; -1 = none
     // [{title, value, aside, latest, spacer}]: aside is the local time when the slot has no qualifier
     Q_PROPERTY(QVariantList atcSlots READ atcSlots NOTIFY changed)
+    // The odometer counters (milestone 20): the latest sample's values, the fuel endurance in whole minutes.
+    Q_PROPERTY(bool hasValues READ hasValues NOTIFY changed)          // a sample has come: before it the wheels are blank
+    Q_PROPERTY(double iasKt READ iasKt NOTIFY changed)
+    Q_PROPERTY(double gsKt READ gsKt NOTIFY changed)
+    Q_PROPERTY(double machHundredths READ machHundredths NOTIFY changed)  // Mach × 100
+    Q_PROPERTY(int enduranceMin READ enduranceMin NOTIFY changed)    // fuelRemainingMinutes; -1 = none (blank wheels)
     Q_PROPERTY(QString phaseTitle READ phaseTitle NOTIFY changed)   // "DEPARTURE", "CLIMB", … "LANDED"
     // [{title, value, unit, tag, flagged, words, wide, ticks, stars}]
     Q_PROPERTY(QVariantList readouts READ readouts NOTIFY changed)
@@ -83,6 +90,11 @@ public:
     double speedKt() const;
     QString machText() const;
     double speedBugKt() const;
+    bool hasValues() const { return bridge_.hasSample(); }
+    double iasKt() const { return bridge_.iasKt(); }
+    double gsKt() const { return bridge_.gsKt(); }
+    double machHundredths() const { return bridge_.lastSample().mach * 100.0; }
+    int enduranceMin() const;
     double altitudeFt() const { return bridge_.altitudeFt(); }
     QString altimeterSetting() const;
     QString altitudeFace() const { return face_.radio() ? QStringLiteral("radio") : QStringLiteral("altimeter"); }

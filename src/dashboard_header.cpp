@@ -254,10 +254,13 @@ QVariantList DashboardHeader::routeMarks() const {
 QString DashboardHeader::distanceText() const {
     const RouteProgress& progress = live().progress();
     if (progress.totalNm() <= 0) return {};
-    const QString line = QString::fromUtf8("%1 NM flown · %2 NM to go")
-                             .arg(std::lround(progress.flownNm()))
-                             .arg(std::lround(progress.toGoNm()));
-    if (!live().airborne() || live().touchdown()) return line;
+    return QString::fromUtf8("%1 NM flown · %2 NM to go")
+        .arg(std::lround(progress.flownNm()))
+        .arg(std::lround(progress.toGoNm()));
+}
+
+QString DashboardHeader::altitudeSpeedText() const {
+    if (!live().airborne() || live().touchedDown()) return {};
     // D-210: feet below the transition, a flight level above it; indicated airspeed, in Mach by D-140's rule.
     const int altFt = static_cast<int>(std::lround(bridge_.altitudeFt()));
     const auto& flight = live().flight();
@@ -267,8 +270,7 @@ QString DashboardHeader::distanceText() const {
                                      effectiveTransitionFt(plan ? plan->destinationTransitionLevelFt : 0));
     const QString speed =
         bridge_.showMach() ? bridge_.machText() : QString("%1 KT").arg(std::lround(bridge_.iasKt()));
-    return line + QString::fromUtf8(" · ") + q(altitudeText(altFt, level)).toUpper() + QString::fromUtf8(" · ") +
-           speed;
+    return q(altitudeText(altFt, level)).toUpper() + QString::fromUtf8(" · ") + speed;
 }
 
 QVariantList DashboardHeader::arcShares() const {

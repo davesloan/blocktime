@@ -437,6 +437,8 @@ qt_add_qml_module(blocktime-app
     src/money_lines_qml.h src/money_lines_qml.cpp
     src/money_card_qml.h src/money_card_qml.cpp
     src/dashboard_header.h src/dashboard_header.cpp
+    src/live_map_model.h src/live_map_model.cpp
+    src/odometer_wheels.h src/odometer_wheels.cpp
     src/preflight_model.h src/preflight_model.cpp
     src/inflight_model.h src/inflight_model.cpp
     src/replay_planned_flight.h src/replay_planned_flight.cpp
@@ -497,6 +499,7 @@ add_dependencies(blocktime-airframe blocktime-app)
 if(BLOCKTIME_BUILD_TESTS)
   qt_add_executable(blocktime-qt-tests
     tests/journey_page_model_test.cpp
+    tests/live_map_model_test.cpp
     tests/no_crash_dialogs.cpp
     tests/qt_models_test.cpp
     src/event_feed_model.h src/event_feed_model.cpp
@@ -516,6 +519,8 @@ if(BLOCKTIME_BUILD_TESTS)
     src/money_lines_qml.h src/money_lines_qml.cpp
     src/money_card_qml.h src/money_card_qml.cpp
     src/dashboard_header.h src/dashboard_header.cpp
+    src/live_map_model.h src/live_map_model.cpp
+    src/odometer_wheels.h src/odometer_wheels.cpp
     src/preflight_model.h src/preflight_model.cpp
     src/inflight_model.h src/inflight_model.cpp
     src/replay_planned_flight.h src/replay_planned_flight.cpp

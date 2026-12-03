@@ -34,6 +34,7 @@
 
 #include "app_event_queue.h"
 #include "dashboard_header.h"
+#include "odometer_wheels.h"
 #include "event_feed_model.h"
 #include "flight_watcher.h"
 #include "add_aircraft_model.h"
@@ -3201,8 +3202,9 @@ TEST(DashboardHeader, InFlight) {
     EXPECT_EQ(h.originLine(), "Departed " + localText(kHeaderFlight));  // the block out time
     EXPECT_GT(h.progress(), 0.4);
     EXPECT_LT(h.progress(), 0.6);
-    const QRegularExpression distance(QString::fromUtf8(R"(^\d+ NM flown · \d+ NM to go · FL330 · 0 KT$)"));
+    const QRegularExpression distance(QString::fromUtf8(R"(^\d+ NM flown · \d+ NM to go$)"));
     EXPECT_TRUE(distance.match(h.distanceText()).hasMatch()) << h.distanceText().toStdString();
+    EXPECT_EQ(h.altitudeSpeedText(), QString::fromUtf8("FL330 · 0 KT"));  // milestone 20: a line of its own
     const QVariantList shares = h.arcShares();
     ASSERT_EQ(shares.size(), 100);
     EXPECT_DOUBLE_EQ(shares[static_cast<int>(h.progress() * 100)].toDouble(), 1.0);
@@ -3407,15 +3409,14 @@ TEST(DashboardHeader, DistanceLineAltitudeAndSpeed) {
     HeaderRig r(v);
     r.blockOut();
     r.at(v.route[0].lat, v.route[0].lon, 17, 12, 0.02);
-    EXPECT_FALSE(r.h.distanceText().contains("KT")) << r.h.distanceText().toStdString();  // on the ground
+    EXPECT_FALSE(r.h.altitudeSpeedText().contains("KT")) << r.h.altitudeSpeedText().toStdString();  // on the ground
     r.liftoff();
     r.phase("climb");
     r.at(v.planFixes[0].at.lat, v.planFixes[0].at.lon, 12000, 290, 0.5);
-    EXPECT_TRUE(r.h.distanceText().endsWith(QString::fromUtf8(" · 12,000 FT · 290 KT")))
-        << r.h.distanceText().toStdString();
+    EXPECT_EQ(r.h.altitudeSpeedText(), QString::fromUtf8("12,000 FT · 290 KT"));
     r.phase("cruise");
     r.at(v.planFixes[1].at.lat, v.planFixes[1].at.lon, 35000, 260, 0.78);
-    EXPECT_TRUE(r.h.distanceText().endsWith(QString::fromUtf8(" · FL350 · M.78"))) << r.h.distanceText().toStdString();
+    EXPECT_EQ(r.h.altitudeSpeedText(), QString::fromUtf8("FL350 · M.78"));
 }
 
 // D-273: TOC and TOD at the plan's places, white until flown.
@@ -5605,4 +5606,80 @@ TEST_F(Dispatch, OpensByAirplaneId) {
     d->setDestination("KSAN");
     d->dispatch();
     EXPECT_TRUE(d->loadTitle().startsWith(QString::fromUtf8("LOAD · Ship 1 · "))) << d->loadTitle().toStdString();
+}
+
+// ---- Milestone 20 (the dashboard redesign spike): the counters and the six lamps ----
+
+TEST(OdometerWheels, FollowsTheValue) {
+    qtApp();
+    OdometerWheels w;
+    int changes = 0;
+    QObject::connect(&w, &OdometerWheels::wheelsChanged, [&changes] { ++changes; });
+    w.setKind("alt");
+    w.setValue(9999.5);
+    const QVariantList wheels = w.wheels();
+    ASSERT_EQ(wheels.size(), 6);
+    EXPECT_DOUBLE_EQ(wheels[4].toMap()["position"].toDouble(), 9.5);
+    EXPECT_TRUE(wheels[1].toMap()["carrying"].toBool());
+    EXPECT_TRUE(wheels[5].toMap()["white"].toBool());
+    EXPECT_GE(changes, 2);
+    w.setKind("time");
+    EXPECT_EQ(w.wheels()[3].toMap()["fixed"].toString(), ":");
+}
+
+TEST(InFlightModel, CountersFromTheSample) {
+    qtApp();
+    RecorderBridge b;
+    ReplayPlannedFlight f(preflightView(), b, kReplayFlight);
+    InFlightModel m(b, f, 3);
+    EXPECT_FALSE(m.hasValues());  // nothing yet: blank wheels
+    blocktime::TelemetrySample s = sampleOf(false, 452, 268, 37000, 14210);
+    s.mach = 0.78;
+    b.applySample(s);
+    EXPECT_TRUE(m.hasValues());
+    EXPECT_DOUBLE_EQ(m.iasKt(), 268);
+    EXPECT_DOUBLE_EQ(m.gsKt(), 452);
+    EXPECT_NEAR(m.machHundredths(), 78, 1e-9);
+    EXPECT_DOUBLE_EQ(m.fuelLb(), 14210);
+    const auto expected = blocktime::fuelRemainingMinutes(14210, *preflightView().brief);
+    ASSERT_TRUE(expected.has_value());
+    EXPECT_EQ(m.enduranceMin(), *expected);
+}
+
+TEST(InFlightModel, CountersBlankWithoutEndurance) {
+    qtApp();
+    RecorderBridge b;
+    PlannedFlightView v = preflightView();
+    v.brief.reset();  // no SimBrief endurance
+    ReplayPlannedFlight f(v, b, kReplayFlight);
+    InFlightModel m(b, f, 3);
+    b.applySample(sampleOf(true, 0, 0));
+    EXPECT_EQ(m.enduranceMin(), -1);
+}
+
+TEST(InFlightModel, SixLampsNoAltStd) {
+    qtApp();
+    RecorderBridge b;
+    ReplayPlannedFlight f(preflightView(), b, kReplayFlight);
+    InFlightModel m(b, f, 3);
+    QStringList names;
+    for (const QVariant& lamp : m.lamps()) names << lamp.toMap()["name"].toString();
+    EXPECT_EQ(names, (QStringList{"BEACON", "STROBE", "LANDING", "SEAT BELTS", "APU", "GEAR DN"}));
+}
+
+TEST(DashboardHeader, AltitudeAndSpeedOnTheirOwnLine) {
+    qtApp();
+    const PlannedFlightView v = ksjcView();
+    HeaderRig r(v);
+    r.blockOut();
+    r.at(v.route[0].lat, v.route[0].lon, 17, 12, 0.02);
+    EXPECT_EQ(r.h.altitudeSpeedText(), "");  // on the ground
+    r.liftoff();
+    r.phase("cruise");
+    r.at(v.planFixes[1].at.lat, v.planFixes[1].at.lon, 35000, 260, 0.78);
+    EXPECT_EQ(r.h.altitudeSpeedText(), QString::fromUtf8("FL350 · M.78"));
+    const QRegularExpression distance(QString::fromUtf8(R"(^\d+ NM flown · \d+ NM to go$)"));
+    EXPECT_TRUE(distance.match(r.h.distanceText()).hasMatch()) << r.h.distanceText().toStdString();
+    r.b.applyFlightEvent("touchdown", {{"time", HeaderRig::isoAt(r.now)}});
+    EXPECT_EQ(r.h.altitudeSpeedText(), "");
 }

@@ -26,6 +26,7 @@ ApplicationWindow {
     required property DispatchModel dispatch
     required property YourFlightModel plannedFlight
     required property DashboardHeader dashboard
+    required property LiveMapModel liveMap
     required property PreFlightModel preflight
     required property InFlightModel inflight
     required property string airlineName

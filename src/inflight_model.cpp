@@ -320,6 +320,12 @@ double InFlightModel::fuelScaleLb() const {
     return std::max(kFuelScaleStepLb, std::ceil(atBlockOut / kFuelScaleStepLb) * kFuelScaleStepLb);
 }
 
+int InFlightModel::enduranceMin() const {
+    const auto& brief = flight().brief;
+    if (!brief) return -1;
+    return blocktime::fuelRemainingMinutes(static_cast<int>(std::lround(bridge_.fuelLb())), *brief).value_or(-1);
+}
+
 double InFlightModel::lowFuelLb() const { return flight().brief ? flight().brief->reserveLb : 0; }
 
 QString InFlightModel::fuelText() const {
@@ -335,6 +341,7 @@ void InFlightModel::rebuild() {
     QVariantList lamps;
     bool wrong = false;
     for (const LampState& s : board_.lamps(now)) {
+        if (s.lamp == Lamp::AltStd) continue;  // not shown (milestone 20); the debrief still scores checks 7 and 9
         const LampLook& look = kLamps[static_cast<int>(s.lamp)];
         lamps.append(QVariantMap{{"name", look.name}, {"lens", look.lens}, {"known", s.known}, {"lit", s.lit},
                                  {"wrong", s.wrong}});
