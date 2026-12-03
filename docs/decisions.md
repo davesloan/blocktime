@@ -5541,6 +5541,17 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
     capacity.
   - `LiveMap.qml` is its own map framed on the route, with the CARTO plugin shared with `RouteMap.qml`.
   - The branch is pushed to `origin` when built; `main` isn't touched.
+  - While building (2026-12-03):
+    - About 50 route dots, not 150: on Dave's KPDX–KSLC replay 150 ran together into a line (~2 px apart).
+    - The in-flight readouts put their aside on its own line under the title (`Readout.tagBelow`): six a row cut
+      asides to "…5 PM".
+    - View Dispatch Report moved from the airline line to the foot of the header's middle column: at half width it
+      covered the airline's name.
+    - The airport's time line wraps ("Arrived 3:28 PM · Gate A1" kept its gate); only the name is one line.
+    - The map is a plain `Map`, so the mouse can't pan or zoom it.
+    - The tiles' cache sizes moved into Theme, so the shared `DarkMapPlugin.qml` uses its `import BlockTime`.
+    - `/bigobj` for the Qt tests (`qt_models_test.cpp` passed MSVC's section limit); the map model's tests got their
+      own file.
 - Why: the design leaves these to the builder; each keeps the map cheap (D-205's 1 Hz budget) and the logic testable.
 - Alternatives considered: reading the log after a restart (no such case); redrawing the track every sample (a
   long-haul line of thousands of points rebuilt each second); doing the carry rule in JavaScript (untested).

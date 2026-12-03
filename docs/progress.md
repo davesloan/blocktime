@@ -22,6 +22,60 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-03 — Milestone 20 built on its branch: the dashboard redesign spike (0.30.0)
+
+**Done** (branch `dashboard-redesign-v1`, plan `docs/plans/2026-12-03-milestone-20-dashboard-redesign.md`, D-322,
+D-323, D-324):
+- **Core:** the odometer wheels' carry rule (`odometer.h`), the live track thinned as it grows and the route's dots and
+  places (`live_track.h`), and the trimmed readout lists (SOULS first, at most six, no FUEL REMAINING).
+- **Models:** `InFlightModel` gives the counters' values and six lamps (no ALT STD); `DashboardHeader` has
+  `altitudeSpeedText` on its own line; `LiveMapModel` feeds the map; `OdometerWheels` turns a gliding value into wheel
+  positions.
+- **QML:**
+  - The header without its route line or collapse, beside `LiveMap` (CARTO tiles framed on the route).
+  - `PhaseBand` (pill, marker, status lines) across the page.
+  - `InstrumentBand` (counters and lamp stacks) on top of both panels.
+  - One row of readouts with their asides under the title.
+  - The Pre-Flight panel with only the load sheet and Gate, ATIS, OAT, Altimeter.
+- **Fixes from replays of Dave's KPDX–KSLC flight:** about 50 route dots (150 ran into a line); asides under the
+  readouts' titles (six a row cut them); View Dispatch Report under the flight (it covered the airline name); the
+  arrival line wraps so the gate shows; the counters no longer rebuilt every frame (that alone was over a core).
+
+**Working / verified:**
+- Debug and release build with no warnings; 1,589 tests pass in both; qmllint reports only ReplayBar's old info line.
+- Grabs: `--demo` (cruise) and the release replay of CCR412 KPDX → KSLC at pushback, cruise, descent and block in,
+  checked by eye: the map's track in altitude colours, TOC and TOD green once flown, the airplane at KSLC after block
+  in, the counters and lamps, the readouts.
+- **Cost, same 1× cruise replay, release:** `main` 0.29.0 84 MB private working set, 0.40% CPU; the spike 103 MB,
+  0.83% CPU. CPU is inside the 1% limit; memory is just over the 100 MB one. The map's tile caches aren't the cause
+  (smaller ones changed nothing): it's the map itself, which `main` only loads for a summary. The airplane's glide is
+  about 0.2% of the CPU, the counters' glides most of the rest.
+
+**Unverified (no sim needed for most; Dave flies with it to decide):**
+- The Pre-Flight panel with the counters at the gate: no replay shows it (they start at block out).
+- The glide by eye (wheels rolling once a second, ALT's carries, TIME rolling once a minute), and the summary under the
+  map after Settle Up.
+- The no-key fallback (needs the CARTO key removed).
+- The page at 1920 × 1080 maximised scrolls a little at the bottom (the readouts), as `main` did.
+
+**On your next flight you should see** (release build of the branch):
+1. After Accept: the header on the left, the map on the right with grey dots along the route, the airports as small
+   dots with their codes, and white TOC/TOD ticks; the pill and status lines under both.
+2. At the gate: the counters and lamps on top of the Pre-Flight panel; TIME shows the plan's endurance; nothing
+   flashes.
+3. From liftoff: the airplane on the map, the track behind it red near the ground, then yellow, green and blue near
+   your cruise level; TOC turns green where cruise began.
+4. Vectors or a shortcut: the track leaves the dots, the dots stay.
+5. The wheels roll once a second and sit still between; ALT's carries roll several wheels at once.
+6. One row of readouts per phase (cruise: SOULS, CRUISE, TOP OF DESCENT, LANDING, FUEL AT LANDING, ARR GATE); no ATC
+   card, no ALT STD lamp.
+7. After block in: the whole track and the airplane at the gate's airport; Settle Up; the summary under the map.
+
+**To try it or go back:** `git switch dashboard-redesign-v1` and build x64-release; `git switch main` and rebuild to
+go back. If Dave keeps it: a code review, then fast-forward `main` (D-322).
+
+**Decisions for Dave:** D-324 (Proposed), Claude's calls in the plan and while building (listed in the entry).
+
 ## 2026-12-03 — Milestone 20 planned: the dashboard redesign spike
 
 **Done:**

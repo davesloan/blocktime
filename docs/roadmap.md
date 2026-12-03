@@ -323,7 +323,8 @@ its own plan in `docs/plans/` first.
 10. **Milestone 20 — dashboard redesign v1, a spike** (`docs/dashboard-redesign.md`, D-322, D-323). Designed with
    Dave on 2026-12-03: a live map beside a shorter header, the pill full width, odometer counters for the gauges, the
    lamps beside them, and only the readouts Dave keeps. The design is on `main`; the plan and the build go on the
-   branch `dashboard-redesign-v1`, merged into `main` by fast-forward only if Dave keeps it.
+   branch `dashboard-redesign-v1`, merged into `main` by fast-forward only if Dave keeps it. **Built on the branch** (0.30.0, 2026-12-03,
+   plan `docs/plans/2026-12-03-milestone-20-dashboard-redesign.md`, D-324); waiting for Dave to fly with it.
 11. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
    settings screen and the MCP server for Claude (D-186), timing open.
 
