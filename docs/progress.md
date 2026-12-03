@@ -22,6 +22,30 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-03 — Milestone 20 designed: the dashboard redesign, a spike (D-322, D-323)
+
+**Done:**
+- Brainstormed a lighter Live with Dave. The design is `docs/dashboard-redesign.md`, and it is approved:
+  - a live map beside a shorter header (no route line, no collapse), with the pill full width under both;
+  - odometer counters (IAS, MACH, GS | ALT, FUEL, TIME) in place of the steam gauges, with the lamps in two bordered
+    stacks beside them (ALT STD no longer shown);
+  - the ATC card gone, and only the readouts Dave kept, phase by phase.
+- Approved look: `docs/mockups/m20-header-map.html`; the counters' wheels on their own: `docs/mockups/m20-counters.html`.
+- D-322: the build is a spike on the branch `dashboard-redesign-v1`, merged by fast-forward only if Dave keeps it.
+  D-323: display only; nothing collected, logged or scored changes.
+
+**Working / verified:** docs only; nothing built.
+
+**Unverified or broken:** nothing.
+
+**Next step:**
+- A new session: `git switch -c dashboard-redesign-v1` from `main` (or `git switch dashboard-redesign-v1` if the
+  branch already exists), then write the milestone plan from `docs/dashboard-redesign.md` with writing-plans
+  (`docs/plans/2026-12-03-milestone-20-dashboard-redesign.md`, D-279's format), commit it on the branch, and build
+  from it there. Version 0.30.0 on the branch. Don't commit the build to `main` (D-322).
+
+---
+
 ## 2026-12-02 — Free flights take SimBrief's passenger cut (D-321)
 
 **Done:**

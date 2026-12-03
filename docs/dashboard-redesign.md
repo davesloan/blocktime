@@ -2,7 +2,7 @@
 
 The design for a lighter Live dashboard, from the brainstorm with Dave on 2026-12-02 and 2026-12-03. It is built as a
 **spike on the branch `dashboard-redesign-v1`** (D-322): if Dave doesn't like it, he switches back to `main` and the
-branch is dropped; if he does, `main` is fast-forwarded to it. `dashboard.md` describes Live as built on `main`; this
+branch is dropped; if he does, `main` is fast-forwarded to it. The design itself is on `main`. `dashboard.md` describes Live as built on `main`; this
 file describes what the spike changes. If the spike is merged, this file is folded into `dashboard.md` and removed.
 
 Mockups (made-up numbers; open them in a browser at full window width):
@@ -198,7 +198,8 @@ Claude's call: the branch's first commit of app changes sets the version to 0.30
 
 ## Spike rules (D-322)
 
-- Built on `dashboard-redesign-v1` from `main` at `d51d400`. No pull request.
+- This design is on `main`. The plan and the build go on `dashboard-redesign-v1`, cut from `main` after this design's
+  commit. No pull request.
 - "Done" is as usual: it builds with no warnings, qmllint reports nothing, and all tests pass. Existing tests that
   check what Live shows (the readout lists, the panel models) change with it.
 - New logic is plain C++ with tests, as everywhere: the wheels' positions for a value, the live track's runs and the

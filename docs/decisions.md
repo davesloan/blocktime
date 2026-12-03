@@ -5505,10 +5505,11 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Decided by: Dave
 - Area: build
 - Decision: Milestone 20, the dashboard redesign (`docs/dashboard-redesign.md`), is built as a spike on the branch
-  `dashboard-redesign-v1`, cut from `main` at `d51d400`. If Dave keeps it: a code review, then `main` is fast-forwarded
+  `dashboard-redesign-v1`, cut from `main` after the design's commit. If Dave keeps it: a code review, then `main` is fast-forwarded
   to the branch (rebased onto `main` first if `main` moved) and pushed. If not: back to `main` and the branch is
-  deleted. An exception to D-038's "no feature branches", like D-051's test builds.
-- Why: Dave wants to try the new look in real flights and be able to drop it without leaving anything on `main`.
+  deleted. An exception to D-038's "no feature branches", like D-051's test builds. The design (its doc, these
+  decisions and the mockups) is on `main`, so the next session finds it; the plan and the build go on the branch.
+- Why: Dave wants to try the new look in real flights and be able to drop it without leaving any of its code on `main`.
 - Alternatives considered: building on `main` (hard to undo); a second Live page behind a flag on `main` (both kept
   working side by side, and dead code if dropped).
 
