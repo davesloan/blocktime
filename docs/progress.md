@@ -22,6 +22,21 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-03 — Milestone 20 planned: the dashboard redesign spike
+
+**Done:**
+- On the branch `dashboard-redesign-v1` (D-322): the plan `docs/plans/2026-12-03-milestone-20-dashboard-redesign.md`
+  (6 tasks, no migration, version 0.30.0): the odometer wheels, the live track and route geometry, the trimmed
+  readouts, the models (counters, six lamps, `LiveMapModel`, the header's altitude line), the counters and lamps on
+  screen, the header and the live map.
+- Claude's calls in D-324 (Proposed). The main one: the design's "read the track back after a restart" has no case,
+  since a flight is never resumed (D-046); a replay builds it from its samples.
+
+**Working / verified:** docs only; nothing built.
+
+**Next step:**
+- Dave reviews the plan and D-324; then the build, on this branch.
+
 ## 2026-12-03 — Milestone 20 designed: the dashboard redesign, a spike (D-322, D-323)
 
 **Done:**

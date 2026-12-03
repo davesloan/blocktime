@@ -5524,3 +5524,23 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
   that only fed something removed from the screen stays in the spike.
 - Why: Dave: "this is a visual change to the UI only, not to anything that actually happens under the hood."
 - Alternatives considered: trimming the fetches and readers that no longer show (left for later, if ever).
+
+## D-324 — Milestone 20's plan: Claude's calls
+- Date: 2026-12-03
+- Status: Proposed
+- Decided by: Claude
+- Area: app
+- Decision: in `docs/plans/2026-12-03-milestone-20-dashboard-redesign.md` ("Findings and Claude's calls"):
+  - No track read back from the log after a restart: a flight is never resumed (D-046), and a replay opened
+    mid-flight builds the track from its burst of samples. A summary shown at startup draws the summary's stored track.
+  - The live track keeps a point every max(0.2 nm, route length / 600) or at a band change, and QML redraws the lines
+    only when a point is kept; the airplane moves every sample.
+  - About 150 route dots along the route's great circles; ticks labelled TOC, STEP, TOD across the route.
+  - The wheels' carry rule is in C++ (`counterWheels`); QML glides the value (1 s; TIME 0.5 s on whole minutes).
+  - IAS, MACH and GS always show the sample's values, on the ground too; negatives count as 0, above capacity shows
+    capacity.
+  - `LiveMap.qml` is its own map framed on the route, with the CARTO plugin shared with `RouteMap.qml`.
+  - The branch is pushed to `origin` when built; `main` isn't touched.
+- Why: the design leaves these to the builder; each keeps the map cheap (D-205's 1 Hz budget) and the logic testable.
+- Alternatives considered: reading the log after a restart (no such case); redrawing the track every sample (a
+  long-haul line of thousands of points rebuilt each second); doing the carry rule in JavaScript (untested).
