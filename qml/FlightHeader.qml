@@ -90,7 +90,7 @@ Rectangle {
             horizontalAlignment: block.alignRight ? Text.AlignRight : Text.AlignLeft
             text: block.line
             color: Theme.textPrimary
-            elide: Text.ElideRight
+            wrapMode: Text.WordWrap  // "Arrived 3:28 PM · Gate A1" keeps its gate at half width
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeFeed
         }

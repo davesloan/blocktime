@@ -127,8 +127,9 @@ TEST(LiveMapModel, RouteFromThePlan) {
     EXPECT_EQ(airports[1].toMap()["code"].toString(), "KSJC");
     ASSERT_EQ(r.m.fitPath().size(), static_cast<qsizetype>(v.route.size()));
     EXPECT_NEAR(coord(r.m.fitPath()[0]).latitude(), v.route[0].lat, 1e-9);
-    EXPECT_GE(r.m.routeDots().size(), 145);
-    EXPECT_LE(r.m.routeDots().size(), 160 + static_cast<qsizetype>(v.route.size()));
+    // About 50, at least one step per route segment (D-324).
+    EXPECT_GE(r.m.routeDots().size(), 45);
+    EXPECT_LE(r.m.routeDots().size(), 55 + static_cast<qsizetype>(v.route.size()));
     EXPECT_FALSE(r.m.planeVisible());
     EXPECT_TRUE(r.m.runs().isEmpty());
 }

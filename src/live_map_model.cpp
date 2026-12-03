@@ -10,6 +10,10 @@ using namespace blocktime;
 
 namespace {
 
+// About 50 dots along the route, whatever its length: the map frames the whole route, so they land roughly 8–14 px
+// apart (150 drew a solid line on Dave's first replay, D-324).
+constexpr int kRouteDots = 50;
+
 QVariant coordinate(double lat, double lon) { return QVariant::fromValue(QGeoCoordinate(lat, lon)); }
 
 QString labelOf(const QString& kind) {
@@ -42,7 +46,7 @@ void LiveMapModel::refreshFlight() {
     route_ = flight ? flight->route : std::vector<RoutePoint>{};
 
     routeDots_.clear();
-    for (const RoutePoint& p : blocktime::routeDots(route_)) routeDots_ << coordinate(p.lat, p.lon);
+    for (const RoutePoint& p : blocktime::routeDots(route_, kRouteDots)) routeDots_ << coordinate(p.lat, p.lon);
     fitPath_.clear();
     for (const RoutePoint& p : route_) fitPath_ << coordinate(p.lat, p.lon);
     airports_.clear();

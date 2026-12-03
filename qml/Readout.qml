@@ -24,6 +24,9 @@ Rectangle {
     property bool urgent: false   // red digits
     property bool latest: false   // the ATC card: the last call changed this slot (D-197)
     property int stars: -1        // the landing's 0-5 stars instead of a value (D-158)
+    // The tag on its own line under the title, the line kept even without a tag so a row's cards match: the in-flight
+    // panel's six-a-row readouts, too narrow for both on one line (milestone 20).
+    property bool tagBelow: false
     default property alias below: extra.data
 
     readonly property bool blank: value === "" && stars < 0
@@ -43,10 +46,11 @@ Rectangle {
         width: readout.width - 2 * Theme.gap10
         spacing: Theme.gap4
 
-        // The title row: the placard on the left, the tag on the right.
+        // The title row: the placard on the left, the tag on the right (or under it, tagBelow).
         Item {
             width: column.width
-            height: Math.max(placard.height, tagBox.height)
+            height: readout.tagBelow ? placard.height + Theme.gap2 + tagText.implicitHeight
+                                     : Math.max(placard.height, tagBox.height)
 
             Rectangle {
                 id: placard
@@ -73,11 +77,12 @@ Rectangle {
             Rectangle {
                 id: tagBox
 
-                anchors.right: parent.right
-                anchors.verticalCenter: placard.verticalCenter
+                x: readout.tagBelow ? (readout.flagged ? -Theme.gap4 : 0) : parent.width - width
+                y: readout.tagBelow ? placard.height + Theme.gap2 : placard.y + (placard.height - height) / 2
                 visible: readout.tag !== "" && !readout.blank
                 width: Math.min(tagText.implicitWidth + (readout.flagged ? 2 * Theme.gap4 : 0),
-                                column.width - placard.width - Theme.gap6)
+                                readout.tagBelow ? column.width + (readout.flagged ? 2 * Theme.gap4 : 0)
+                                                 : column.width - placard.width - Theme.gap6)
                 height: tagText.implicitHeight
                 radius: Theme.gap2
                 color: readout.flagged ? Theme.amber : "transparent"
@@ -87,8 +92,8 @@ Rectangle {
 
                     anchors.centerIn: parent
                     width: parent.width - (readout.flagged ? 2 * Theme.gap4 : 0)
-                    horizontalAlignment: Text.AlignRight
-                    elide: Text.ElideLeft
+                    horizontalAlignment: readout.tagBelow ? Text.AlignLeft : Text.AlignRight
+                    elide: readout.tagBelow ? Text.ElideRight : Text.ElideLeft
                     text: readout.tag.toUpperCase()
                     color: readout.flagged ? Theme.readoutFlagText : Theme.amberDim
                     font.family: Theme.monoFontFamily

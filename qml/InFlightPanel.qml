@@ -136,6 +136,7 @@ InstrumentPanel {
                         flagged: readoutCard.shown?.flagged ?? false
                         words: readoutCard.shown?.words ?? false
                         stars: readoutCard.shown?.stars ?? -1
+                        tagBelow: true
                     }
                 }
             }
