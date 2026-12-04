@@ -75,6 +75,8 @@ std::optional<JourneyPageFacts> journeyPageFacts(db::Database& db, const Catalog
         fl.shipLabel = shipLabel(flight->airplaneId);
         fl.flight = std::move(*flight);
         fl.plan = flightPlanFacts(db, leg.logFlightId);
+        // Thinned again for the whole loop's map: dozens of legs at Flights' 2,000 points each would be heavy (D-327).
+        if (auto track = readFlightTrack(db, leg.logFlightId)) fl.track = thinTrack(track->points, kTrackToleranceM, 400);
         f.flown[i] = std::move(fl);
     }
 

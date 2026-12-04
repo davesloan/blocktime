@@ -326,8 +326,9 @@ asked and kept.
     entered from its other end: KBOS → CYYR → BIKF → EIDW becomes EIDW → BIKF → CYYR → KBOS (reversed leg k, k ≥ 2,
     is connecting when old leg n − k + 2 was). Flight numbers follow the new directions.
 - **A journey's page:**
-  - **Maps on the dark tiles:** Whole journey draws the loop on the Flights map's tiles, flown legs a solid line in the
-    journey colour, legs to fly gray dots, along great circles. **A leg to fly** gets a map too: its great circle in
+  - **Maps on the dark tiles:** Whole journey draws the loop on the Flights map's tiles, flown legs as their stored
+    tracks in the altitude colours, like Flights' map (D-327; a flown leg with no stored track keeps a solid line in the
+    journey colour along its great circle), legs to fly gray dots along great circles. **A leg to fly** gets a map too: its great circle in
     gray dots. With no CARTO key the whole journey keeps the tile-less loop map. The list cards' mini maps are
     unchanged (D-312).
   - **Ships at a leg's origin:** each unflown leg lists, in the list under its line and in its panel, the ships of the

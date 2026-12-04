@@ -17,6 +17,7 @@
 #include "airline_queries.h"
 #include "catalog.h"
 #include "flight_summary.h"
+#include "flight_track.h"
 #include "journey_measure.h"
 #include "journey_store.h"
 #include "loads.h"
@@ -31,6 +32,7 @@ struct FlownLeg {
     FlightView flight;
     std::optional<PlanFacts> plan;  // nullopt: the flight has no plan row
     std::string shipLabel;          // "Ship 4"
+    std::vector<TrackPoint> track;  // the stored track, thinned for the whole journey's map; empty when none (D-327)
 };
 
 struct LegToFly {

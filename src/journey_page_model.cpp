@@ -18,6 +18,7 @@
 #include "journey_list_model.h"
 #include "money.h"
 #include "ship_name.h"
+#include "track_bands.h"
 
 namespace {
 
@@ -317,6 +318,20 @@ QVariantList coordinates(const std::vector<blocktime::LatLon>& points) {
     return out;
 }
 
+// A flown leg's stored track in altitude bands, as Flights' map draws it (D-263, D-327): [{band, path}].
+QVariantList altitudeRunsOf(const std::vector<blocktime::TrackPoint>& track) {
+    QVariantList out;
+    for (const blocktime::TrackRun& run : blocktime::altitudeRuns(track)) {
+        QVariantList path;
+        path.reserve(static_cast<qsizetype>(run.points.size()));
+        for (const auto& p : run.points) path << QVariant::fromValue(QGeoCoordinate(p.lat, p.lon));
+        const std::string_view band = blocktime::bandName(run.band);
+        out << QVariantMap{{QStringLiteral("band"), QString::fromUtf8(band.data(), static_cast<qsizetype>(band.size()))},
+                           {QStringLiteral("path"), path}};
+    }
+    return out;
+}
+
 }  // namespace
 
 // Every leg (the whole journey) or one leg to fly, as RouteMap draws them on the tiles (D-317).
@@ -328,17 +343,20 @@ QVariantList JourneyPageModel::routeLegs(std::optional<std::size_t> onlyLeg) con
     for (std::size_t i = 0; i < j.legs.size(); ++i) {
         if (onlyLeg && i != *onlyLeg) continue;
         const blocktime::JourneyLegView& l = j.legs[i];
-        QVariantList line, dots;
+        QVariantList line, dots, runs;
         if (l.flightId) {
             const int segments = std::max(1, static_cast<int>(std::ceil(l.distanceNm / 50)));
             line = coordinates(blocktime::greatCirclePoints(l.originLat, l.originLon, l.destLat, l.destLon, segments));
+            if (i < facts_->flown.size() && facts_->flown[i] && facts_->flown[i]->track.size() >= 2)
+                runs = altitudeRunsOf(facts_->flown[i]->track);
         } else {
             const int segments = dotSpacing > 0 ? std::max(1, static_cast<int>(std::lround(l.distanceNm / dotSpacing))) : 1;
             dots = coordinates(blocktime::greatCirclePoints(l.originLat, l.originLon, l.destLat, l.destLon, segments));
         }
         out << QVariantMap{{QStringLiteral("leg"), static_cast<int>(i)},
                            {QStringLiteral("line"), line},
-                           {QStringLiteral("dots"), dots}};
+                           {QStringLiteral("dots"), dots},
+                           {QStringLiteral("runs"), runs}};
     }
     return out;
 }

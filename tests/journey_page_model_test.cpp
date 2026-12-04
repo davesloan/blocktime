@@ -850,6 +850,26 @@ TEST(JourneyPageModel, RouteLegs) {
     ASSERT_EQ(leg.size(), 1);
     EXPECT_EQ(leg[0].toMap()["dots"].toList().size(), 41);
     EXPECT_TRUE(leg[0].toMap()["line"].toList().isEmpty());
+    EXPECT_TRUE(whole[0].toMap()["runs"].toList().isEmpty()) << "a flown leg without a stored track";
+}
+
+// A flown leg with a stored track is drawn as flown, in altitude bands, like Flights' map (D-327).
+TEST(JourneyPageModel, RouteLegsFlownTrackInAltitudeBands) {
+    JourneyView j = handMadeJourney("Loop", kFive, 2, JourneyState::Flying, 2);
+    j.airplaneId = 4;
+    JourneyPageFacts f = handMadeFacts(j);
+    f.flown[0]->track = {{32.73, -117.19, 0}, {33.5, -117.0, 20000}, {37.0, -119.0, 36000},
+                         {44.0, -121.0, 36000}, {47.4, -122.3, 0}};
+    auto m = pageOf(f);
+    const QVariantMap leg = detailOf(*m, "whole")["routeLegs"].toList()[0].toMap();
+    const QVariantList runs = leg["runs"].toList();
+    ASSERT_GE(runs.size(), 2);
+    QStringList bands;
+    for (const QVariant& r : runs) bands << r.toMap()["band"].toString();
+    EXPECT_TRUE(bands.contains("cruise")) << bands.join(',').toStdString();
+    const QGeoCoordinate first = runs.front().toMap()["path"].toList().front().value<QGeoCoordinate>();
+    EXPECT_NEAR(first.latitude(), 32.73, 1e-6);
+    EXPECT_GE(leg["line"].toList().size(), 2) << "the great circle stays, to frame the map";
 }
 
 // Review: a click mustn't start the journey when the form can't open, because another flight is planned.

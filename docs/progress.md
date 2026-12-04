@@ -22,6 +22,27 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-03 — Flown legs drawn as flown on a journey's whole map (D-327)
+
+**Done:**
+- A journey's whole-journey map draws each flown leg's stored track in the altitude colours (as Flights' map), not a
+  solid line in the journey colour. Legs to fly stay gray dots; a hovered row's legs still light up white.
+- `FlownLeg.track` (thinned to 400 points) in `journeyPageFacts`; `routeLegs` gives `runs`; `RouteMap` draws them.
+- `blocktime-qt-tests` builds with `/bigobj`.
+
+**Working / verified:**
+- Debug and release build with no warnings; all tests pass (new: `JourneyPageModel.RouteLegsFlownTrackInAltitudeBands`).
+- `--grab` of West Coast Hops - Reverse Rotation (release, scratch copy): KOAK–KPDX drawn as its track in orange,
+  green and blue; the other three legs gray dots.
+
+**Unverified or broken:**
+- Nothing in the sim needed. On the next flown journey leg, the whole map should show that leg's track in colour.
+
+**Next step:**
+- Unchanged from the entry below.
+
+---
+
 ## 2026-12-03 — A PMDG cockpit freeze after landing; the leg credited by hand (D-326)
 
 **Done:**

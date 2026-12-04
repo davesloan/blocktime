@@ -523,6 +523,8 @@ if(BLOCKTIME_BUILD_TESTS)
     GTest::gtest_main)
   target_include_directories(blocktime-qt-tests PRIVATE tests)
   target_compile_definitions(blocktime-qt-tests PRIVATE BLOCKTIME_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+  # qt_models_test.cpp is one large file past the default object section limit.
+  target_compile_options(blocktime-qt-tests PRIVATE /bigobj)
   add_dependencies(blocktime-qt-tests blocktime-app)
   gtest_discover_tests(blocktime-qt-tests)
 endif()

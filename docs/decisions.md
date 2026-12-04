@@ -5410,8 +5410,8 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
     leg, idle ships; flying, the next leg, its own ship, while the leg isn't planned. Others show dimmed.
   - **A click does it all:** start / resume / continue, then the dispatch form for that leg. The Start and Resume
     buttons keep attaching only (D-314).
-  - **Maps:** `RouteMap` gains journey legs: flown legs a solid line in the journey colour, unflown legs dots in
-    gray, along great circles worked out in C++ (`greatCirclePoints`, `geo.h`). With no CARTO key the whole journey
+  - **Maps:** `RouteMap` gains journey legs: flown legs a solid line in the journey colour (on the whole
+    journey's map, superseded by D-327: their tracks in the altitude colours), unflown legs dots in gray, along great circles worked out in C++ (`greatCirclePoints`, `geo.h`). With no CARTO key the whole journey
     keeps the LoopMap and an unflown leg shows the no-key line. Card mini maps stay tile-less (D-312).
   - **Reverse Legs** is offered only when no leg is locked (nothing flown or planned). Reversed leg k (k ≥ 2) is
     connecting when old leg n − k + 2 was.
@@ -5559,3 +5559,19 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: refly the leg (Dave said no); a "credit an interrupted flight" feature in the app (not
   worth building for a rare fault; if it happens again, decide then); settling straight into the database (skips the
   debrief and the Flights screen's route, which read the log).
+
+## D-327 — A journey's whole map draws flown legs as flown, in the altitude colours
+- Date: 2026-12-03
+- Status: Accepted
+- Decided by: Dave + Claude
+- Area: app
+- Decision: Dave asked for it. On a journey's page, the whole-journey map draws each flown leg as its stored track
+  (`flight_track`) split into altitude bands, the same colours as Flights' map (D-263), in place of D-317's solid line
+  in the journey colour. Hovering a row still lights its legs in `Theme.journeyHighlight` (D-320), track and all. A flown
+  leg with no stored track keeps the great-circle line, which also still frames the map. Claude's calls:
+  `journeyPageFacts` reads each flown leg's track and thins it again to at most 400 points (Flights keeps up to 2,000,
+  D-301), so a 30-leg loop draws about 12,000 points, not 60,000; `routeLegs` gains `runs: [{band, path}]` per leg.
+  `qt_models_test.cpp` now builds with `/bigobj`: the extra include pushed it past MSVC's object-section limit.
+- Why: The flown route is what happened; a straight line hides it, and the colours match the rest of the app.
+- Alternatives considered: the full 2,000-point tracks (heavy on a long loop's map for no visible gain); keeping the
+  altitude colours when a leg is lit, with a halo underneath (more map items; the plain highlight matches the dots).

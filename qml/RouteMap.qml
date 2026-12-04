@@ -8,8 +8,9 @@
 // CARTO's terms: the credit line stays visible; our own User-Agent; tiles cached on this PC only, at most 30 days
 // (the app prunes the cache at startup); no bulk download (prefetching is limited to one neighbouring zoom level).
 //
-// A journey's legs (D-317) are drawn on the tiles only: flown legs as lines in the journey colour, legs to fly as gray
-// dots along their great circles. Without a track the map fits them. The hovered row's legs are lit (D-320).
+// A journey's legs (D-317) are drawn on the tiles only: flown legs as their tracks in the altitude colours (D-327), or
+// a line in the journey colour when a leg has no stored track, and legs to fly as gray dots along their great circles.
+// Without a track the map fits them. The hovered row's legs are lit (D-320).
 
 pragma ComponentBehavior: Bound
 
@@ -30,7 +31,7 @@ Rectangle {
     property var track
     // The track in altitude bands (FlightListModel.trackRuns, D-263): [{band, path}]. Empty: one line in the accent.
     property var runs: []
-    // JourneyPageModel's routeLegs: [{leg, line, dots}] of QGeoCoordinates.
+    // JourneyPageModel's routeLegs: [{leg, line, dots, runs}] of QGeoCoordinates; runs [{band, path}] (D-327).
     property var legs: []
     // The 0-based legs to light up: the hovered row's in the journey's leg list (D-320).
     property var highlight: []
@@ -44,6 +45,10 @@ Rectangle {
     readonly property real maxFitZoom: 14  // about 2 km across: an airport and its surroundings
     // Every leg's dots in one list, for one MapItemView: {c, leg}.
     readonly property var legDots: (legs ?? []).reduce((all, l) => all.concat(l.dots.map(c => ({c: c, leg: l.leg}))), [])
+    // Every flown leg's track runs in one list: {band, path, leg}. Legs flown without a stored track keep their line.
+    readonly property var legRuns: (legs ?? []).reduce(
+        (all, l) => all.concat((l.runs ?? []).map(r => ({band: r.band, path: r.path, leg: l.leg}))), [])
+    readonly property var legLinesOnly: (legs ?? []).filter(l => (l.runs ?? []).length === 0)
 
     function lit(leg: int): bool { return (highlight ?? []).indexOf(leg) >= 0 }
 
@@ -163,11 +168,28 @@ Rectangle {
                 }
             }
 
-            // A journey's flown legs, then the dots of its legs to fly (D-317).
+            // A journey's flown legs as flown, in the altitude colours (D-327); lit, in the highlight colour (D-320).
+            MapItemView {
+                id: legRunsView
+
+                model: root.legRuns
+
+                delegate: MapPolyline {
+                    required property var modelData
+
+                    readonly property bool lit: root.lit(modelData.leg)
+
+                    line.width: lit ? Theme.journeyHighlightLineWidth : Theme.routeLineWidth
+                    line.color: lit ? Theme.journeyHighlight : (Theme.altitudeColours[modelData.band] ?? Theme.journey)
+                    path: modelData.path
+                }
+            }
+
+            // Flown legs without a stored track, then the dots of its legs to fly (D-317).
             MapItemView {
                 id: legLines
 
-                model: root.legs
+                model: root.legLinesOnly
 
                 delegate: MapPolyline {
                     required property var modelData
@@ -238,6 +260,7 @@ Rectangle {
                 map.activeMapType = map.supportedMapTypes[map.supportedMapTypes.length - 1]
                 map.addMapItem(line)
                 map.addMapItemView(runsView)
+                map.addMapItemView(legRunsView)
                 map.addMapItemView(legLines)
                 map.addMapItemView(legDotsView)
                 map.addMapItem(startDot)

@@ -113,9 +113,10 @@ public:
     //         money: [{k, v, negative, bold}]};
     // toFly: {kind, eyebrow, title, sub, loadHeading, load: [{k, v}], loadNote, block, ground, moneyHeading, money,
     //         moneyNote, leg (0-based), ships, shipsText ("Parked at KBOI:", "" with no ships), routeLegs}.
-    // routeLegs (D-317), for RouteMap on the tiles: [{leg, line: [QGeoCoordinate], dots: [QGeoCoordinate]}] per leg shown,
-    // along great circles. A flown leg has a line (a point per 50 nm, at least 2), a leg to fly dots: the whole loop
-    // about 300 in all, a leg to fly alone 41.
+    // routeLegs (D-317), for RouteMap on the tiles: [{leg, line: [QGeoCoordinate], dots: [QGeoCoordinate], runs}] per
+    // leg shown, along great circles. A flown leg has a line (a point per 50 nm, at least 2), a leg to fly dots: the
+    // whole loop about 300 in all, a leg to fly alone 41. runs: a flown leg's stored track in altitude bands,
+    // [{band, path}] as FlightListModel.trackRuns (D-327); empty without one, when the line is drawn instead.
     QVariantMap detail() const;
 
     qint64 airplaneId() const;  // the ship on the journey, 0 with none
