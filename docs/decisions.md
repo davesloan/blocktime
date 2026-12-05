@@ -5819,7 +5819,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-340 — Claude's calls in milestone 22's plan (the Flight Board)
 - Date: 2026-12-05
-- Status: Proposed
+- Status: Accepted (approved by Dave with the plan, 2026-12-05)
 - Decided by: Claude
 - Area: app
 - Decision: The plan `docs/plans/2026-12-05-milestone-22-flight-board.md` ("Findings and Claude's calls"):

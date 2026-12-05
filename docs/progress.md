@@ -43,7 +43,9 @@ Newest entries at the top. Add an entry at the end of every working session.
 rotation's page until 23; planes along the stored track by airborne share; the ground statuses' timing; PAUSED and
 NIGHT STOP statuses; GATE in 4 tiles.
 
-**Next step:** Dave reviews the plan; then a new session (D-121) builds milestone 22 from it.
+**Dave's answers (2026-12-05):** the plan and D-340 approved as written.
+
+**Next step:** a new session (D-121) builds milestone 22 from the plan.
 
 ---
 
