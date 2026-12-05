@@ -337,7 +337,8 @@ its own plan in `docs/plans/` first.
    - **22 — The Flight Board:** the map of ships, Now, Later today, Earlier today.
    - **23 — The live view:** the mapped replay, the header, map, leg and money cards, the ship's day.
    - **24 — Delays and events:** holds, technical and crew delays, holding, cancellations, diversions, real weather, the
-     calibration test.
+     calibration test, and tuning the admin fees on long legs (Dave, 2026-12-05: 21's are tuned on a 560 nm leg
+     only; the demo's 1,250–3,000 nm legs lose $1k–$34k each).
    - **25 — Taking over:** Fly this leg, Claim, Reset, At Gate Turnaround and Done for now with a rotation ship.
 
    Later, timing open: something to spend money on (its own brainstorm, D-290), early and late penalties (parked), one-off

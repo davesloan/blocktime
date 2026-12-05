@@ -325,7 +325,7 @@ are pinned to the per-leg nets, not to a yearly ceiling.
 - **Admin fees:** `(per_block_hour × h + per_nm × nm) × ramp`, the ramp from 1 at 0 h to `share_at_ramp_end` at 500 h.
   Tuned on a 1:45, 560 nm leg at **85%** loads (the rolled average; 95% left real legs about $1,900 short): narrowbody
   3435/h + 10.67/nm → 0.9315, widebody 6856/h + 19.63/nm → 0.9655. A 3-day run of Dave's West Coast Hops nets about
-  $440 a leg. **Long legs aren't tuned:** the demo's 1,250–3,000 nm legs lose $1k–$34k each (open for Dave).
+  $440 a leg. **Long legs aren't tuned:** the demo's 1,250–3,000 nm legs lose $1k–$34k each; Dave left that to milestone 24's calibration (2026-12-05).
 - **Screens:** Money groups background legs into one row per rotation per local day ("Name · 4 Dec · 6 legs"), opening
   to its legs; ledger dates are local. A complete journey's page has a Rotation section (ships with Pause, Resume and
   Remove; Assign ship; belly cargo; the last 14 days of legs with on-time counts and money). Fleet cards of rotation

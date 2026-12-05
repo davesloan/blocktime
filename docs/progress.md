@@ -67,7 +67,7 @@ Newest entries at the top. Add an entry at the end of every working session.
 **Decisions waiting on Dave:**
 - D-339 (Proposed): Claude's calls while building — admin fees at 85% loads, local ledger dates, Fleet's On Rotation
   button, the page's 14 days, the paused-in-the-air guard, and pause/remove timing.
-- Long-leg money: tune the admin fees on long legs too (or make them a share of the leg's margin), now or in 24?
+- ~~Long-leg money~~: answered 2026-12-05, left to milestone 24's calibration (roadmap 24).
 
 **Next step:**
 - Milestone 22, the Flight Board, in a new session from this entry.
