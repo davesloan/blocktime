@@ -5752,7 +5752,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-338 — Claude's calls in milestone 21's plan (the rotation engine)
 - Date: 2026-12-04
-- Status: Proposed
+- Status: Accepted (approved by Dave with the plan, 2026-12-04)
 - Decided by: Claude
 - Area: app, data
 - Decision: The plan `docs/plans/2026-12-04-milestone-21-rotation-engine.md` ("Findings and Claude's calls"):

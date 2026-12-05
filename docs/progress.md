@@ -52,7 +52,9 @@ Newest entries at the top. Add an entry at the end of every working session.
 6. The rotation's page: a Rotation section on the complete journey's page (Assign ship, belly cargo, ships with
    Pause/Resume/Remove, then the days).
 
-**Next step:** a new session (D-121) builds milestone 21 from the plan, once Dave has looked at it and D-338.
+**Dave's answers (2026-12-04):** the plan and D-338 approved as written.
+
+**Next step:** a new session (D-121) builds milestone 21 from the plan.
 
 ---
 
