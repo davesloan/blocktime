@@ -26,9 +26,9 @@ variation:
 
 # ADMIN FEES (D-292, D-333): the one cost line only background legs pay. (per_block_hour x block hours + per_nm x
 # distance), times a share that falls from 1 at 0 h of Dave's flying to share_at_ramp_end at ramp_hours, flat after.
-# Tuned so an average leg (1:45, about 560 nm on a 737, 610 nm on a 777) nets about $250-500 at first and about
+# Tuned so an average leg (1:45, about 560 nm on a 737, 610 nm on a 777, 85% full) nets about $250-500 at first and about
 # $1,000-1,400 from 500 h (tests/rotation_config_test.cpp).
 admin_fees:
   ramp_hours: 500
-  narrowbody: { per_block_hour: 4150, per_nm: 12.9, share_at_ramp_end: 0.945 }
-  widebody: { per_block_hour: 8915, per_nm: 25.53, share_at_ramp_end: 0.9735 }
+  narrowbody: { per_block_hour: 3435, per_nm: 10.67, share_at_ramp_end: 0.9315 }
+  widebody: { per_block_hour: 6856, per_nm: 19.63, share_at_ramp_end: 0.9655 }

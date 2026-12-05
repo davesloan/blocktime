@@ -29,6 +29,7 @@
 #include <QSettings>
 #include <QStringList>
 #include <QStyleHints>
+#include <QThread>
 #include <QTimer>
 #include <QUrl>
 
@@ -79,6 +80,9 @@
 #include "recorder.h"
 #include "recorder_bridge.h"
 #include "replay_session.h"
+#include "demo_rotation.h"
+#include "rotation_config.h"
+#include "rotation_worker.h"
 #include "single_instance.h"
 
 namespace {
@@ -555,6 +559,15 @@ int main(int argc, char* argv[]) {
         if (!blocktime::seedDemoJourneys(*airline.database(), &demoError)) {
             std::cerr << "--demo journeys: " << demoError << std::endl;  // errors.log
         }
+        // A rotation on Demo Pacific, flown for two days (D-338). The copy's own rates, else the built-in ones.
+        const auto demoRates = blocktime::loadRates(blocktime::defaultRatesFile(), nullptr).value_or(blocktime::Rates{});
+        const auto demoConfig = blocktime::readRotationConfig(blocktime::defaultRotationConfigFile(), nullptr)
+                                    .value_or(blocktime::RotationConfig{});
+        if (!blocktime::seedDemoRotation(*airline.database(), airline.catalog(), demoRates, demoConfig,
+                                         std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()),
+                                         &demoError)) {
+            std::cerr << "--demo rotation: " << demoError << std::endl;  // errors.log
+        }
     }
     LedgerModel ledger(airline.ledger(), airline.cash());
     // A complete journey's block time on its card: the sum of its legs' (D-307).
@@ -774,6 +787,31 @@ int main(int argc, char* argv[]) {
         settleAirline();
     });
     airlineTick.start();
+    // The background airline (D-330): rotations fly on their own thread with their own timer and connection, and
+    // wait while Dave records. --demo's copy flies with the built-in numbers if it has no rotations.yaml.
+    QThread rotationThread;
+    struct StopThread {
+        QThread& thread;
+        ~StopThread() {
+            thread.quit();
+            thread.wait();
+        }
+    } const stopRotations{rotationThread};
+    auto* rotations = new RotationWorker(
+        blocktime::defaultAirlinePaths().database, logDir, blocktime::defaultRatesFile(),
+        blocktime::defaultRotationConfigFile(), airline.catalog(),
+        [] { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }, demo);
+    rotations->moveToThread(&rotationThread);
+    QObject::connect(&rotationThread, &QThread::started, rotations, &RotationWorker::start);
+    QObject::connect(&rotationThread, &QThread::finished, rotations, &QObject::deleteLater);
+    // Queued to this thread: the worker never touches the screens' objects.
+    QObject::connect(rotations, &RotationWorker::advanced, &fleet, [&] {
+        fleet.reset(fleetState());
+        ledger.reset(airline.ledger(), airline.cash());
+        resetJourneys(journeys);
+        journeyPage.reload();
+    });
+    if (airline.database()) rotationThread.start();
     // SayIntentions at the gate (D-188): the planned flight's origin until block out, so the clearance shows before
     // pushback. The watcher itself waits for the sim and stops at block out.
     const auto preFlightOrigin = [&plannedFlight, &flightWatcher] {

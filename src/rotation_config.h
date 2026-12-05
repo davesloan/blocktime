@@ -21,6 +21,7 @@ namespace blocktime {
 // rampHours of Dave's flying, flat after (D-338).
 struct AdminFeeRates {
     double perBlockHour = 0, perNm = 0, shareAtRampEnd = 1;
+    bool operator==(const AdminFeeRates&) const = default;
 };
 
 struct RotationConfig {
@@ -33,8 +34,10 @@ struct RotationConfig {
     double taxiInMinusMin = 2, taxiInPlusMin = 3;
     double airborneShare = 0.05;
     double groundServiceMin = 3;  // each service, either way
-    AdminFeeRates narrowbody, widebody;
+    // The shipped rotations.yaml's (tests/rotation_config_test.cpp keeps them equal).
+    AdminFeeRates narrowbody{3435, 10.67, 0.9315}, widebody{6856, 19.63, 0.9655};
     double rampHours = 500;
+    bool operator==(const RotationConfig&) const = default;
 };
 
 // nullopt with "rotations.yaml line <n>: missing <key>" (or "can't read <path>") in `error`.

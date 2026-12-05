@@ -306,6 +306,20 @@ the scoring can be tuned on real flights without flying (docs/debrief.md section
 `claude_api_key` and prints the review and the tokens used (it costs money). `--diverted` measures it as a
 diversion. The tool reads no database, so the review doesn't see earlier flights' misses.
 
+### The rotations tool
+
+`blocktime-rotations.exe` runs a copy of your airline's rotations a few days ahead with the app's own engine and
+prints every ship's legs: scheduled and actual times, minutes late and each leg's net. Your airline is copied to
+`%TEMP%\BlockTime-rotations` and never written; the copy is deleted when the tool ends (D-338).
+
+```powershell
+.\build\x64-release\blocktime-rotations.exe --days 3 --assign "West Coast Hops - Reverse Rotation" 10 --check-steps --lines
+```
+
+`--assign "<journey>" <ship>` (repeatable) puts a ship on a complete journey in the copy first. `--check-steps` runs
+the same span again in 30-minute steps and says whether both wrote the same rows. `--lines` adds the money by ledger
+category and the average loads. `--data-dir <folder>` reads another folder than `%LOCALAPPDATA%\BlockTime`.
+
 ### The SimBrief screenshot tool
 
 `blocktime-airframe.exe` sends a screenshot of a SimBrief airframe page to Claude, exactly as Add Aircraft does, and

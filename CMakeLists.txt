@@ -104,6 +104,7 @@ add_library(blocktime-core STATIC
   src/rotation_roll.cpp
   src/rotation_timeline.cpp
   src/rotation_engine.cpp
+  src/demo_rotation.cpp
   src/gsx_timeline.cpp
   src/gsx_watcher.cpp
   src/layouts.cpp
@@ -201,6 +202,10 @@ endif()
 # --- Airport import: a console tool, so its counts show in the terminal (D-094) ---
 add_executable(blocktime-import src/import_main.cpp)
 target_link_libraries(blocktime-import PRIVATE blocktime-core)
+
+# --- Rotations run forward on a scratch copy of the airline (milestone 21, D-338): a developer check ---
+add_executable(blocktime-rotations src/rotations_main.cpp)
+target_link_libraries(blocktime-rotations PRIVATE blocktime-core)
 
 # --- Tests --------------------------------------------------------------------
 option(BLOCKTIME_BUILD_TESTS "Build the unit tests" ON)
@@ -438,6 +443,7 @@ qt_add_qml_module(blocktime-app
     src/new_journey_model.h src/new_journey_model.cpp
     src/journey_page_model.h src/journey_page_model.cpp
     src/ledger_model.h src/ledger_model.cpp
+    src/rotation_worker.h src/rotation_worker.cpp
     src/planner.h
     src/qt_planner.h src/qt_planner.cpp
     src/your_flight_model.h src/your_flight_model.cpp
@@ -508,6 +514,8 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/journey_page_model_test.cpp
     tests/no_crash_dialogs.cpp
     tests/qt_models_test.cpp
+    tests/rotation_worker_test.cpp
+    src/rotation_worker.h src/rotation_worker.cpp
     src/event_feed_model.h src/event_feed_model.cpp
     src/recorder_bridge.h src/recorder_bridge.cpp
     src/flight_list_model.h src/flight_list_model.cpp

@@ -51,8 +51,9 @@ const Catalog& shippedCatalog() {
     return catalog;
 }
 
-// A daytime leg of 95% loads (floored), no belly cargo, fuel added fixed + perNm x distance, block time from the
-// distance and cruise speed; then its admin fees at `hours`. The net in dollars.
+// A leg of 85% loads (floored: the average of the rolled day and night bands, as blocktime-rotations showed them on
+// a real rotation; 95% left real legs about $2,000 short), no belly cargo, fuel added fixed + perNm x distance, block
+// time from the distance and cruise speed; then its admin fees at `hours`. The net in dollars.
 double net(const char* typeCode, FlightKind kind, const std::vector<Cabin>& cabins, int mlwLb, double nm,
            int fixedFuelLb, double fuelLbPerNm, double hours) {
     const CatalogType* type = shippedCatalog().type(typeCode);
@@ -64,7 +65,7 @@ double net(const char* typeCode, FlightKind kind, const std::vector<Cabin>& cabi
     in.role = type->role;
     for (const Cabin& c : cabins) {
         in.seatsInstalled += c.seats;
-        in.cabins.push_back({c.cabinClass, static_cast<int>(std::floor(c.seats * 0.95))});
+        in.cabins.push_back({c.cabinClass, static_cast<int>(std::floor(c.seats * 0.85))});
     }
     in.distanceNm = nm;
     in.cruiseSpeedKt = type->cruiseSpeedKt;
@@ -147,3 +148,6 @@ TEST(AdminFees, LineShape) {
     EXPECT_DOUBLE_EQ(line.quantities[0].value, 1.75);
     EXPECT_FALSE(workingText(line).empty());
 }
+
+// --demo flies with the built-in numbers when its scratch copy has no rotations.yaml: they must be the shipped ones.
+TEST(RotationConfig, DefaultsMatchShippedFile) { EXPECT_TRUE(shippedConfig() == RotationConfig{}); }
