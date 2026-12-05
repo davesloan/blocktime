@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Flight Board mockups v4</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#0E1116;--surface:#161B22;--raised:#1C222B;--border:#262D37;--text:#E6EAF0;--text2:#8B95A3;--muted:#5B6573;--accent:#3B82F6;--good:#22C55E;--warn:#F59E0B;--bad:#EF4444;--journey:#A78BFA;--rotation:#2DD4BF;
+ --boardBg:#0B0C0E;--tileTop:#1D1F23;--tileBottom:#17191C;--seam:#050607;--label:#F2EEE3;--amber:#FFC857;--green:#7CF0A6;--red:#FF7A7A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;padding:28px 36px 80px}
+h1{font-size:26px;margin:0 0 4px}
+.sub{color:var(--text2);margin:0 0 18px;font-size:14px;max-width:1150px;line-height:1.5}
+ul.sub{padding-left:20px}ul.sub li{margin:3px 0}
+.board{background:var(--boardBg);border-radius:10px;padding:14px 16px}
+.brow{display:flex;gap:10px;margin-bottom:3px;align-items:center;border-radius:4px;padding:2px 4px;cursor:default}
+.brow.head{margin-bottom:8px}
+.brow.head .hl{font-size:11px;letter-spacing:.12em;color:var(--text2);font-weight:600}
+.brow.hot{background:#3A424D}
+.brow.mine{background:#1a1530}.brow.mine.hot{background:#3A424D}
+.cell{display:flex;gap:2px}
+.tile{width:20px;height:28px;background:linear-gradient(var(--tileTop) 0 50%,var(--tileBottom) 50% 100%);border-radius:3px;position:relative;
+ font-family:Consolas,monospace;font-size:18px;line-height:28px;text-align:center;color:var(--label)}
+.tile::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--seam)}
+.c-amber .tile{color:var(--amber)}.c-green .tile{color:var(--green)}.c-red .tile{color:var(--red)}.c-dim .tile{color:#8B95A3}.c-violet .tile{color:var(--journey)}
+.rot{flex:1;min-width:0;font-size:12px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--rotation);padding-left:8px;line-height:1.3}
+.rot.j{border-left-color:var(--journey)}.rot b{color:var(--text);font-weight:600}
+.stitle{display:flex;gap:12px;align-items:baseline;margin:0 4px 8px}
+.stitle b{font-size:12px;letter-spacing:.14em;color:var(--text2)}.stitle span{font-size:12px;color:var(--muted)}
+.stitle.fold{cursor:pointer;margin-bottom:0}.stitle.fold b::before{content:"▸ ";color:var(--accent)}.stitle.fold.open b::before{content:"▾ "}
+.stitle.fold.open{margin-bottom:8px}
+.frame{width:100%;overflow:hidden;border:1px solid var(--border);border-radius:10px}
+.screen{width:1920px;min-height:1080px;background:var(--bg);display:flex;transform-origin:top left}
+.side{width:200px;flex:none;border-right:1px solid var(--border);padding:20px 0;color:var(--text2);font-size:15px}
+.side .logo{padding:0 18px 22px;color:var(--text);font-weight:700;font-size:17px}
+.side div.n{padding:10px 18px}.side .on{color:var(--text);border-left:3px solid var(--accent);background:var(--raised)}
+.main{flex:1;min-width:0;padding:20px;display:flex;flex-direction:column;gap:14px}
+.ptitle{display:flex;justify-content:space-between;align-items:center}.ptitle b{font-size:22px}
+.clock{font-family:Consolas,monospace;color:var(--text2);font-size:15px}
+#map{height:420px;flex:none;border-radius:10px;background:#0a0d11}
+.leaflet-container{background:#0a0d11;font-family:"Segoe UI"}
+.plane svg{display:block;filter:drop-shadow(0 0 2px #000)}
+.plabel{font-family:Consolas,monospace;font-size:12px;color:var(--text);background:#0E1116cc;border-radius:4px;padding:1px 5px;white-space:nowrap;position:absolute;left:22px;top:2px;display:none}
+.plane.hot .plabel,.plane.air .plabel{display:block}
+.plane.hot svg{transform:scale(1.5)}
+.apt{font-family:Consolas,monospace;font-size:11px;color:#8B95A3;white-space:nowrap;position:absolute;left:8px;top:-7px}
+.aptdot{width:6px;height:6px;border-radius:3px;background:#5B6573}
+.legend{display:flex;gap:18px;font-size:12px;color:var(--text2);align-items:center;margin-top:-4px}
+.legend span{display:flex;gap:6px;align-items:center}
+</style></head><body>
+
+<h1>The Flight Board: v4</h1>
+<p class="sub">Laid out at the full 1920 px width (D-248), so the boards now reach the map's width:</p>
+<ul class="sub">
+ <li><b>CCR</b> before every flight number, and times as AM / PM.</li>
+ <li>No TURNAROUND: a ship at the gate shows <b>DEBOARDING</b>, <b>AT GATE</b> (catering and refuelling) or <b>BOARDING</b>. Ship 12 flips from AT GATE to BOARDING after a few seconds.</li>
+ <li>A <b>GATE</b> column: at the gate, the gate it's parked at; in the air, the gate it's due at. In Later today it's the departure gate, in Earlier today the gate it parked at.</li>
+ <li>Your legs (journeys) are at the top of <b>Now</b>, on a violet tint.</li>
+</ul>
+
+<div class="frame" id="frameA"><div class="screen" id="screenA">
+ <div class="side"><div class="logo">BlockTime</div><div class="n">Your Flight</div><div class="n">Flights</div><div class="n">Fleet</div><div class="n">Journeys</div><div class="n on">Flight Board</div><div class="n">Money</div></div>
+ <div class="main" id="main">
+  <div class="ptitle"><b>Flight Board</b><span class="clock">Fri 4 Dec · 2:12 PM</span></div>
+  <div id="map"></div>
+  <div class="legend"><span><svg width="16" height="16" viewBox="0 0 24 24"><path id="pp" d="M12 1.5 13.6 9 22 13.3v2.1l-8.4-2.6-.5 5.3 2.7 2v1.6L12 20.6l-3.8 1.1v-1.6l2.7-2-.5-5.3L2 15.4v-2.1L10.4 9z" fill="#2DD4BF"/></svg>rotation, in the air</span><span><svg width="16" height="16" viewBox="0 0 24 24"><use href="#pp" fill="none" stroke="#2DD4BF" stroke-width="1.6"/></svg>at the gate, nose towards its next destination</span><span><svg width="16" height="16" viewBox="0 0 24 24"><use href="#pp" fill="none" stroke="#A78BFA" stroke-width="1.6"/></svg>journey, waiting for you</span></div>
+  <div class="board" id="now"></div>
+  <div class="board" id="later"></div>
+  <div class="board" id="earlier"></div>
+ </div>
+</div></div>
+
+<script>
+const PLANE='M12 1.5 13.6 9 22 13.3v2.1l-8.4-2.6-.5 5.3 2.7 2v1.6L12 20.6l-3.8 1.1v-1.6l2.7-2-.5-5.3L2 15.4v-2.1L10.4 9z';
+const APT={KSLC:[40.789,-111.980],KPHX:[33.435,-112.006],KOAK:[37.720,-122.221],KPDX:[45.589,-122.598],KSAN:[32.734,-117.190],
+ KABQ:[35.040,-106.609],KAUS:[30.195,-97.670],KMEM:[35.042,-89.977],KTPA:[27.976,-82.533],MMUN:[21.037,-86.877],MMMX:[19.436,-99.072],MMSD:[23.152,-109.722],KDEN:[39.860,-104.674]};
+const R=Math.PI/180;
+function gc(a,b,f){const[p1,l1]=a.map(x=>x*R),[p2,l2]=b.map(x=>x*R);
+ const d=2*Math.asin(Math.sqrt(Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin((l2-l1)/2)**2));
+ const A=Math.sin((1-f)*d)/Math.sin(d),B=Math.sin(f*d)/Math.sin(d);
+ const x=A*Math.cos(p1)*Math.cos(l1)+B*Math.cos(p2)*Math.cos(l2),y=A*Math.cos(p1)*Math.sin(l1)+B*Math.cos(p2)*Math.sin(l2),z=A*Math.sin(p1)+B*Math.sin(p2);
+ return[Math.atan2(z,Math.hypot(x,y))/R,Math.atan2(y,x)/R];}
+function brg(a,b){const[p1,l1]=a.map(x=>x*R),[p2,l2]=b.map(x=>x*R);
+ return(Math.atan2(Math.sin(l2-l1)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(l2-l1))/R+360)%360;}
+function t12(t){if(!t)return'';let[h,m]=t.split(':').map(Number);const ap=h<12?'AM':'PM';h=h%12||12;return(h+':'+String(m).padStart(2,'0')+' '+ap).padStart(8);}
+
+const ROT={10:['West Coast Hops - Reverse','737-800 Economy','r'],11:['West Coast Hops - Forward','737-800 Economy','r'],12:['West Coast Hops - Reverse','737-800 Economy','r'],
+ 7:['Vacation Destinations','737-800 Premium','r'],13:['Vacation Destinations','737-800 Premium','r'],9:['Globetrotter Northeast','737-800 BBJ2 VIP','j']};
+// gate: parked at (at the gate) or due at (in the air)
+const SHIPS=[
+ {id:9, fl:'212', from:'KSAN',to:'KDEN',gate:'33', dep:'',     arr:'',     st:'YOUR LEG',    exp:'',     late:false,air:null},
+ {id:10,fl:'1306',from:'KPHX',to:'KOAK',gate:'22', dep:'13:05',arr:'14:50',st:'CRUISE FL350',exp:'14:47',late:false,air:.62},
+ {id:11,fl:'1205',from:'KPDX',to:'KOAK',gate:'25', dep:'12:55',arr:'14:30',st:'DESCENT',     exp:'14:31',late:false,air:.90},
+ {id:12,fl:'1302',from:'KSLC',to:'KPHX',gate:'B7', dep:'14:40',arr:'16:35',st:'AT GATE',     exp:'15:05',late:true, air:null},
+ {id:7, fl:'1411',from:'KAUS',to:'KMEM',gate:'B33',dep:'13:50',arr:'15:35',st:'CLIMB FL260', exp:'15:38',late:false,air:.12},
+ {id:13,fl:'1420',from:'MMMX',to:'MMSD',gate:'52', dep:'14:25',arr:'16:20',st:'BOARDING',    exp:'14:25',late:false,air:null},
+];
+// ship, flight, from, to, departure gate, dep, arr, remark, expected departure, late
+const LATER=[
+ [11,'1207','KOAK','KPHX','25','15:25','17:10','ON TIME','15:25',0],[10,'1308','KOAK','KPDX','22','15:45','17:30','ON TIME','15:45',0],
+ [7,'1415','KMEM','KTPA','B33','16:30','18:35','ON TIME','16:30',0],[13,'1422','MMSD','KSAN','9','17:15','19:00','ON TIME','17:15',0],
+ [12,'1306','KPHX','KOAK','D4','17:30','19:15','DELAYED','17:55',1],[11,'1211','KPHX','KSLC','D2','18:05','19:40','ON TIME','18:05',0],
+ [10,'1311','KPDX','KSLC','D14','18:25','20:05','ON TIME','18:25',0],[7,'1416','KTPA','MMUN','F81','19:30','20:45','ON TIME','19:30',0],
+ [13,'1401','KSAN','KSLC','33','19:55','21:40','ON TIME','19:55',0],[12,'1308','KOAK','KPDX','22','20:10','21:55','DELAYED','20:20',1],
+ [11,'1202','KSLC','KPDX','B9','20:35','22:15','ON TIME','20:35',0]];
+// ship, flight, from, to, gate parked at, dep, arr, arrived, late
+const EARLIER=[
+ [10,'1311','KPDX','KSLC','B5','07:00','08:45','08:41',0],[7,'1405','KSLC','KABQ','A6','07:05','08:30','08:34',0],[13,'1416','KTPA','MMUN','12','07:15','08:40','08:44',0],
+ [12,'1308','KOAK','KPDX','D14','07:35','09:20','09:18',0],[11,'1211','KPHX','KSLC','B9','07:35','09:15','09:20',0],[10,'1302','KSLC','KPHX','D4','10:20','12:10','12:06',0],
+ [11,'1202','KSLC','KPDX','D12','10:15','12:00','11:58',0],[7,'1407','KABQ','KAUS','12','10:30','12:55','12:52',0],[13,'1418','MMUN','MMMX','52','10:35','13:05','13:01',0],
+ [12,'1311','KPDX','KSLC','B7','11:05','12:50','13:30',1]].sort((a,b)=>a[5].localeCompare(b[5]));
+
+const FLAPS=' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789:-.';
+function cell(text,n,cls){const c=document.createElement('div');c.className='cell '+(cls||'');
+ const t=(text||'').toUpperCase().padEnd(n).slice(0,n);for(const ch of t){const d=document.createElement('div');d.className='tile';d.textContent=ch;c.appendChild(d);}return c;}
+function setCell(c,text,cls,delay){const n=c.children.length;const t=(text||'').toUpperCase().padEnd(n).slice(0,n);
+ c.className='cell '+(cls||'');[...c.children].forEach((d,i)=>{if(d.textContent===t[i])return;let k=0;const steps=6+Math.floor(Math.random()*5);
+  setTimeout(()=>{const iv=setInterval(()=>{if(++k>=steps){d.textContent=t[i];clearInterval(iv);}else d.textContent=FLAPS[Math.floor(Math.random()*FLAPS.length)];},35);},(delay||0)+i*70);});}
+// SHIP FLIGHT FROM TO GATE DEP ARR STATUS EXPECTED
+const W=[2,8,4,4,3,8,8,12,8];
+function head(labels){const r=document.createElement('div');r.className='brow head';
+ labels.forEach((l,i)=>{const s=document.createElement('div');s.className='hl';s.style.width=i<W.length?('calc('+W[i]+' * 22px - 2px)'):'auto';s.textContent=l;r.appendChild(s);});return r;}
+const allRows=[];
+function addRow(b,ship,vals,classes,mine){const row=document.createElement('div');row.className='brow'+(mine?' mine':'');row.dataset.ship=ship;
+ const cells=vals.map((v,i)=>cell(v,W[i],classes[i]));cells.forEach(c=>row.appendChild(c));
+ const[rn,lay,k]=ROT[ship];const r=document.createElement('div');r.className='rot'+(k==='j'?' j':'');r.innerHTML='<b>'+rn+'</b><br>'+lay;row.appendChild(r);
+ row.onmouseenter=()=>hover(ship);row.onmouseleave=()=>hover(null);allRows.push(row);b.appendChild(row);return cells;}
+function title(b,t,s,fold){const d=document.createElement('div');d.className='stitle'+(fold?' fold':'');d.innerHTML='<b>'+t+'</b><span>'+s+'</span>';b.appendChild(d);return d;}
+const COLS=['SHIP','FLIGHT','FROM','TO','GATE','DEP','ARR'];
+const D=['','','','','','c-dim','c-dim'];
+
+const nowCells={};
+(function(){const b=document.getElementById('now');title(b,'NOW','6 ships · 1 waiting for you');b.appendChild(head([...COLS,'STATUS','EXPECTED','ROTATION / JOURNEY']));
+ SHIPS.forEach(s=>{const k=ROT[s.id][2];nowCells[s.id]=addRow(b,s.id,[String(s.id).padStart(2),'CCR '+s.fl,s.from,s.to,s.gate,t12(s.dep),t12(s.arr),s.st,t12(s.exp)],
+  [...D,k==='j'?'c-violet':'',s.late?'c-amber':'c-green'],k==='j');});})();
+const laterCells=[];
+(function(){const b=document.getElementById('later');title(b,'LATER TODAY',LATER.length+' legs');b.appendChild(head([...COLS,'REMARKS','EXP DEP','']));
+ LATER.forEach(r=>laterCells.push(addRow(b,r[0],[String(r[0]).padStart(2),'CCR '+r[1],r[2],r[3],r[4],t12(r[5]),t12(r[6]),r[7],t12(r[8])],[...D,r[9]?'c-amber':'',r[9]?'c-amber':'c-green'])));})();
+(function(){const b=document.getElementById('earlier');const late=EARLIER.filter(r=>r[8]).length;
+ const t=title(b,'EARLIER TODAY',EARLIER.length+' legs flown · '+(EARLIER.length-late)+' on time',true);
+ const body=document.createElement('div');body.style.display='none';b.appendChild(body);
+ body.appendChild(head([...COLS,'STATUS','ARRIVED','']));
+ EARLIER.forEach(r=>addRow(body,r[0],[String(r[0]).padStart(2),'CCR '+r[1],r[2],r[3],r[4],t12(r[5]),t12(r[6]),r[8]?'ARRIVED LATE':'ARRIVED',t12(r[7])],[...D,r[8]?'c-amber':'c-dim',r[8]?'c-amber':'c-green']));
+ t.onclick=()=>{const open=body.style.display==='none';body.style.display=open?'block':'none';t.classList.toggle('open',open);fit();};})();
+
+const map=L.map('map',{zoomControl:false,attributionControl:false,scrollWheelZoom:false});
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}').addTo(map);
+for(const[c,p]of Object.entries(APT))L.marker(p,{icon:L.divIcon({className:'',html:'<div class="aptdot"></div><div class="apt">'+c+'</div>',iconSize:[6,6],iconAnchor:[3,3]})}).addTo(map);
+const markers={};let hotShip=null;
+function planeIcon(s,hot){const col=ROT[s.id][2]==='j'?'#A78BFA':'#2DD4BF';const pos=s.air==null?APT[s.from]:gc(APT[s.from],APT[s.to],s.air);
+ const b=s.air==null?brg(APT[s.from],APT[s.to]):brg(pos,APT[s.to]);
+ const fill=s.air==null?'fill="none" stroke="'+col+'" stroke-width="1.6"':'fill="'+col+'"';
+ const lbl=s.air==null?('Ship '+s.id+' · CCR '+s.fl+' '+s.from+'→'+s.to):('CCR '+s.fl+' · '+s.st);
+ return{pos,icon:L.divIcon({className:'',iconSize:[20,20],iconAnchor:[10,10],
+  html:'<div class="plane'+(s.air!=null?' air':'')+(hot?' hot':'')+'"><div style="transform:rotate('+b+'deg)"><svg width="20" height="20" viewBox="0 0 24 24"><path d="'+PLANE+'" '+fill+'/></svg></div><div class="plabel">'+lbl+'</div></div>'})};}
+function drawPlanes(){for(const s of SHIPS){const{pos,icon}=planeIcon(s,hotShip===s.id);
+ if(markers[s.id])markers[s.id].setLatLng(pos).setIcon(icon);else{markers[s.id]=L.marker(pos,{icon}).addTo(map);markers[s.id].on('mouseover',()=>hover(s.id)).on('mouseout',()=>hover(null));}}}
+function hover(id){hotShip=id;allRows.forEach(r=>r.classList.toggle('hot',r.dataset.ship==id));drawPlanes();}
+
+const byId=id=>SHIPS.find(s=>s.id===id);
+let tick=0;setInterval(()=>{tick++;for(const s of SHIPS)if(s.air!=null)s.air=Math.min(.995,s.air+.006);
+ const s10=byId(10),s11=byId(11),s7=byId(7);
+ if(s10.air>.7&&s10.st!=='DESCENT'){s10.st='DESCENT';setCell(nowCells[10][7],'DESCENT','');}
+ if(s11.air>.95&&s11.st!=='APPROACH'){s11.st='APPROACH';setCell(nowCells[11][7],'APPROACH','');}
+ if(s7.air>.2&&s7.st!=='CRUISE FL360'){s7.st='CRUISE FL360';setCell(nowCells[7][7],'CRUISE FL360','');}
+ if(tick===4){setCell(nowCells[12][7],'BOARDING','');byId(12).st='BOARDING';}
+ if(tick===6){setCell(nowCells[13][7],'PUSHBACK','');byId(13).st='PUSHBACK';}
+ if(tick===9){setCell(nowCells[12][8],t12('15:10'),'c-amber');setCell(laterCells[4][8],t12('18:00'),'c-amber');}
+ drawPlanes();},2000);
+
+function fit(){const f=document.getElementById('frameA'),s=document.getElementById('screenA');const sc=Math.min(1,f.clientWidth/1920);
+ s.style.transform='scale('+sc+')';f.style.height=(s.offsetHeight*sc)+'px';map.invalidateSize();}
+window.addEventListener('resize',fit);fit();map.fitBounds([[18.5,-125],[47.5,-81]]);drawPlanes();
+</script>
+</body></html>

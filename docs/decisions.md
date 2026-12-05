@@ -114,7 +114,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-011 — Rotations are timetable-free loops, one rotation many planes
 - Date: 2026-11-21
-- Status: Accepted
+- Status: Superseded by D-329 (daily schedules made by a dispatcher; still many ships per rotation, at most legs − 1)
 - Decided by: Dave + Claude
 - Area: design
 - Decision: Rotations are reusable loops tied to one aircraft type; planes fly legs back to back with fixed turnaround
@@ -2141,7 +2141,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-144 — Flight Board and Journeys, after the MVP
 - Date: 2026-11-24
-- Status: Accepted (marked parts approved by Dave on 2026-11-28); the journeys' planning form and one-way legs superseded by D-298; the rest of its Journeys part superseded by D-307 (the Flight Board part stands)
+- Status: Accepted (marked parts approved by Dave on 2026-11-28); the journeys' planning form and one-way legs superseded by D-298; the rest of its Journeys part superseded by D-307 (the Flight Board part stands); the board refined by D-336 and taking over adjusted by D-335
 - Decided by: Dave + Claude
 - Area: design
 - Decision:
@@ -2674,7 +2674,8 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-174 — Testing after the MVP: few sim tests, high tolerance for bugs
 - Date: 2026-11-25
-- Status: Accepted; logs don't expire after 30 days, see D-224
+- Status: Accepted; logs don't expire after 30 days, see D-224; "except money and history" revised by D-332 (the logs are
+  what's guarded, not the money)
 - Decided by: Dave (with Claude's caveat on money and history)
 - Area: process
 - Decision:
@@ -4853,7 +4854,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-292 — Rotations' money rules (recorded now, built with rotations)
 - Date: 2026-11-30
-- Status: Accepted (the ramp to about 500 h confirmed by Dave with the plan, 2026-11-30)
+- Status: Accepted (the ramp to about 500 h confirmed by Dave with the plan, 2026-11-30); the per-leg nets govern, not the yearly ceiling (D-333)
 - Decided by: Dave + Claude
 - Area: design
 - Decision:
@@ -5575,3 +5576,176 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: The flown route is what happened; a straight line hides it, and the colours match the rest of the app.
 - Alternatives considered: the full 2,000-point tracks (heavy on a long loop's map for no visible gain); keeping the
   altitude colours when a leg is lit, with a halo underneath (more map items; the plain highlight matches the dots).
+
+## D-328 — Rotations and background flying: the design (milestones 21–25)
+- Date: 2026-12-04
+- Status: Accepted
+- Decided by: Dave (Claude's calls in D-337)
+- Area: design
+- Decision: `docs/rotations.md`, with mockups `docs/mockups/m21-flight-board.html` (v4) and `m21-live-view.html` (v3). A
+  complete journey with ships assigned is a rotation (at most legs − 1 ships). A dispatcher makes each ship's day once
+  a day and freezes it; ships fly their day in the background with varied times, delays and rare events, settle with
+  the usual money plus admin fees, and can be watched on the Flight Board (a map of every ship over Now, Later today
+  and Earlier today) and in a live view (Your Flight's header, a map, the leg and money cards, the ship's day). Dave
+  takes over legs as if he flew that leg of the rotation. Five milestones, numbered 21 to 25 (Dave): the engine, the
+  Flight Board, the live view, delays and events, taking over. Not in it: something to spend money on (its own
+  brainstorm later, D-290 still open), early and late penalties (parked until after rotations), one-off background
+  flights (later), crew and maintenance tracking, editing a running rotation.
+- Why: Dave wants the background airline to feel real and be worth watching, each ship a living thing, not just money
+  arriving.
+- Alternatives considered: see D-329 to D-336.
+
+## D-329 — Daily schedules: a dispatcher makes each ship's day and freezes it
+- Date: 2026-12-04
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: Once a day (5:30 AM local where the ship spent the night, D-337) the dispatcher schedules each ship of each
+  rotation: each leg's block time from Dave's journey flight, the measured ground time (deboarding + the longer of
+  catering and refuelling + boarding; connecting stops only the longer of the two), 20 minutes of slack per leg, the
+  curfew, and spacing: within a rotation no two ships on the ground at one airport within 30 minutes of each other (the
+  later one held at its previous airport). Load sheets are rolled for every leg. Scheduled times never change on the
+  day; estimates move, and a late inbound carries into the next legs until the slack absorbs it, as real airlines mark
+  flights delayed. Dispatch re-plans the rest of a ship's day only when it can't fly its next leg as written (a
+  cancellation, a diversion, the curfew dropping legs, a ship assigned or resumed mid-day), from where it is and when
+  it's free, in loop order, the other ships untouched. Every leg has a fresh crew. At most legs − 1 ships per rotation.
+  Supersedes D-011.
+- Why: Dave: cascading delays, missed curfews and on-time measures only mean something against a schedule; a day made
+  fresh each morning avoids D-011's drift, and dispatch amending a schedule only when it breaks is how a real airline
+  works. Legs − 1 ships keeps schedules from overlapping.
+- Alternatives considered: D-011's back-to-back loops with no timetable (Claude's option A: delays cost legs but nothing
+  is ever early or late); re-planning after every flight (it moves the promise with the plane, so nothing looks late).
+
+## D-330 — The background engine: one thread, one timer, ship objects; paused while Dave records
+- Date: 2026-12-04
+- Status: Accepted
+- Decided by: Dave + Claude
+- Area: app
+- Decision: One worker thread with one timer moves every ship object to now once a minute; catch-up is the same call
+  however long the gap, so live running and catch-up can't disagree. Each ship has a "complete the flight" mode. Rolls
+  are seeded from the ship, the leg and its scheduled departure. Nothing moves from Start Recording until the flight
+  ends (`flight_accepted` to `flight_finished`); catch-up runs after, each leg's money dated when it happened. The
+  engine talks to the screens through queued calls, like the recorder.
+- Why: Dave wanted each ship to be its own living thing, first as a thread per ship; Claude argued for one thread
+  (one code path for catch-up and live, settlement by one hand, ordinary unit tests, one more thread not twenty beside
+  the Qt rule), and Dave agreed: "either threaded with independent timers or 1 thread with 1 timer and a collection of
+  ship objects it manages". Pausing while recording keeps the sim PC free when it matters.
+- Alternatives considered: a thread per ship with its own timer (Dave's first idea); timers per ship on one worker
+  thread (Dave: "sounds like chaos").
+
+## D-331 — A background leg is a stored timeline replayed through Dave's recording (approach A)
+- Date: 2026-12-04
+- Status: Accepted
+- Decided by: Dave
+- Area: design, data
+- Decision: At departure a ship rolls the leg's whole timeline (phase start times, delays and events with their causes
+  and the weather used, gates, load, fuel) and stores it once: that record is the leg's log, never deleted, so its
+  money can be priced again later. Where the plane is comes from mapping the leg's clock onto Dave's recording of that
+  leg phase by phase, through the replay code (`ReplayTimeline`, `offsetOf`, seek). Holding pauses before the descent;
+  a diversion leaves the recording and flies a straight line.
+- Why: a small, honest record that can be re-priced, and a live view that follows Dave's real flight.
+- Alternatives considered: B, a full recorder-style log per background leg (about 4 MB each, around 500 MB a day at
+  20 ships, kept forever, and logs would stop meaning "happened in the sim"); C, a simple great-circle model with a
+  standard profile (the header would show numbers that never happened).
+
+## D-332 — What's guarded is the event logs, not the money (revises D-174)
+- Date: 2026-12-04
+- Status: Accepted
+- Decided by: Dave
+- Area: process
+- Decision: Money gets the same easy-going treatment as any other bug: fix the rule, then price again from the logs (as
+  migration 16 did). Careful tests stay for what can't be rebuilt: Dave's event logs (nothing lost, never deleted,
+  D-008, D-224) and each background leg's stored rolls (D-331). Revises D-174's "except money and history": settling
+  and the ledger no longer get extra care for their own sake; migrations keep theirs where they could lose a log's
+  meaning. The database design rules (D-078, D-090) are unchanged. CLAUDE.md's working style changes with it.
+- Why: Dave: "money is no longer the driving force of the app... the only thing that would really bother me is losing
+  those logs because that was real time that I invested."
+- Alternatives considered: keeping D-174's careful tests on settling and the ledger.
+
+## D-333 — Background money: D-292's per-leg nets govern; growth gates keep it in check
+- Date: 2026-12-04
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: The admin fees are pinned to D-292's per-leg nets (about $250–500 a leg at first, rising to about $1,200 by
+  about 500 h), not to its yearly ceiling. With full days (about 7 legs a ship) a 20-ship network would earn more than
+  the ceiling, but that's the worst case: 20 slots take 180 hours of Dave's flying, and every rotation is a journey he
+  flew in full first.
+- Why: Dave: "money's just a reward, something to make all the time you put in feel worth it but not too easy, not the
+  ultimate goal of the game."
+- Alternatives considered: the yearly ceiling governing (about $100–250 a leg; Claude's pick); fewer legs a day.
+
+## D-334 — Delays and events, real weather, and a calibration target
+- Date: 2026-12-04
+- Status: Accepted
+- Decided by: Dave + Claude
+- Area: design
+- Decision: Rolled at each departure from rates in a config file (starting values in `docs/rotations.md`): small
+  variation on every leg, mostly late (taxi out near Dave's median at the airport with a long tail, taxi in and ground
+  services within minutes, time in the air ± about 5%); ATC ground holds, technical delays (Dave), crew ill or timed
+  out (Dave), holding at the destination; weather cancellations and diversions; the curfew dropping legs. Weather from
+  NOAA's Aviation Weather Center API (free, no key): the destination's TAF and the origin's METAR while the app is open,
+  past METARs during catch-up (at least 3 days back), base rates beyond. No money penalty for a delay; a cancelled leg
+  earns and costs nothing; a diversion's leg on to the destination carries its passengers without fares. A test runs a
+  simulated month: about 4 in 5 legs within 15 minutes of schedule, most lateness carried over from earlier legs.
+- Why: Dave wanted variation, delays that cascade and rare events; real airlines see about 4 in 5 flights on time
+  with late incoming aircraft the biggest cause, and taxi times that rarely run short. A target lets the rates be tuned
+  without touching code.
+- Alternatives considered: Claude's first, looser variation (taxi times × 0.8–1.5); mechanical problems left out
+  (Dave added the technical delay).
+
+## D-335 — Taking over a rotation leg (adjusts D-144)
+- Date: 2026-12-04
+- Status: Accepted
+- Decided by: Dave
+- Area: design
+- Decision: Fly this leg (parked), Claim (in the air: it lands, then waits at the gate) and Reset (in the air, more than
+  40 nm out: undone, earns nothing, back at its origin for Dave) from the Flight Board, the live view or the Fleet card.
+  Dave flies the leg's number with the load sheet the dispatcher rolled; it's his flight (hours, logbook, recording, no
+  admin fees), compared on Your Flight with the leg's schedule, free of the curfew. At Gate Turnaround keeps the ship
+  his with the rotation's next leg queued; Done for now hands it back where it's parked, and the next leg's estimate
+  moves (a re-plan only if the curfew now drops legs). Parked elsewhere, he flies it to a rotation airport first.
+- Why: Dave: "I want to feel like you literally flew that leg of the rotation instead of blocktime doing it." Handing
+  back at block in would take the ship while he's still turning it around at the gate.
+- Alternatives considered: re-planning at block in; removing the ship from the rest of its day (Claude's first
+  proposal).
+
+## D-336 — The Flight Board and a background flight's live view
+- Date: 2026-12-04
+- Status: Accepted
+- Decided by: Dave
+- Area: app
+- Decision: The Flight Board comes with rotations (milestone 22), as a sidebar screen after Journeys: a full-width map of
+  every ship (a solid plane along the great circle to its destination in the air, an outlined one at the gate pointing
+  to its next destination), then three split-flap boards of one width with the same columns (SHIP, FLIGHT "CCR 1306",
+  FROM, TO, GATE, DEP, ARR, a status and a time, the rotation): Now (one row per ship, Dave's journey legs first; at the
+  gate DEBOARDING, AT GATE or BOARDING), Later today, and Earlier today folded; times in AM / PM. Clicking a ship opens
+  its live view (milestone 23): Your Flight's header unchanged, the map with the track so far, the leg card, the money
+  card under it, and under the map all of the ship's flights today in order, flown ones clickable to the same screen
+  finished (whole track, no plane, the header at block in). Refines D-144's board.
+- Why: Dave picked one row per ship ("easier to read and understand"), then asked for the rest of the day below it, the
+  gate column, the at-gate statuses, the board as wide as the map and his own legs on top; for the live view, the
+  header and a map rather than lamps and gauges replayed from his own cockpit.
+- Alternatives considered: an airport-style departures and arrivals board for the whole airline (pages at 20 ships, a
+  ship spread over rows); Later today beside the map; the whole Your Flight dashboard replayed (lamps would be Dave's
+  switches and the fuel his).
+
+## D-337 — Claude's calls in the rotations design
+- Date: 2026-12-04
+- Status: Accepted (approved by Dave with the design, 2026-12-04)
+- Decided by: Claude
+- Area: design, data
+- Decision: A ship's day starts at 5:30 AM local where it spent the night, first departure no earlier; a freighter's
+  day runs 24 hours from its dispatch; a ship flying or held by Dave at 5:30 gets its day when it blocks in or is handed
+  back. Spacing is read strictly (one ship's whole time on the ground at an airport 30 minutes clear of another's) and
+  applied only when a day is made or re-planned, so ships stay independent while they fly. Gates are those Dave parked
+  at on his journey flight of the leg. Fuel is the journey flight's fuel used, varied with the time in the air, charged
+  as fuel added. Loads never exceed what the journey flight carried, per cabin and in cargo. BBJ2 rotations fly VIP.
+  Belly cargo is a rotation option, on by default. A journey can't be deleted while ships are assigned or once it has
+  flown background legs. Handing a ship back after deboarding in the sim counts only catering or refuelling and
+  boarding. On time means within 15 minutes of schedule. Money groups background legs as one line per rotation per day;
+  background legs don't appear in Flights. A crew delay waits 2–3 h for a reserve crew. A diversion's leg on to the
+  destination is a straight line.
+- Why: the simplest rules that keep a rotation's day realistic and the record honest; most came from the builder check.
+- Alternatives considered: one global dispatch moment (rotations cross time zones); spacing applied live (ties ships
+  together during the day); charter BBJ2 rotations; deleting a rotation with its history, or copying its names onto it.

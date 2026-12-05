@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Background flight live view v3</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="m21-track-1306.js"></script>
+<style>
+:root{--bg:#0E1116;--surface:#161B22;--raised:#1C222B;--border:#262D37;--text:#E6EAF0;--text2:#8B95A3;--muted:#5B6573;--accent:#3B82F6;--good:#22C55E;--warn:#F59E0B;--bad:#EF4444;--journey:#A78BFA;--rotation:#2DD4BF;
+ --boardBg:#0B0C0E;--tileTop:#1D1F23;--tileBottom:#17191C;--seam:#050607;--label:#F2EEE3;--amber:#FFC857;--green:#7CF0A6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif;padding:28px 36px 80px}
+h1{font-size:26px;margin:0 0 4px}
+.sub{color:var(--text2);margin:0 0 18px;font-size:14px;max-width:1200px;line-height:1.5}
+ul.sub{padding-left:20px}ul.sub li{margin:3px 0}
+.frame{width:100%;overflow:hidden;border:1px solid var(--border);border-radius:10px}
+.screen{width:1920px;min-height:1080px;background:var(--bg);display:flex;transform-origin:top left}
+.side{width:200px;flex:none;border-right:1px solid var(--border);padding:20px 0;color:var(--text2);font-size:15px}
+.side .logo{padding:0 18px 22px;color:var(--text);font-weight:700;font-size:17px}
+.side div.n{padding:10px 18px}.side .on{color:var(--text);border-left:3px solid var(--accent);background:var(--raised)}
+.main{flex:1;min-width:0;padding:20px;display:flex;flex-direction:column;gap:16px}
+.bar{display:flex;align-items:center;gap:16px}
+.back{color:var(--accent);font-size:15px}
+.who{font-size:20px;font-weight:600}.who small{color:var(--text2);font-weight:400;font-size:15px;margin-left:8px}
+.ribbon{border-left:3px solid var(--rotation);padding-left:10px}
+.btn2{border:1px solid var(--border);color:var(--text);border-radius:8px;padding:8px 16px;font-size:14px;white-space:nowrap}
+.btn2.red{border-color:#5b2323;color:#FCA5A5}
+.hdr{width:1680px;height:584px;overflow:hidden;border-radius:12px;position:relative}
+.hdr img{position:absolute;width:1743px;left:-32px;top:-235px}
+.hdr .stamp{position:absolute;right:14px;bottom:10px;font-size:11px;color:#5B6573}
+.row2{display:flex;gap:16px;align-items:flex-start}
+.lcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:16px}
+.rcol{width:440px;flex:none;display:flex;flex-direction:column;gap:16px}
+#map{height:520px;border-radius:10px;background:#0a0d11}
+.leaflet-container{background:#0a0d11}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 18px;font-size:14px}
+.sec{font-size:11px;color:var(--text2);letter-spacing:.1em;text-transform:uppercase;margin:14px 0 6px}.sec:first-child{margin-top:0}
+.kv{display:grid;grid-template-columns:1fr auto;gap:5px 16px}.kv .k{color:var(--text2)}
+.kv .w{color:var(--muted);font-size:12px;font-family:Consolas,monospace;text-align:right}
+.kv .mono{text-align:right}
+.kv .tot{border-top:1px solid var(--border);padding-top:6px;margin-top:2px}
+.mono{font-family:Consolas,monospace}
+.good{color:var(--good)}.dim{color:var(--muted)}
+.log div{display:grid;grid-template-columns:74px 1fr;gap:8px;padding:2px 0}.log .t{color:var(--text2);font-family:Consolas,monospace;font-size:13px}
+.log .next{color:var(--muted)}
+/* the ship's board */
+.board{background:var(--boardBg);border-radius:10px;padding:14px 16px}
+.brow{display:flex;gap:10px;margin-bottom:3px;align-items:center;border-radius:4px;padding:2px 4px}
+.brow.head{margin-bottom:8px}.brow.head .hl{font-size:11px;letter-spacing:.12em;color:var(--text2);font-weight:600}
+.brow.cur{background:#10302d}
+.brow.done{cursor:pointer}.brow.done:hover{background:#3A424D}
+.brow.done::after{content:"›";color:var(--accent);font-size:22px;margin-left:4px}
+.cell{display:flex;gap:2px}
+.tile{width:19px;height:27px;background:linear-gradient(var(--tileTop) 0 50%,var(--tileBottom) 50% 100%);border-radius:3px;position:relative;
+ font-family:Consolas,monospace;font-size:17px;line-height:27px;text-align:center;color:var(--label)}
+.tile::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--seam)}
+.c-amber .tile{color:var(--amber)}.c-green .tile{color:var(--green)}.c-dim .tile{color:#8B95A3}
+.stitle{display:flex;gap:12px;align-items:baseline;margin:0 4px 8px}
+.stitle b{font-size:12px;letter-spacing:.14em;color:var(--text2)}.stitle span{font-size:12px;color:var(--muted)}
+.stitle.fold{cursor:pointer;margin:10px 4px 0}.stitle.fold b::before{content:"▸ ";color:var(--accent)}.stitle.fold.open b::before{content:"▾ "}
+.endnote{font-size:12px;color:var(--text2);margin:8px 6px 0}
+</style></head><body>
+
+<h1>A background flight, live: v3</h1>
+<p class="sub">Ship 10's board under the map now lists <b>all of its flights today, in order</b>: flown (dimmed, with the time each arrived), the one in the air (tinted), then the ones to come, and where the day ends. A flown row is clickable (hover one): it opens this same screen for that flight, finished. The header stays at block in (Arrival, every section of the pill done), the map shows the whole track with no plane, the leg card has the actual times, and the money card the settled lines.</p>
+
+<div class="frame" id="frameA"><div class="screen" id="screenA">
+ <div class="side"><div class="logo">Chancellor Airways</div><div class="n">Your Flight</div><div class="n">Flights</div><div class="n">Fleet</div><div class="n">Journeys</div><div class="n on">Flight Board</div><div class="n">Money</div></div>
+ <div class="main">
+  <div class="bar"><span class="back">← Flight Board</span>
+   <span class="ribbon"><span class="who">Ship 10<small>737-800 Economy · West Coast Hops - Reverse · leg 2 of 4</small></span></span>
+   <span style="margin-left:auto" class="btn2">Claim</span><span class="btn2 red">Reset</span></div>
+  <div class="hdr"><img src="m21-replay-1306-cruise.png" alt="Your Flight's header"><span class="stamp">picture of your real KPHX–KOAK replay</span></div>
+  <div class="row2">
+   <div class="lcol">
+    <div id="map"></div>
+    <div class="board" id="shipBoard"></div>
+   </div>
+   <div class="rcol">
+    <div class="card">
+     <div class="sec">Schedule</div>
+     <div class="kv">
+      <span class="k">Departure</span><span><span class="mono">1:05 PM</span> <span class="dim">· pushed back 1:06 PM</span></span>
+      <span class="k">Arrival</span><span><span class="mono">2:50 PM</span> <span class="dim">· expected</span> <span class="mono good">2:47 PM</span></span>
+      <span class="k">Gates</span><span class="mono">KPHX Gate F5 → KOAK Spot 17</span>
+     </div>
+     <div class="sec">Load sheet</div>
+     <div class="kv">
+      <span class="k">Economy</span><span class="mono">171 of 184</span>
+      <span class="k">Bags</span><span class="mono">7,700 lb</span>
+      <span class="k">Belly cargo</span><span class="mono">2,950 lb</span>
+      <span class="k">Souls on board</span><span class="mono">177</span>
+     </div>
+     <div class="sec">This leg</div>
+     <div class="log">
+      <div><span class="t">12:35 PM</span><span>Boarding at Gate F5</span></div>
+      <div><span class="t">1:06 PM</span><span>Pushback</span></div>
+      <div><span class="t">1:19 PM</span><span>Takeoff, runway 25R</span></div>
+      <div><span class="t">1:41 PM</span><span>Cruising at FL340</span></div>
+      <div class="next"><span class="t">~2:24 PM</span><span>Top of descent</span></div>
+     </div>
+    </div>
+    <div class="card">
+     <div class="sec">Money, as dispatched</div>
+     <div class="kv" style="grid-template-columns:1fr auto auto">
+      <span class="k">Fares</span><span class="w">171 × $150</span><span class="mono good">$25,650</span>
+      <span class="k">Belly cargo</span><span class="w">29.5 × $32</span><span class="mono good">$945</span>
+      <span class="k">Fuel</span><span class="w">9,800 lb</span><span class="mono">−$4,020</span>
+      <span class="k">Landing</span><span class="w"></span><span class="mono">−$660</span>
+      <span class="k">Departure / gate</span><span class="w"></span><span class="mono">−$300</span>
+      <span class="k">Ground crew</span><span class="w"></span><span class="mono">−$900</span>
+      <span class="k">ATC</span><span class="w">606 nm</span><span class="mono">−$605</span>
+      <span class="k">Catering</span><span class="w">171 × $5</span><span class="mono">−$855</span>
+      <span class="k">Cargo handling</span><span class="w"></span><span class="mono">−$120</span>
+      <span class="k">Pilots</span><span class="w">2 × 1.9 h</span><span class="mono">−$760</span>
+      <span class="k">Flight attendants</span><span class="w">4 × 1.9 h</span><span class="mono">−$420</span>
+      <span class="k">Maintenance</span><span class="w">1.9 h</span><span class="mono">−$570</span>
+      <span class="k">Lease</span><span class="w">1.9 h × $940</span><span class="mono">−$1,785</span>
+      <span class="k">Admin fees</span><span class="w"></span><span class="mono">−$15,180</span>
+      <span class="k tot"><b style="color:var(--text)">Net</b></span><span class="w tot"></span><span class="mono good tot"><b>+$420</b></span>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div></div>
+
+<script>
+// ---- the ship's board
+function cell(text,n,cls){const c=document.createElement('div');c.className='cell '+(cls||'');
+ const t=(text||'').toUpperCase().padEnd(n).slice(0,n);for(const ch of t){const d=document.createElement('div');d.className='tile';d.textContent=ch;c.appendChild(d);}return c;}
+const W=[8,4,4,3,8,8,10,8];
+function head(labels){const r=document.createElement('div');r.className='brow head';
+ labels.forEach((l,i)=>{const s=document.createElement('div');s.className='hl';s.style.width='calc('+W[i]+' * 21px - 2px)';s.textContent=l;r.appendChild(s);});return r;}
+function row(parent,v,cls,extra){const r=document.createElement('div');r.className='brow'+(extra?' '+extra:'');v.forEach((x,i)=>r.appendChild(cell(x,W[i],cls[i])));parent.appendChild(r);}
+const p8=s=>s.padStart(8);
+(function(){const b=document.getElementById('shipBoard');
+ const t=document.createElement('div');t.className='stitle';t.innerHTML='<b>SHIP 10 · TODAY</b><span>5 legs · 2 flown · 2 to go</span>';b.appendChild(t);
+ b.appendChild(head(['FLIGHT','FROM','TO','GATE','DEP','ARR','STATUS','TIME']));
+ const D=['','','','','c-dim','c-dim'];
+ row(b,['CCR 1311','KPDX','KSLC','A1',p8('7:00 AM'),p8('8:45 AM'),'ARRIVED',p8('8:41 AM')],['c-dim','c-dim','c-dim','c-dim','c-dim','c-dim','c-dim','c-green'],'done');
+ row(b,['CCR 1302','KSLC','KPHX','F5',p8('10:20 AM'),p8('12:10 PM'),'ARRIVED',p8('12:06 PM')],['c-dim','c-dim','c-dim','c-dim','c-dim','c-dim','c-dim','c-green'],'done');
+ row(b,['CCR 1306','KPHX','KOAK','17',p8('1:05 PM'),p8('2:50 PM'),'CRUISE',p8('2:47 PM')],[...D,'','c-green'],'cur');
+ row(b,['CCR 1308','KOAK','KPDX','22',p8('3:45 PM'),p8('5:30 PM'),'ON TIME',p8('3:45 PM')],[...D,'','c-green']);
+ row(b,['CCR 1311','KPDX','KSLC','D14',p8('6:25 PM'),p8('8:05 PM'),'ON TIME',p8('6:25 PM')],[...D,'','c-green']);
+ const n=document.createElement('div');n.className='endnote';n.textContent='Day ends at KSLC, Gate A1, about 8:05 PM. Tomorrow\'s schedule is made at 5:30 AM. TIME is when a flown leg arrived, otherwise the expected time of its next step.';b.appendChild(n);})();
+
+// ---- the map
+const COL={ground:'#EF4444',low:'#EAB308',middle:'#22C55E',cruise:'#3B82F6'};
+const KOAK=[37.720,-122.221];
+const topAlt=Math.max(...TRACK.map(p=>p.alt));
+function band(a){const s=a/topAlt;return s<.1?COL.ground:s<.35?COL.low:s<.8?COL.middle:COL.cruise;}
+const R=Math.PI/180;
+function nm(a,b){const d=2*Math.asin(Math.sqrt(Math.sin((b[0]-a[0])*R/2)**2+Math.cos(a[0]*R)*Math.cos(b[0]*R)*Math.sin((b[1]-a[1])*R/2)**2));return d*3440.065;}
+function brg(a,b){const[p1,l1]=a.map(x=>x*R),[p2,l2]=b.map(x=>x*R);return(Math.atan2(Math.sin(l2-l1)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(l2-l1))/R+360)%360;}
+let flown=0,cut=TRACK.length-1;for(let i=1;i<TRACK.length;i++){flown+=nm([TRACK[i-1].lat,TRACK[i-1].lon],[TRACK[i].lat,TRACK[i].lon]);if(flown>=154){cut=i;break;}}
+const map=L.map('map',{zoomControl:false,attributionControl:false,scrollWheelZoom:false});
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}').addTo(map);
+for(let i=1;i<=cut;i++)L.polyline([[TRACK[i-1].lat,TRACK[i-1].lon],[TRACK[i].lat,TRACK[i].lon]],{color:band(TRACK[i].alt),weight:4}).addTo(map);
+const here=[TRACK[cut].lat,TRACK[cut].lon];
+const pts=[];for(let f=0;f<=1.0001;f+=0.02)pts.push([here[0]+(KOAK[0]-here[0])*f,here[1]+(KOAK[1]-here[1])*f]);
+L.polyline(pts,{color:'#8B95A3',weight:3,dashArray:'1 9',lineCap:'round'}).addTo(map);
+for(const[c,p]of Object.entries({KPHX:[33.435,-112.006],KOAK:KOAK}))L.marker(p,{icon:L.divIcon({className:'',html:'<div style="width:8px;height:8px;border-radius:4px;background:#E6EAF0"></div><div style="position:absolute;left:12px;top:-8px;font:12px Consolas;color:#E6EAF0">'+c+'</div>',iconSize:[8,8],iconAnchor:[4,4]})}).addTo(map);
+L.marker(here,{icon:L.divIcon({className:'',iconSize:[28,28],iconAnchor:[14,14],html:'<div style="transform:rotate('+brg(here,KOAK)+'deg)"><svg width="28" height="28" viewBox="0 0 24 24" style="filter:drop-shadow(0 0 3px #000)"><path d="M12 1.5 13.6 9 22 13.3v2.1l-8.4-2.6-.5 5.3 2.7 2v1.6L12 20.6l-3.8 1.1v-1.6l2.7-2-.5-5.3L2 15.4v-2.1L10.4 9z" fill="#2DD4BF"/></svg></div>'})}).addTo(map);
+function fit(){const f=document.getElementById('frameA'),s=document.getElementById('screenA');const sc=Math.min(1,f.clientWidth/1920);
+ s.style.transform='scale('+sc+')';f.style.height=(s.offsetHeight*sc)+'px';map.invalidateSize();}
+window.addEventListener('resize',fit);fit();map.fitBounds([[33.2,-123],[38.2,-111.5]],{padding:[30,30]});
+</script>
+</body></html>

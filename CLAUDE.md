@@ -91,10 +91,12 @@ checkout. Update it whenever the steps change.
   debug build uses `BlockTime-dev`, and `--demo`/`--grab` a scratch copy (D-226).
   Instead of a test run, list "on your next flight you should see …" in the reply, and record
   unverified items in `docs/progress.md`.
-- **High tolerance for bugs, except money and history (D-174).** Dave reports what looks odd and you fix it from the
-  event log. In the app or the sim, test the normal flow and the happy path; edge cases belong in unit tests, and
-  only where a bug would cost more than a quick fix. Keep careful tests for what can't be undone: settling, the
-  ledger, stored measurements, migrations and the event log's "nothing lost" rule.
+- **High tolerance for bugs, except losing the logs (D-174, D-332).** Dave reports what looks odd and you fix it from
+  the event log. In the app or the sim, test the normal flow and the happy path; edge cases belong in unit tests, and
+  only where a bug would cost more than a quick fix. Money is a reward, not the goal: a money bug is fixed by fixing
+  the rule and pricing again from the logs, so don't guard settling or the ledger beyond other code, and don't
+  re-balance money Dave has settled (D-333). Keep careful tests for what can't be rebuilt: the event log's "nothing
+  lost, never deleted" rule (D-008, D-224) and each background leg's stored rolls (D-331).
 - **Audits and reviews: thoroughness over speed (D-280).** The fast pace above is for building. When Dave asks to
   check his flights or logs for anything off, use the project skill `.claude/skills/flight-audit` (a coverage table,
   then verified findings, before his request list). A code or technical review gets the same care: breadth and

@@ -326,8 +326,22 @@ its own plan in `docs/plans/` first.
    branch `dashboard-redesign-v1`, merged into `main` by fast-forward only if Dave keeps it. **Dropped**
    (2026-12-03, D-325): built as 0.30.0 on the branch, and Dave didn't like any of it. Nothing merged; the branch
    is kept.
-11. **Then** rotations and background flying (sections 7–8, D-075; a leg's typical route from the stored OFPs, D-250), and after them the Flight Board (D-144). The
-   settings screen and the MCP server for Claude (D-186), timing open.
+11. **Rotations and background flying** (`docs/rotations.md`, D-328 to D-337; mockups
+   `docs/mockups/m21-flight-board.html` and `m21-live-view.html`). Designed with Dave on 2026-12-04: a complete journey
+   with ships assigned (at most legs − 1) is a rotation; a dispatcher makes each ship's day every morning and freezes it;
+   ships fly it in the background with delays and rare events, watched on the Flight Board and in a live view; Dave
+   takes over legs as if he flew that leg. Five milestones, one after another, each in its own session (D-121):
+   - **21 — The engine:** rotations, the dispatcher, ships flying with small variation, catch-up and the timer (paused
+     while recording), stored timelines, settling with admin fees, Money's grouped lines, the rotation page.
+   - **22 — The Flight Board:** the map of ships, Now, Later today, Earlier today.
+   - **23 — The live view:** the mapped replay, the header, map, leg and money cards, the ship's day.
+   - **24 — Delays and events:** holds, technical and crew delays, holding, cancellations, diversions, real weather, the
+     calibration test.
+   - **25 — Taking over:** Fly this leg, Claim, Reset, At Gate Turnaround and Done for now with a rotation ship.
+
+   Later, timing open: something to spend money on (its own brainstorm, D-290), early and late penalties (parked), one-off
+   background flights, a leg's typical route from the stored OFPs (D-250), the settings screen and the MCP server for
+   Claude (D-186).
 
 **Fix step 5** (the docs, dead code, the shared windows and accessors, the rest of the review's §6 and §7) runs
 alongside, a little at a time.

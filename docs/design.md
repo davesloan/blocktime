@@ -182,6 +182,12 @@ has the planned flight, the others' buttons are greyed.
 
 ## 7. Aircraft states and rotations
 
+> **Rotations and background flying are designed in `docs/rotations.md` (D-328 to D-337, 2026-12-04), milestones 21–25.**
+> Where this section disagrees, that document wins: a rotation is a complete journey (D-307) with at most legs − 1
+> ships; a dispatcher makes each ship's day every morning and freezes it (no more timetable-free loops or fixed
+> turnarounds, D-329); a running rotation can't be edited; taking over is D-335. The states, belly cargo option and
+> curfew below stand.
+
 ### States
 
 - **Inactive:** no rotation. Available for free flights anywhere from where it's parked.
@@ -192,12 +198,14 @@ has the planned flight, the others' buttons are greyed.
 ### Rotations
 
 - A **rotation** is a reusable loop of legs, e.g. KSAN–KSLC–KPDX–KOAK–KLAS–KSAN.
-- **One rotation, many planes.** Edit it once; every plane on it follows from its next leg.
-- A rotation belongs to **one aircraft type** so its scheduled block times fit every plane on it.
-- Each leg has a **scheduled block time** (parking brake release to parking brake set). It drives background flights
-  and previews; Dave's own flights use actual block time.
-- **No timetable.** An active plane flies its legs back to back, separated by the type's turnaround time:
-  **737s 35 min, 777s 60 min**.
+- **One rotation, many planes:** at most one fewer than its legs (D-329). A running rotation can't be edited; to change
+  a loop, clone the journey and fly the new one (D-328).
+- A rotation belongs to **one layout**, its journey's (D-307), so its block times fit every plane on it.
+- Each leg has a **scheduled block time**: the block time of Dave's journey flight of that leg. It drives background
+  flights; Dave's own flights use actual block time.
+- **A daily schedule** (D-329, superseding the old "no timetable"): each morning a dispatcher schedules every ship's day
+  with block times, measured ground times, 20 minutes of slack per leg, the curfew and 30-minute spacing between ships;
+  estimates move, the schedule doesn't (`docs/rotations.md`).
 - **Staggered starts:** a plane joins the loop at whichever rotation airport it's parked at.
 - **Belly cargo** is an option on the rotation (D-089): on or off for every leg its passenger planes fly in the
   background. Rotations for the BBJ2, or any type that can't carry belly cargo, don't offer it.
@@ -240,11 +248,16 @@ Dave's own flights are not subject to the curfew, and neither are charters he fl
 
 ### Example schedule
 
-One 737 on KSAN–KSLC (2h10) – KPDX (1h50) – KOAK (2h00) – KLAS (1h20) – KSAN (0h50), 35-min turns, starting at KSAN
-05:30: about 8 legs/day, overnighting at a different airport each night; the pattern repeats every 3 days (25 legs,
-5 loops). Because schedules are deterministic, the app can show future departures.
+Superseded by the daily schedules of `docs/rotations.md` (D-329); kept for history. One 737 on KSAN–KSLC (2h10) – KPDX
+(1h50) – KOAK (2h00) – KLAS (1h20) – KSAN (0h50), 35-min turns, starting at KSAN 05:30: about 8 legs/day, overnighting
+at a different airport each night; the pattern repeats every 3 days (25 legs, 5 loops). Because schedules are
+deterministic, the app can show future departures.
 
 ## 8. Background simulation (catch-up)
+
+> **Built as `docs/rotations.md` describes (D-330, D-331):** one worker thread with one timer moves every ship to now
+> each minute, and catch-up is the same call; nothing moves while Dave records a flight. Each departed leg stores its
+> rolled timeline once. The boards below are the Flight Board (D-336).
 
 - Each plane stores a **last known point**: where it is, when it got there, and which leg is next.
 - **Catch-up** replays every plane's schedule from its last known point up to now, **in time order across all planes**

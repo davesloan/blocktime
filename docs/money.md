@@ -72,8 +72,11 @@ short legs.
 - Background flights run **exactly the same calculation** as Dave's flights, plus one extra cost line only they pay:
   **ADMIN FEES**, worked out from block hours and distance so it scales like everything else.
 - The fee shrinks as Dave's hours grow (the same hours that open slots). An average background leg nets about
-  $250–500 at first, rising to about $1,200; the top is set from the ceiling when rotations are designed.
-  Proposed, not yet confirmed: the ramp keeps going after slots fill, to about 500 h.
+  $250–500 at first, rising to about $1,200; the ramp keeps going after slots fill, to about 500 h (confirmed with
+  D-292).
+- **The per-leg nets govern** (D-333, rotations brainstorm 2026-12-04): with full days (about 7 legs a ship) a full
+  network would pass the yearly figure above, but slots and journeys flown in full before a rotation keep growth in
+  check. Money is a reward, not the goal. The rotations design is `docs/rotations.md`.
 
 ## The rates
 

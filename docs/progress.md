@@ -22,6 +22,38 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-04 — Rotations and background flying designed: milestones 21–25 (D-328 to D-337)
+
+**Done:**
+- Dave completed his first journey (West Coast Hops - Reverse Rotation, KSLC–KPHX–KOAK–KPDX–KSLC, 737-800 Economy),
+  then brainstormed rotations with Claude. The design is `docs/rotations.md`, approved by Dave:
+  - a complete journey with ships assigned is a rotation, at most legs − 1 ships;
+  - a dispatcher makes each ship's day every morning and freezes it; estimates move, re-plans only when the plan
+    breaks (supersedes D-011's timetable-free loops);
+  - one thread, one timer, ship objects; paused while Dave records; each leg's rolled timeline stored once and replayed
+    through Dave's recording of the leg (approach A);
+  - delays and rare events with real weather (NOAA's free TAF/METAR API), tuned to about 4 in 5 legs on time;
+  - the Flight Board and a background flight's live view (mockups `docs/mockups/m21-flight-board.html` v4,
+    `m21-live-view.html` v3);
+  - taking over a leg as if Dave flew it.
+- D-332 revises D-174: the event logs are what's guarded now, not the money (CLAUDE.md's working style updated).
+  D-333: D-292's per-leg nets govern.
+- design.md §7–8, the roadmap (item 11, milestones 21–25), money.md and the docs index brought in line; a note on the
+  weather API (`docs/notes/aviation-weather-api.md`).
+
+**Working / verified:** docs only; nothing built. The weather API answered by hand (TAFs for KSLC and EIDW, 72 h of
+KSLC METARs).
+
+**Unverified or broken:** nothing.
+
+**Next step:**
+- A new session for **milestone 21 — the engine**: write its plan from `docs/rotations.md` with writing-plans
+  (`docs/plans/2026-12-0X-milestone-21-rotation-engine.md`, D-279's format), then build it. The plan picks the version
+  (`main` is at 0.29.0; the dropped spike used 0.30.0 on its own branch).
+- Later, own brainstorms: something to spend money on (D-290); early and late penalties.
+
+---
+
 ## 2026-12-03 — Flown legs drawn as flown on a journey's whole map (D-327)
 
 **Done:**
