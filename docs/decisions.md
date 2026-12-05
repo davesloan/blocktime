@@ -5848,7 +5848,7 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-341 — Claude's calls while building milestone 22 (the Flight Board)
 - Date: 2026-12-05
-- Status: Proposed
+- Status: Accepted (Dave, 2026-12-05)
 - Decided by: Claude
 - Area: app
 - Decision:

@@ -61,7 +61,7 @@ Newest entries at the top. Add an entry at the end of every working session.
 - Seen in passing: `--demo` on the debug build's `BlockTime-dev` copy can't seed Demo Pacific (no BBJ2 SimBrief
   profile, no `rotations.yaml` there); use `--data-dir "%LOCALAPPDATA%\BlockTime" --demo` (`docs/notes/qt-setup.md`).
 
-**Decisions waiting on Dave (D-341, Proposed):** Claude's calls while building, mainly: a leg past its block in counts
+**Decisions (D-341):** ~~waiting on Dave~~ Accepted by Dave 2026-12-05: Claude's calls while building, mainly: a leg past its block in counts
 as arrived even before the engine settles it; a plane is filled from block out to block in (taxiing too); an on-time
 ARRIVED is dim; levels below FL180 in plain feet ("CRUISE 17000"); the map drags but doesn't wheel-zoom; the page
 scrolls sideways in windows narrower than 1,564 px; the log check reads only the file's tail.
