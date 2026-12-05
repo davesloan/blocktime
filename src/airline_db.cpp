@@ -866,6 +866,88 @@ CREATE TABLE planned_flight_journey_leg (
 ) STRICT;
 )sql";
 
+// Milestone 21 (D-328 to D-331, D-338): rotations. A complete journey with ships assigned is a rotation; the dispatcher
+// writes each ship's day (ship_day, scheduled_leg); a departed leg's rolled timeline is written once (background_leg)
+// and never deleted: it points at its scheduled leg with RESTRICT. A settled leg's money is ledger lines, as a
+// flight's. Undeparted scheduled legs are deleted when a day is cut short (curfew, pause, remove).
+constexpr const char* kMigration20 = R"sql(
+ALTER TABLE journey ADD COLUMN belly_cargo INTEGER NOT NULL DEFAULT 1 CHECK (belly_cargo IN (0, 1));
+
+CREATE TABLE rotation_ship (
+  airplane_id INTEGER PRIMARY KEY REFERENCES airplane ON DELETE RESTRICT,
+  journey_id INTEGER NOT NULL REFERENCES journey ON DELETE RESTRICT,
+  paused INTEGER NOT NULL CHECK (paused IN (0, 1)),
+  removing INTEGER NOT NULL CHECK (removing IN (0, 1)),
+  active_since TEXT NOT NULL CHECK (active_since GLOB )sql" BT_INSTANT R"sql(),
+  CHECK (NOT (paused = 1 AND removing = 1))
+) STRICT;
+CREATE INDEX rotation_ship_journey ON rotation_ship (journey_id);
+
+CREATE TABLE ship_day (
+  ship_day_id INTEGER PRIMARY KEY,
+  airplane_id INTEGER NOT NULL REFERENCES airplane ON DELETE RESTRICT,
+  journey_id INTEGER NOT NULL REFERENCES journey ON DELETE RESTRICT,
+  dispatched_at TEXT NOT NULL CHECK (dispatched_at GLOB )sql" BT_INSTANT R"sql(),
+  UNIQUE (airplane_id, dispatched_at)
+) STRICT;
+CREATE INDEX ship_day_journey ON ship_day (journey_id);
+
+CREATE TABLE scheduled_leg (
+  scheduled_leg_id INTEGER PRIMARY KEY,
+  ship_day_id INTEGER NOT NULL REFERENCES ship_day ON DELETE CASCADE,
+  journey_leg_id INTEGER NOT NULL REFERENCES journey_leg ON DELETE RESTRICT,
+  day_seq INTEGER NOT NULL CHECK (day_seq >= 1),
+  scheduled_out_at TEXT NOT NULL CHECK (scheduled_out_at GLOB )sql" BT_INSTANT R"sql(),
+  scheduled_in_at TEXT NOT NULL CHECK (scheduled_in_at GLOB )sql" BT_INSTANT R"sql(),
+  cargo_lb INTEGER NOT NULL CHECK (cargo_lb >= 0),
+  CHECK (scheduled_in_at > scheduled_out_at),
+  UNIQUE (ship_day_id, day_seq)
+) STRICT;
+CREATE INDEX scheduled_leg_journey_leg ON scheduled_leg (journey_leg_id);
+
+CREATE TABLE scheduled_leg_cabin (
+  scheduled_leg_id INTEGER NOT NULL REFERENCES scheduled_leg ON DELETE CASCADE,
+  cabin_class TEXT NOT NULL CHECK (cabin_class IN ('economy', 'business', 'first')),
+  passengers INTEGER NOT NULL CHECK (passengers >= 0),
+  PRIMARY KEY (scheduled_leg_id, cabin_class)
+) STRICT;
+
+CREATE TABLE background_leg (
+  scheduled_leg_id INTEGER PRIMARY KEY REFERENCES scheduled_leg ON DELETE RESTRICT,
+  block_out_at TEXT NOT NULL CHECK (block_out_at GLOB )sql" BT_INSTANT R"sql(),
+  takeoff_at TEXT NOT NULL CHECK (takeoff_at GLOB )sql" BT_INSTANT R"sql(),
+  landing_at TEXT NOT NULL CHECK (landing_at GLOB )sql" BT_INSTANT R"sql(),
+  block_in_at TEXT NOT NULL CHECK (block_in_at GLOB )sql" BT_INSTANT R"sql(),
+  fuel_on_record_lb INTEGER NOT NULL CHECK (fuel_on_record_lb >= 0),
+  fuel_out_lb INTEGER NOT NULL CHECK (fuel_out_lb >= 0),
+  fuel_in_lb INTEGER NOT NULL CHECK (fuel_in_lb >= 0),
+  CHECK (takeoff_at > block_out_at AND landing_at > takeoff_at AND block_in_at > landing_at)
+) STRICT;
+CREATE INDEX background_leg_block_in ON background_leg (block_in_at);
+
+CREATE TABLE background_leg_phase (
+  scheduled_leg_id INTEGER NOT NULL REFERENCES background_leg ON DELETE CASCADE,
+  seq INTEGER NOT NULL CHECK (seq >= 0),
+  phase TEXT NOT NULL CHECK (phase IN ('pushback', 'taxi_out', 'takeoff', 'climb', 'cruise', 'descent', 'approach',
+                                       'go_around', 'landing', 'taxi_in', 'arrived')),
+  started_at TEXT NOT NULL CHECK (started_at GLOB )sql" BT_INSTANT R"sql(),
+  PRIMARY KEY (scheduled_leg_id, seq)
+) STRICT;
+
+CREATE TABLE background_leg_settlement (
+  scheduled_leg_id INTEGER PRIMARY KEY REFERENCES background_leg ON DELETE RESTRICT,
+  settled_at TEXT NOT NULL CHECK (settled_at GLOB )sql" BT_INSTANT R"sql()
+) STRICT;
+
+CREATE TABLE background_leg_money_line (
+  ledger_line_id INTEGER PRIMARY KEY REFERENCES ledger_line ON DELETE RESTRICT,
+  scheduled_leg_id INTEGER NOT NULL REFERENCES background_leg_settlement ON DELETE RESTRICT
+) STRICT;
+CREATE INDEX background_leg_money_line_leg ON background_leg_money_line (scheduled_leg_id);
+
+INSERT INTO ledger_category (code, label) VALUES ('admin_fees', 'Admin fees');
+)sql";
+
 #undef BT_INSTANT
 #undef BT_DATE
 
@@ -877,7 +959,7 @@ constexpr std::array kMigrations{Migration{2, kMigration2}, Migration{3, kMigrat
                                  Migration{14, kMigration14}, Migration{15, kMigration15},
                                  Migration{16, kMigration16, true, &resetFlightMoney},
                                  Migration{17, kMigration17}, Migration{18, kMigration18, true},
-                                 Migration{19, kMigration19}};
+                                 Migration{19, kMigration19}, Migration{20, kMigration20}};
 
 // The first row PRAGMA foreign_key_check finds pointing at nothing, as "flight row 3 → airplane"; "" if none.
 std::string firstDanglingRow(db::Database& db) {

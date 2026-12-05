@@ -26,6 +26,17 @@ Date utcToday();
 // The local hour (0-23) in an IANA time zone at `at`, or nullopt if the zone isn't known.
 std::optional<int> localHour(std::string_view ianaZone, std::chrono::sys_seconds at);
 
+// Rotations' clock (D-337, D-338). An instant in the database's shape, "2026-12-04T12:30:00Z", and back: exactly that
+// shape (no milliseconds), else nullopt.
+std::string formatInstant(std::chrono::sys_seconds at);
+std::optional<std::chrono::sys_seconds> parseInstant(std::string_view text);
+// The first instant strictly after `after` when the local clock in `ianaZone` reads hh:mm; nullopt for an unknown
+// zone. A wall time skipped by DST resolves to the instant after the gap.
+std::optional<std::chrono::sys_seconds> nextLocalTime(std::string_view ianaZone, std::chrono::sys_seconds after,
+                                                      int hour, int minute);
+// Local minutes since midnight (0-1439) in the zone at `at`; nullopt for an unknown zone.
+std::optional<int> localMinuteOfDay(std::string_view ianaZone, std::chrono::sys_seconds at);
+
 // The start of lease month `period` (0 = the lease start): the same day of the month `period` months later, or that
 // month's last day if it's shorter. Always counted from `leasedOn`, so 31 Jan → 28 Feb → 31 Mar.
 Date leasePeriodStart(Date leasedOn, int period);

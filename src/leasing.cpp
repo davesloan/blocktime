@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "leasing.h"
+#include "rotation_store.h"
 
 #include <algorithm>
 #include <format>
@@ -366,6 +367,9 @@ std::string returnAirplane(db::Database& db, std::int64_t airplaneId, Date today
     if (!c) return "That airplane isn't in the database.";
     if (c->returned) return shipLabel(airplaneId) + " has been returned.";
     if (c->planned) return shipLabel(airplaneId) + " has a flight planned. Settle or cancel it first.";
+    if (std::string why = onRotationRefusal(db, airplaneId); !why.empty()) {  // D-338
+        return why.substr(0, why.size() - 1) + ": remove it first.";
+    }
     if (const auto journey = journeyOfAirplane(db, airplaneId)) {  // D-309
         return std::format("{} is on the journey {}: pause it first.", shipLabel(airplaneId), journey->name);
     }

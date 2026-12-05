@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "planned_flight.h"
+#include "rotation_store.h"
 
 #include <algorithm>
 #include <cctype>
@@ -175,6 +176,7 @@ namespace {
 
 // Why the flight can't be planned as a journey leg, or as a free flight because of a journey; "" when it can (D-307).
 std::string journeyLegRefusal(db::Database& db, const NewPlannedFlight& f) {
+    if (std::string why = rotationFlyRefusal(db, f.airplaneId); !why.empty()) return why;  // D-338
     const auto journey = journeyOfAirplane(db, f.airplaneId);
     if (!f.journeyLegId) {
         if (journey) {

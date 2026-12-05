@@ -56,3 +56,30 @@ TEST(Dates, LocalHourInSeattle) {
     EXPECT_EQ(localHour("America/Los_Angeles", at("2026-07-01T03:00:00Z")), 20);  // PDT
     EXPECT_FALSE(localHour("Not/AZone", at("2026-07-01T03:00:00Z")).has_value());
 }
+
+// Milestone 21 (D-337, D-338): the dispatcher's local times.
+namespace {
+sys_seconds at(const char* text) { return parseInstant(text).value(); }
+}  // namespace
+
+TEST(Dates, InstantRoundTrip) {
+    EXPECT_EQ(formatInstant(at("2026-12-04T12:30:00Z")), "2026-12-04T12:30:00Z");
+    EXPECT_FALSE(parseInstant("2026-12-04 12:30:00").has_value());
+    EXPECT_FALSE(parseInstant("2026-12-04T12:30:00.123Z").has_value());
+}
+
+TEST(Dates, NextLocalTime) {
+    EXPECT_EQ(nextLocalTime("America/Denver", at("2026-12-04T00:00:00Z"), 5, 30), at("2026-12-04T12:30:00Z"));
+    EXPECT_EQ(nextLocalTime("America/Denver", at("2026-12-04T12:30:00Z"), 5, 30), at("2026-12-05T12:30:00Z"));
+    EXPECT_FALSE(nextLocalTime("Nowhere/Atlantis", at("2026-12-04T00:00:00Z"), 5, 30).has_value());
+}
+
+TEST(Dates, NextLocalTimeAcrossDstEnd) {
+    // DST ends at 2 AM PDT on 1 Nov 2026; 5:30 that morning is PST.
+    EXPECT_EQ(nextLocalTime("America/Los_Angeles", at("2026-11-01T06:00:00Z"), 5, 30), at("2026-11-01T13:30:00Z"));
+}
+
+TEST(Dates, LocalMinuteOfDay) {
+    EXPECT_EQ(localMinuteOfDay("America/Los_Angeles", at("2026-12-05T07:00:00Z")), 1380);
+    EXPECT_EQ(localMinuteOfDay("America/Phoenix", at("2026-12-04T12:30:00Z")), 330);
+}

@@ -84,12 +84,12 @@ protected:
 
 }  // namespace
 
-TEST(AirlineDb, EmptyDatabaseMigratesTo19) {
+TEST(AirlineDb, EmptyDatabaseMigratesTo20) {
     db::Database d = db::Database::openInMemory();
     std::string error;
     EXPECT_TRUE(migrateAirlineDatabase(d, &error)) << error;
-    EXPECT_EQ(d.userVersion(), 19);
-    EXPECT_EQ(kAirlineSchemaVersion, 19);
+    EXPECT_EQ(d.userVersion(), 20);
+    EXPECT_EQ(kAirlineSchemaVersion, 20);
     for (const char* table : {"accepted_breakdown", "accepted_line", "accepted_line_quantity",
                               "planned_flight_acceptance", "flight_acceptance", "flight_track",
                               "flight_track_point", "layout", "layout_cabin", "layout_hold", "simbrief_profile"}) {
@@ -1043,7 +1043,7 @@ void addJourney(db::Database& d) {
 
 TEST(AirlineDb, Migration19CreatesJourneyTables) {
     db::Database d = migrated();
-    EXPECT_EQ(d.userVersion(), 19);
+    EXPECT_GE(d.userVersion(), 19);
     for (const char* table :
          {"journey", "journey_skipped_digit", "journey_leg", "journey_leg_flight", "planned_flight_journey_leg"}) {
         EXPECT_TRUE(hasTable(d, table)) << table;
@@ -1130,4 +1130,47 @@ TEST(AirlineDb, JourneyQueriesUseIndexes) {
         EXPECT_EQ(plan.find("SCAN"), std::string::npos) << sql << "\n" << plan;
         EXPECT_EQ(plan.find("TEMP B-TREE"), std::string::npos) << sql << "\n" << plan;
     }
+}
+
+// Milestone 21 (D-328, D-338): rotations. A departed leg can't be deleted.
+TEST(AirlineDb, Migration20) {
+    db::Database d = migrated();
+    EXPECT_EQ(d.userVersion(), 20);
+    for (const char* table : {"rotation_ship", "ship_day", "scheduled_leg", "scheduled_leg_cabin", "background_leg",
+                              "background_leg_phase", "background_leg_settlement", "background_leg_money_line"}) {
+        EXPECT_TRUE(hasTable(d, table)) << table;
+        db::Statement strict(d, "SELECT strict FROM pragma_table_list WHERE name = ?");
+        strict.bind(1, std::string_view(table));
+        ASSERT_TRUE(strict.next()) << table;
+        EXPECT_EQ(strict.integer(0), 1) << table;
+    }
+    db::Statement cat(d, "SELECT label FROM ledger_category WHERE code = 'admin_fees'");
+    ASSERT_TRUE(cat.next());
+    EXPECT_EQ(cat.text(0), "Admin fees");
+    addJourney(d);
+    ASSERT_TRUE(d.exec("UPDATE journey SET airplane_id = NULL"));
+    std::string error;
+    ASSERT_TRUE(d.exec(
+        "INSERT INTO rotation_ship (airplane_id, journey_id, paused, removing, active_since)"
+        "  VALUES (1, 1, 0, 0, '2026-12-04T10:00:00Z');"
+        "INSERT INTO ship_day (ship_day_id, airplane_id, journey_id, dispatched_at)"
+        "  VALUES (1, 1, 1, '2026-12-04T12:30:00Z');"
+        "INSERT INTO scheduled_leg (scheduled_leg_id, ship_day_id, journey_leg_id, day_seq, scheduled_out_at,"
+        "  scheduled_in_at, cargo_lb) VALUES (1, 1, 1, 1, '2026-12-04T12:30:00Z', '2026-12-04T14:15:00Z', 0),"
+        "  (2, 1, 2, 2, '2026-12-04T15:35:00Z', '2026-12-04T17:20:00Z', 0);"
+        "INSERT INTO scheduled_leg_cabin VALUES (1, 'economy', 140);"
+        "INSERT INTO background_leg (scheduled_leg_id, block_out_at, takeoff_at, landing_at, block_in_at,"
+        "  fuel_on_record_lb, fuel_out_lb, fuel_in_lb) VALUES (1, '2026-12-04T12:30:00Z', '2026-12-04T12:36:00Z',"
+        "  '2026-12-04T14:11:00Z', '2026-12-04T14:15:00Z', 4000, 18000, 9000);"
+        "INSERT INTO background_leg_phase VALUES (1, 0, 'pushback', '2026-12-04T12:30:00Z');",
+        &error)) << error;
+    db::Statement fk(d, "PRAGMA foreign_key_check");
+    EXPECT_FALSE(fk.next());
+    EXPECT_FALSE(d.exec("DELETE FROM scheduled_leg WHERE scheduled_leg_id = 1")) << "a departed leg (RESTRICT)";
+    EXPECT_TRUE(d.exec("DELETE FROM scheduled_leg WHERE scheduled_leg_id = 2")) << "an undeparted leg";
+    EXPECT_FALSE(d.exec("UPDATE rotation_ship SET paused = 1, removing = 1")) << "paused and removing at once";
+    EXPECT_FALSE(d.exec("INSERT INTO background_leg (scheduled_leg_id, block_out_at, takeoff_at, landing_at,"
+                        " block_in_at, fuel_on_record_lb, fuel_out_lb, fuel_in_lb) VALUES (2, '2026-12-04T15:35:00Z',"
+                        " '2026-12-04T15:30:00Z', '2026-12-04T17:00:00Z', '2026-12-04T17:20:00Z', 0, 0, 0)"))
+        << "takeoff before block out";
 }

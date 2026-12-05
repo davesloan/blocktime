@@ -94,6 +94,18 @@ erDiagram
     flight ||--o| journey_leg_flight : "was leg"
     planned_flight ||--o| planned_flight_journey_leg : "plans leg"
     journey_leg ||--o| planned_flight_journey_leg : "planned as"
+    journey ||--o{ rotation_ship : "its rotation's ships (m21)"
+    airplane ||--o| rotation_ship : "on a rotation"
+    airplane ||--o{ ship_day : "a day dispatched"
+    journey ||--o{ ship_day : "of the rotation"
+    ship_day ||--o{ scheduled_leg : "its frozen legs"
+    journey_leg ||--o{ scheduled_leg : "flies"
+    scheduled_leg ||--o{ scheduled_leg_cabin : "load sheet by class"
+    scheduled_leg ||--o| background_leg : "departed as"
+    background_leg ||--o{ background_leg_phase : "phase starts"
+    background_leg ||--o| background_leg_settlement : "settled"
+    background_leg_settlement ||--o{ background_leg_money_line : "its money"
+    ledger_line ||--o| background_leg_money_line : "money for"
 ```
 
 ## Tables
@@ -879,3 +891,60 @@ deletes a flight, and a linked flight can't be deleted).
 Marks a planned flight as a journey leg. Primary key `planned_flight_id` (FK `ON DELETE CASCADE`: cancelling or
 settling the flight removes it); `journey_leg_id` `UNIQUE`, FK → `journey_leg` `ON DELETE RESTRICT`, so a journey
 can't be deleted while one of its legs is planned.
+
+## Milestone 21: rotations (migration 20, schema version 20)
+
+A complete journey with ships assigned is a rotation (`docs/rotations.md`, D-328 to D-331, D-338). The dispatcher
+writes each ship's day; at departure the leg's rolled timeline is written once and never deleted (D-331); at block in
+its money is posted. Background legs are never in `flight`, so they don't count toward Dave's hours, slots or
+logbook (D-114). Migration 20 adds one column and eight tables.
+
+- **`journey.belly_cargo`** INTEGER 0/1, default 1: the rotation's belly cargo option (D-337). Only airliner layouts
+  offer it.
+
+### `rotation_ship`
+
+| Column | Type | Rules |
+|---|---|---|
+| `airplane_id` | INTEGER PK | FK → `airplane`, `ON DELETE RESTRICT`: one rotation per ship |
+| `journey_id` | INTEGER | FK → `journey`, `ON DELETE RESTRICT`; indexed. At most legs − 1 rows per journey (checked in code, `assignShip`) |
+| `paused`, `removing` | INTEGER | 0/1 each, never both. Paused: Dave's for free flights after its current leg. Removing: the engine frees the ship (deletes the row) where it parks |
+| `active_since` | TEXT | UTC instant: assigned or last resumed. With no `ship_day` since then, the ship's day is made at once |
+
+A ship can't be on a journey and a rotation at once: checked in code (`shipRefusal`, `assignShip`), as one index
+can't span two tables.
+
+### `ship_day`
+
+One dispatch of one ship (D-329): `ship_day_id` PK; `airplane_id` and `journey_id` FKs `ON DELETE RESTRICT`
+(`journey_id` indexed); `dispatched_at` (UTC instant); `UNIQUE (airplane_id, dispatched_at)`. Written even with no
+legs (a ship assigned during the curfew), so the next dispatch follows from the latest row.
+
+### `scheduled_leg` and `scheduled_leg_cabin`
+
+A leg of a ship's frozen day: `ship_day_id` (FK `ON DELETE CASCADE`), `journey_leg_id` (FK `ON DELETE RESTRICT`,
+indexed), `day_seq` ≥ 1 (`UNIQUE (ship_day_id, day_seq)`), `scheduled_out_at` and `scheduled_in_at` (UTC instants,
+in after out; on time is measured against them) and the load sheet's `cargo_lb`. Passengers per class are in
+`scheduled_leg_cabin` (PK `(scheduled_leg_id, cabin_class)`, FK CASCADE). Undeparted legs are deleted when a day is cut
+short (the curfew, a pause, a remove); a departed one can't be (below).
+
+### `background_leg`
+
+A departed leg's rolled timeline, written once at departure (D-331): `scheduled_leg_id` PK (FK → `scheduled_leg`,
+**`ON DELETE RESTRICT`**: a departed leg's record can never go), `block_out_at`, `takeoff_at`, `landing_at`,
+`block_in_at` (strictly increasing; `block_in_at` indexed), and `fuel_on_record_lb`, `fuel_out_lb`, `fuel_in_lb`.
+Not stored, because they follow: its gates and route (the journey flight's), the fuel added
+(`max(0, fuel_out − fuel_on_record)`), the fuel used (`fuel_out − fuel_in`).
+
+### `background_leg_phase`
+
+Its phase starts, mapped from the journey flight's (D-338): PK `(scheduled_leg_id, seq)`, FK CASCADE, `phase` as
+`flight_phase`'s, `started_at`.
+
+### `background_leg_settlement` and `background_leg_money_line`
+
+A settled leg: `scheduled_leg_id` PK (FK → `background_leg`, `ON DELETE RESTRICT`) and `settled_at`. Its money lines
+are `ledger_line`s posted at its block in, each linked by `background_leg_money_line` (`ledger_line_id` PK FK
+RESTRICT, `scheduled_leg_id` FK RESTRICT, indexed), as `flight_money_line` does for Dave's flights. The money, the
+settlement row, the links and the airplane's move are one transaction. A new `ledger_category`, `admin_fees` ("Admin
+fees"), is the line only background legs pay (D-292).

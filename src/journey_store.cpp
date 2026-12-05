@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "journey_store.h"
+#include "rotation_store.h"
 
 #include <algorithm>
 #include <format>
@@ -146,6 +147,7 @@ std::string shipRefusal(db::Database& db, const JourneyView& j, std::int64_t air
     if (ship->layoutId != layoutIdOf(db, j.id)) {
         return std::format("{} is a {}; {} is flown by {} ships.", label, ship->layoutName, j.name, j.layoutName);
     }
+    if (std::string why = onRotationRefusal(db, airplaneId); !why.empty()) return why;  // D-338
     if (ship->journeyName) return std::format("{} is on the journey {}.", label, *ship->journeyName);
     if (ship->planned) return label + " has a flight planned. Settle or cancel it first.";
     return "";
@@ -472,6 +474,7 @@ std::vector<std::int64_t> shipsThatCanFly(db::Database& db, const JourneyView& j
                         " JOIN airport p ON p.airport_id = a.location_airport_id"
                         " WHERE a.layout_id = ? AND a.returned_on IS NULL AND a.awaiting_delivery = 0"
                         " AND NOT EXISTS (SELECT 1 FROM journey x WHERE x.airplane_id = a.airplane_id)"
+                        " AND NOT EXISTS (SELECT 1 FROM rotation_ship r WHERE r.airplane_id = a.airplane_id)"
                         " AND NOT EXISTS (SELECT 1 FROM planned_flight pf WHERE pf.airplane_id = a.airplane_id)"
                         " ORDER BY a.airplane_id");
     q.bind(1, layoutIdOf(db, j.id));
@@ -531,6 +534,16 @@ bool deleteJourney(db::Database& db, std::int64_t journeyId, std::string* error,
     const auto j = loadJourney(db, journeyId);
     if (!j) return fail(error, "That journey isn't in the database.");
     if (std::string why = plannedLegRefusal(*j, airlineIcao); !why.empty()) return fail(error, why);
+    // A rotation's ships and its flown background legs point at it (D-337, D-338).
+    db::Statement rot(db, "SELECT EXISTS (SELECT 1 FROM rotation_ship WHERE journey_id = ?1),"
+                          " EXISTS (SELECT 1 FROM ship_day WHERE journey_id = ?1)");
+    rot.bind(1, journeyId);
+    if (rot.next() && rot.integer(0) != 0) {
+        return fail(error, std::format("{} has ships on its rotation: remove them first.", j->name));
+    }
+    if (rot.integer(1) != 0) {
+        return fail(error, std::format("{} has flown background legs, and their history needs it.", j->name));
+    }
     db::Statement d(db, "DELETE FROM journey WHERE journey_id = ?");
     d.bind(1, journeyId);
     if (!d.run()) return fail(error, "Couldn't delete it: " + d.error());
