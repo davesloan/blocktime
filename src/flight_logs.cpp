@@ -152,9 +152,23 @@ std::optional<FlightLogFile> flightLogForPlanned(const std::filesystem::path& ev
 }
 
 std::optional<LogLine> lastLogLine(const std::filesystem::path& file) {
-    std::ifstream in(file, std::ios::binary);
+    // Only the tail: a flight's log runs to megabytes, and this is read every minute (the rotation worker and the
+    // Flight Board, milestone 22). The last whole valid line in the last 64 KB; the whole file when there's none.
+    constexpr std::streamoff kTail = 64 * 1024;
+    std::ifstream in(file, std::ios::binary | std::ios::ate);
+    if (!in) return std::nullopt;
+    const std::streamoff size = in.tellg();
+    const std::streamoff from = size > kTail ? size - kTail : 0;
+    in.seekg(from);
     std::string text;
+    if (from > 0) std::getline(in, text);  // a line cut by the window's start
     std::optional<LogLine> last;
+    while (std::getline(in, text)) {
+        if (auto line = parseLine(text)) last = std::move(line);
+    }
+    if (last || from == 0) return last;
+    in.clear();
+    in.seekg(0);
     while (std::getline(in, text)) {
         if (auto line = parseLine(text)) last = std::move(line);
     }

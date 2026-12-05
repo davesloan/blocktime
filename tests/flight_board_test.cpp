@@ -204,6 +204,19 @@ TEST_F(FlightBoardNoPlanTest, NoPlanNoLevel) {
     EXPECT_EQ(board(t).now.at(0).cells[kStatus], "CLIMB");
 }
 
+// Review: a level below FL180 in feet must fit STATUS's 12 tiles ("CRUISE 17,000 FT" was cut to "CRUISE 17,00").
+TEST_F(FlightBoardTest, LowLevelFitsTheStatusTiles) {
+    ASSERT_TRUE(db_.exec("UPDATE flight_plan SET cruise_altitude_ft = 17000"));
+    departFirstLeg();
+    const auto climb = firstLeg("takeoff_at") + minutes(1), cruise = phaseOfFirstLeg("cruise") + minutes(1);
+    advance(climb);
+    EXPECT_EQ(board(climb).now.at(0).cells[kStatus], "CLIMB 17000");
+    advance(cruise);
+    const std::string status = board(cruise).now.at(0).cells[kStatus];
+    EXPECT_EQ(status, "CRUISE 17000");
+    EXPECT_LE(status.size(), 12u);
+}
+
 TEST_F(FlightBoardTest, NightStopAfterLastLeg) {
     assign();
     advance(at("2026-12-05T08:00:00Z"));

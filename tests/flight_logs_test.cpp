@@ -133,6 +133,31 @@ TEST(FlightLogs, LastLineSkipsTorn) {
     EXPECT_FALSE(lastLogLine(dir / "missing.jsonl"));
 }
 
+// Milestone 22 review: lastLogLine reads only the file's tail, so a long log stays cheap; the answer is the same.
+TEST(FlightLogs, LastLineOfALongLog) {
+    const auto dir = tempEventsDir("long");
+    const auto file = flightsDir(dir) / "flight-2026-11-28T140000Z.jsonl";
+    {
+        std::ofstream out(file, std::ios::binary);
+        for (int i = 0; i < 5000; ++i) out << R"({"ts":"2026-11-28T14:00:00.000Z","type":"sample","data":{}})" << '\n';
+        out << kOutA << '\n' << R"({"ts":"2026-11-28T14:0)";  // torn
+    }
+    const auto found = lastLogLine(file);
+    ASSERT_TRUE(found);
+    EXPECT_EQ(found->type, "block_out");
+}
+
+TEST(FlightLogs, LastLineLongerThanTheTail) {
+    const auto dir = tempEventsDir("long-line");
+    const auto file = flightsDir(dir) / "flight-2026-11-28T140000Z.jsonl";
+    const std::string big = R"({"ts":"2026-11-28T14:30:00.000Z","type":"airport","data":{"pad":")" +
+                            std::string(200000, 'x') + R"("}})";
+    writeFile(file, {kOutA, big.c_str()});
+    const auto found = lastLogLine(file);
+    ASSERT_TRUE(found);
+    EXPECT_EQ(found->type, "airport");
+}
+
 // Final review C1: a flight accepted at block out (D-250) gets its marker after the release has been confirmed, so its
 // file starts after its flight id (the release time).
 TEST(FlightLogs, FindsAFileStartedJustAfterTheRelease) {

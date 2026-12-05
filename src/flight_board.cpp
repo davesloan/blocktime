@@ -93,14 +93,14 @@ std::string phaseAt(db::Database& db, std::int64_t scheduledLegId, sys_seconds n
     return q.next() ? q.text(0) : std::string();
 }
 
-// "FL350", "9,000 FT", or "" with no plan.
+// "FL350", "17000" (feet, below FL180: "CRUISE 17000" just fits STATUS's 12 tiles), or "" with no plan.
 std::string cruiseLevel(db::Database& db, std::int64_t journeyFlightId) {
     db::Statement q(db, "SELECT cruise_altitude_ft FROM flight_plan WHERE flight_id = ?");
     q.bind(1, journeyFlightId);
     if (!q.next()) return {};
     const auto ft = q.integer(0);
     if (ft >= 18000) return std::format("FL{:03}", ft / 100);
-    return std::format("{},{:03} FT", ft / 1000, ft % 1000);
+    return std::to_string(ft);
 }
 
 // Calls 5: the air statuses from the leg's stored phases.

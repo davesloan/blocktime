@@ -29,7 +29,7 @@ Rectangle {
     signal picked(int journeyId)
 
     readonly property bool hasTiles: root.tileUrl !== ""
-    readonly property Map map: mapLoader.item ? (mapLoader.item as MapView).map : null
+    readonly property Map map: mapLoader.item as Map
     property bool framed: false
 
     // The airports' box, longitudes unwrapped so a box across the antimeridian stays narrow:
@@ -151,14 +151,16 @@ Rectangle {
         anchors.fill: parent
         active: root.hasTiles
 
-        sourceComponent: MapView {
+        // A plain Map, not MapView: MapView's wheel zoom can't be turned off, and the wheel over the map must scroll
+        // the page (mockup v4's scrollWheelZoom: false). Dragging pans, as MapView does.
+        sourceComponent: Map {
             id: view
 
-            map.color: Theme.boardBg
-            map.copyrightsVisible: false  // replaced by the credit line below
-            map.center: QtPositioning.coordinate(39, -110)
-            map.zoomLevel: 4
-            map.plugin: DarkTiles {
+            color: Theme.boardBg
+            copyrightsVisible: false  // replaced by the credit line below
+            center: QtPositioning.coordinate(39, -110)
+            zoomLevel: 4
+            plugin: DarkTiles {
                 tileUrl: root.tileUrl
                 cacheDir: root.cacheDir
                 userAgent: root.userAgent
@@ -195,12 +197,13 @@ Rectangle {
                 }
             }
 
-            Component.onCompleted: {
-                // The custom URL map type is the last one the plugin offers.
-                map.activeMapType = map.supportedMapTypes[map.supportedMapTypes.length - 1]
-                map.addMapItemView(airportsView)
-                map.addMapItemView(planesView)
+            DragHandler {
+                target: null
+                onTranslationChanged: delta => view.pan(-delta.x, -delta.y)
             }
+
+            // The custom URL map type is the last one the plugin offers.
+            Component.onCompleted: view.activeMapType = view.supportedMapTypes[view.supportedMapTypes.length - 1]
         }
     }
 
