@@ -1225,6 +1225,45 @@ TEST(Ledger, ResetEmitsChanged) {
     EXPECT_EQ(changes, 1);
 }
 
+namespace {
+
+// A rotation's day with two legs, under one of Dave's lines.
+std::vector<LedgerView> groupedLedger() {
+    LedgerView group{"2026-12-05T05:40:00Z", "West Coast Hops · 4 Dec · 2 legs", 90'000};
+    group.date = "4 Dec 2026";
+    group.groupKey = "1|2026-12-04";
+    group.legs = {LedgerLeg{"2026-12-05T05:40:00Z", "Ship 1 KPHX–KOAK", 50'000},
+                  LedgerLeg{"2026-12-04T14:15:00Z", "Ship 1 KSLC–KPHX", 40'000}};
+    return {group, LedgerView{"2026-12-03T00:00:00Z", "Opening cash", 500'000'000}};
+}
+
+}  // namespace
+
+TEST(LedgerModel, ToggleShowsLegs) {
+    LedgerModel m(groupedLedger(), 500'090'000);
+    ASSERT_EQ(m.rowCount(), 2);
+    EXPECT_EQ(ledgerData(m, 0, "kind").toString(), "group");
+    EXPECT_FALSE(ledgerData(m, 0, "expanded").toBool());
+    EXPECT_EQ(ledgerData(m, 0, "date").toString(), "4 Dec 2026");
+    EXPECT_EQ(ledgerData(m, 1, "kind").toString(), "line");
+    m.toggle(0);
+    ASSERT_EQ(m.rowCount(), 4);
+    EXPECT_TRUE(ledgerData(m, 0, "expanded").toBool());
+    EXPECT_EQ(ledgerData(m, 1, "kind").toString(), "leg");
+    EXPECT_EQ(ledgerData(m, 1, "text").toString(), QString::fromUtf8("Ship 1 KPHX–KOAK"));
+    EXPECT_EQ(ledgerData(m, 1, "amount").toString(), "$500");
+    EXPECT_EQ(ledgerData(m, 2, "text").toString(), QString::fromUtf8("Ship 1 KSLC–KPHX"));
+    EXPECT_EQ(ledgerData(m, 3, "text").toString(), "Opening cash");
+    // The minute's refresh keeps it open.
+    m.reset(groupedLedger(), 500'090'000);
+    EXPECT_EQ(m.rowCount(), 4);
+    m.toggle(0);
+    EXPECT_EQ(m.rowCount(), 2);
+    m.toggle(1);  // a plain line doesn't open
+    EXPECT_EQ(m.rowCount(), 2);
+    EXPECT_EQ(m.cashFull(), "$5,000,900");
+}
+
 // --- Milestone 5: New Flight and the planned flight -----------------------------------------------------------------
 
 namespace {

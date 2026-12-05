@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "dates.h"
+#include "leasing.h"
 #include "rotation_engine.h"
 #include "rotation_store.h"
 
@@ -30,7 +31,20 @@ bool seedDemoRotation(db::Database& db, const Catalog& catalog, const Rates& rat
     q.bind(1, layoutId);
     std::vector<std::int64_t> ships;
     while (q.next()) ships.push_back(q.integer(0));
-    if (ships.empty()) return fail("no idle ship of Demo Pacific's layout");
+    if (ships.empty()) {
+        // The demo journeys took the copy's only ship of this layout: lease one, as Add Aircraft would, at the start.
+        db::Statement l(db, "SELECT l.name, p.icao_code FROM layout l, airport p WHERE l.layout_id = ? AND p.airport_id = ?");
+        l.bind(1, layoutId);
+        l.bind(2, start);
+        if (!l.next()) return fail("Demo Pacific's layout or start isn't in the copy");
+        const CatalogAirframe* layout = catalog.airframe(l.text(0));
+        if (!layout) return fail("Demo Pacific's layout isn't in the catalog");
+        const LeaseRequest request{std::nullopt, catalog.type(layout->typeCode), layout, "", l.text(1),
+                                   Date{std::chrono::floor<std::chrono::days>(now - std::chrono::hours(72))}};
+        const LeaseResult leased = leaseAirplane(db, request, rates, 99);
+        if (!leased.airplaneId) return fail("leasing a ship for Demo Pacific: " + leased.refusal);
+        ships.push_back(*leased.airplaneId);
+    }
     const std::string since = formatInstant(now - std::chrono::hours(48));
     for (const std::int64_t ship : ships) {
         db::Statement move(db, "UPDATE airplane SET location_airport_id = ? WHERE airplane_id = ?");

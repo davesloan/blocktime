@@ -4,6 +4,9 @@
 
 #include "airline_queries.h"
 
+#include <algorithm>
+#include <map>
+
 #include "geo.h"
 #include "ship_name.h"
 
@@ -39,7 +42,7 @@ std::vector<AirplaneView> listAirplanes(db::Database& db) {
     return out;
 }
 
-std::vector<LedgerView> listLedger(db::Database& db) {
+std::vector<LedgerView> listLedger(db::Database& db, const std::chrono::time_zone* zone) {
     std::vector<LedgerView> out;
     db::Statement q(db,
                     "SELECT l.posted_at, l.amount_cents, c.label, f.airplane_id, o.icao_code, d.icao_code"
@@ -48,13 +51,52 @@ std::vector<LedgerView> listLedger(db::Database& db) {
                     " LEFT JOIN flight f ON f.flight_id = fm.flight_id"
                     " LEFT JOIN airport o ON o.airport_id = f.origin_airport_id"
                     " LEFT JOIN airport d ON d.airport_id = f.arrival_airport_id"
+                    " WHERE l.ledger_line_id NOT IN (SELECT ledger_line_id FROM background_leg_money_line)"
                     " ORDER BY l.posted_at DESC, l.ledger_line_id DESC");
     while (q.next()) {
-        // Every line is a flight's since the reset (D-288): "Ship 1 KBFI–KSAN · Lease".
+        // Dave's lines are a flight's since the reset (D-288): "Ship 1 KBFI–KSAN · Lease".
         LedgerView line{q.text(0), q.text(2), q.integer(1)};
-        if (!q.isNull(3)) line.text = shipLabel(q.integer(3)) + " " + q.text(4) + "\u2013" + q.text(5) + " \u00b7 " + line.text;
+        if (!q.isNull(3)) line.text = shipLabel(q.integer(3)) + " " + q.text(4) + "–" + q.text(5) + " · " + line.text;
+        line.date = localDate(line.postedAt, zone);
         out.push_back(std::move(line));
     }
+
+    // The background legs, newest first, each with its net; a leg starts where the one before it ends, the first at
+    // the journey's start.
+    db::Statement b(db,
+                    "SELECT j.journey_id, j.name, dy.airplane_id, o.icao_code, a.icao_code, bl.block_in_at,"
+                    " (SELECT SUM(x.amount_cents) FROM background_leg_money_line m JOIN ledger_line x"
+                    "  USING (ledger_line_id) WHERE m.scheduled_leg_id = s.scheduled_leg_id)"
+                    " FROM background_leg_settlement t JOIN background_leg bl USING (scheduled_leg_id)"
+                    " JOIN scheduled_leg s USING (scheduled_leg_id) JOIN ship_day dy USING (ship_day_id)"
+                    " JOIN journey_leg l USING (journey_leg_id) JOIN journey j ON j.journey_id = l.journey_id"
+                    " JOIN airport a ON a.airport_id = l.destination_airport_id"
+                    " JOIN airport o ON o.airport_id = COALESCE((SELECT p.destination_airport_id FROM journey_leg p"
+                    "  WHERE p.journey_id = l.journey_id AND p.seq = l.seq - 1), j.start_airport_id)"
+                    " ORDER BY bl.block_in_at DESC, s.scheduled_leg_id DESC");
+    std::map<std::string, std::size_t> groupAt;  // groupKey -> index in `out`
+    while (b.next()) {
+        const std::string blockIn = b.text(5);
+        const std::string day = localDate(blockIn, zone);
+        const std::string key = std::to_string(b.integer(0)) + "|" + day;
+        auto [it, added] = groupAt.try_emplace(key, out.size());
+        if (added) {
+            LedgerView group{blockIn, b.text(1), 0};
+            group.date = day;
+            group.groupKey = key;
+            out.push_back(std::move(group));
+        }
+        LedgerView& group = out[it->second];
+        group.legs.push_back({blockIn, shipLabel(b.integer(2)) + " " + b.text(3) + "–" + b.text(4), b.integer(6)});
+        group.amountCents += b.integer(6);
+    }
+    for (auto& [key, at] : groupAt) {
+        LedgerView& g = out[at];
+        g.text += " · " + localDayMonth(g.postedAt, zone) + " · " + std::to_string(g.legs.size()) +
+                  (g.legs.size() == 1 ? " leg" : " legs");
+    }
+    std::stable_sort(out.begin(), out.end(),
+                     [](const LedgerView& a, const LedgerView& b) { return a.postedAt > b.postedAt; });
     return out;
 }
 

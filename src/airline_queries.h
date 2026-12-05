@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -15,6 +16,7 @@
 
 #include "catalog.h"
 #include "dates.h"
+#include "local_time.h"
 #include "money.h"
 #include "pricing.h"
 #include "sqlite_db.h"
@@ -34,14 +36,24 @@ struct AirplaneView {
     bool hasProfile = true;          // its layout has a SimBrief profile; without one it can't be flown (D-304)
 };
 
+struct LedgerLeg {
+    std::string blockInAt, text;  // "Ship 3 KPHX–KOAK"
+    Cents netCents = 0;
+};
+
 struct LedgerView {
-    std::string postedAt;  // UTC instant, YYYY-MM-DDTHH:MM:SSZ
-    std::string text;      // "Ship 1 KBFI–KSAN · Lease"
+    std::string postedAt;  // UTC instant, YYYY-MM-DDTHH:MM:SSZ; a group's is its latest leg's block in
+    std::string text;      // "Ship 1 KBFI–KSAN · Lease"; a group: "West Coast Hops - Reverse · 4 Dec · 11 legs"
     Cents amountCents = 0;
+    std::string date;              // "4 Dec 2026" in the display zone; empty when built by hand
+    std::string groupKey;          // a group's journey and local day, so the screen keeps it open across refreshes
+    std::vector<LedgerLeg> legs;   // a group's background legs, newest first; empty for Dave's own lines
 };
 
 std::vector<AirplaneView> listAirplanes(db::Database& db);  // by airplane_id
-std::vector<LedgerView> listLedger(db::Database& db);       // newest first, then the latest written first
+// Newest first, then the latest written first. Dave's lines one by one; background legs as one entry per rotation per
+// local day of block in (`zone`), at their latest block in, with its legs (D-337).
+std::vector<LedgerView> listLedger(db::Database& db, const std::chrono::time_zone* zone = displayZone());
 
 Cents cashCents(db::Database& db);                                // the sum of every ledger line
 // Lines posted at or before `instant`; nullopt if the read failed (never $0 then: a lease is returned on it, 1.4).

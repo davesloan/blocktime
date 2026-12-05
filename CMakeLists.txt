@@ -256,6 +256,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/rotation_dispatch_test.cpp
     tests/rotation_timeline_test.cpp
     tests/rotation_engine_test.cpp
+    tests/ledger_groups_test.cpp
     tests/leasing_test.cpp
     tests/logbook_test.cpp
     tests/ship_name_test.cpp
