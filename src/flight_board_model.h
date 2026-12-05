@@ -17,16 +17,19 @@
 #include <QObject>
 #include <QString>
 #include <QVariantList>
+#include <QtQml/qqmlregistration.h>
 
 #include "flight_board.h"
 
 class BoardListModel : public QAbstractListModel {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by the app")
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
     enum Role { KeyRole = Qt::UserRole + 1, AirplaneIdRole, JourneyIdRole, CellsRole, StatusToneRole, TimeToneRole,
-                RotationRole, LayoutRole };
+                RotationNameRole, LayoutRole };
 
     explicit BoardListModel(QObject* parent = nullptr) : QAbstractListModel(parent) {}
 
@@ -47,9 +50,11 @@ private:
 
 class FlightBoardModel : public QObject {
     Q_OBJECT
-    Q_PROPERTY(QObject* now READ now CONSTANT)
-    Q_PROPERTY(QObject* later READ later CONSTANT)
-    Q_PROPERTY(QObject* earlier READ earlier CONSTANT)
+    QML_ELEMENT
+    QML_UNCREATABLE("Created by the app")
+    Q_PROPERTY(BoardListModel* now READ now CONSTANT)
+    Q_PROPERTY(BoardListModel* later READ later CONSTANT)
+    Q_PROPERTY(BoardListModel* earlier READ earlier CONSTANT)
     Q_PROPERTY(QVariantList planes READ planes NOTIFY changed)      // {airplaneId, journeyId, lat, lon, heading, airborne, label}
     Q_PROPERTY(QVariantList airports READ airports NOTIFY changed)  // {icao, lat, lon}
     Q_PROPERTY(bool available READ available NOTIFY changed)        // a rotation has a ship
@@ -63,9 +68,9 @@ public:
     explicit FlightBoardModel(Read read, const std::chrono::time_zone* zone = blocktime::displayZone(),
                               QObject* parent = nullptr);
 
-    QObject* now() { return &now_; }
-    QObject* later() { return &later_; }
-    QObject* earlier() { return &earlier_; }
+    BoardListModel* now() { return &now_; }
+    BoardListModel* later() { return &later_; }
+    BoardListModel* earlier() { return &earlier_; }
     QVariantList planes() const { return planes_; }
     QVariantList airports() const { return airports_; }
     bool available() const { return available_; }

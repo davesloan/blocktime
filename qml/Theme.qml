@@ -392,6 +392,19 @@ QtObject {
     readonly property int flapTickMs: 35           // one character step of the flip; it ends after the row settles
     readonly property int flapRowDelay: 7          // ticks between rows
     readonly property int flapColumnDelay: 2       // ticks between tiles
+    // The Flight Board (milestone 22, D-340): the mockup's smaller tiles, tiles per column, and a hot row.
+    readonly property var boardColumns: [2, 8, 4, 4, 4, 8, 8, 12, 8]  // SHIP FLIGHT FROM TO GATE DEP ARR STATUS TIME
+    readonly property int flightTileWidth: 20
+    readonly property int flightTileHeight: 28
+    readonly property int fontSizeFlightTile: 18
+    readonly property int boardCellGap: 10
+    readonly property int boardFlapSteps: 6        // ticks a changed tile spins before it settles
+    readonly property color boardRowHot: "#3A424D" // a row whose plane is hovered, and the other way round
+    readonly property int boardMapHeight: 420
+    readonly property int boardRotationMinWidth: 180
+    // 58 tiles, their gaps, the cell gaps, the rotation column and the board's padding: a narrower page scrolls sideways.
+    readonly property int boardMinWidth: 58 * flightTileWidth + 49 * boardTileGap + 9 * boardCellGap
+                                         + boardRotationMinWidth + 2 * gap14 + 2 * gap4
     // The working column, the load and the plan
     readonly property int workingWidth: 300
 

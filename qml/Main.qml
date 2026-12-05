@@ -28,6 +28,7 @@ ApplicationWindow {
     required property DashboardHeader dashboard
     required property PreFlightModel preflight
     required property InFlightModel inflight
+    required property FlightBoardModel board
     required property string airlineName
     property int startPage: 0  // --page; a developer option with --grab
     property bool devMode: false  // --dev (D-211): Live shows the flight tiles and the event feed
@@ -90,6 +91,7 @@ ApplicationWindow {
             currentIndex: window.startPage
 
             airlineName: window.airlineName
+            flightBoardEnabled: window.board.available
             // Journeys in the sidebar always shows the list (D-316).
             onNavClicked: index => {
                 if (index === 3) journeysPage.showList();
@@ -216,6 +218,18 @@ ApplicationWindow {
                     onOpenFlightRequested: logFlightId => {
                         sidebar.currentIndex = 1;
                         flightsPage.select(logFlightId);
+                    }
+                }
+
+                FlightBoardPage {
+                    board: window.board
+                    mapTileUrl: window.mapTileUrl
+                    mapCacheDir: window.mapCacheDir
+                    mapUserAgent: window.mapUserAgent
+                    // Until milestone 23's live view, a row or plane opens the rotation's page (D-340 call 2).
+                    onJourneyRequested: journeyId => {
+                        sidebar.currentIndex = 3;
+                        journeysPage.openJourney(journeyId);
                     }
                 }
 

@@ -186,6 +186,9 @@ Aircraft refuses a new lease until a flight brings it back.
 airline to `blocktime.before-schema-19.db` and adds the journey tables; nothing else changes. Journeys sits after
 Fleet in the sidebar, so `--page 3` is now Journeys and Money is `--page 4`.
 
+**Upgrading to 0.32.0 (milestone 22, the Flight Board):** nothing to do. The Flight Board sits after Journeys in the
+sidebar (greyed until a rotation has a ship), so `--page 4` is now the Flight Board and Money is `--page 5`.
+
 ## Run
 
 ```powershell
@@ -249,7 +252,8 @@ Fleet in the sidebar, so `--page 3` is now Journeys and Money is `--page 4`.
   ```
 - `--probe` also logs GSX's states, every PMDG switch and the airports' runways and parking spots (D-116,
   `docs/notes/probe-flight.md`).
-- `--grab <file.png> [--page <n>]` is a developer check of the screens: it saves the window to a PNG after 6 s and
+- `--grab <file.png> [--page <n>]` (pages: 0 Your Flight, 1 Flights, 2 Fleet, 3 Journeys, 4 Flight Board, 5 Money) is a
+  developer check of the screens: it saves the window to a PNG after 6 s and
   quits (`docs/notes/qt-setup.md`). Like `--demo`, it records nothing and works on a scratch copy of your data in
   `%TEMP%`, deleted at exit (D-226).
 - `--fly <ship number>` (e.g. `--fly 4`) opens the dispatch form for that ship at startup, as Fleet's Fly does: with `--grab`, a

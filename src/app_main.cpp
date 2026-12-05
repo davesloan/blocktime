@@ -65,6 +65,9 @@
 #include "demo_journeys.h"
 #include "journey_list_model.h"
 #include "journey_page_model.h"
+#include "flight_board.h"
+#include "flight_board_model.h"
+#include "flight_logs.h"
 #include "new_journey_model.h"
 #include "ledger_model.h"
 #include "dispatch_model.h"
@@ -440,7 +443,8 @@ int main(int argc, char* argv[]) {
     bool demo = false;
     bool dev = false;   // --dev: Live's flight tiles and event feed (D-211)
     QString grabFile;   // --grab <png>: a developer check of the screens; saves the window after 6 s and quits
-    int startPage = 0;  // --page <n>: the page shown first (0 Your Flight, 1 Flights, 2 Fleet, 3 Journeys, 4 Money)
+    int startPage = 0;  // --page <n>: the page shown first (0 Your Flight, 1 Flights, 2 Fleet, 3 Journeys,
+                        // 4 Flight Board, 5 Money)
     int flyShip = 0;  // --fly <ship number>: opens the dispatch form at startup, as Fleet's Fly does
     bool newJourneyAtStart = false;  // --new-journey: Journeys opens on New Journey
     QString journeyAtStart;          // --journey <name>: Journeys opens on that journey's page
@@ -853,6 +857,21 @@ int main(int argc, char* argv[]) {
         journeyPage.reload();
     });
     QObject::connect(rotations, &RotationWorker::problem, &journeyPage, &JourneyPageModel::setRotationProblem);
+    // The Flight Board (D-340): a read of the rotation tables over the app's own connection, once a minute and after
+    // each engine advance, and not while Dave records (D-144). The timer only reads; the board's flips run in QML.
+    FlightBoardModel board([&planningDb, &airline, airlineCode, onTimeMin](std::chrono::sys_seconds now) {
+        return blocktime::flightBoard(planningDb, airline.catalog(), airlineCode, now, onTimeMin);
+    });
+    const auto refreshBoard = [&board, logDir] {
+        board.setRecording(blocktime::recordingOpen(logDir));
+        board.refresh(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+    };
+    refreshBoard();
+    QTimer boardTick;
+    boardTick.setInterval(60'000);
+    QObject::connect(&boardTick, &QTimer::timeout, &board, refreshBoard);
+    boardTick.start();
+    QObject::connect(rotations, &RotationWorker::advanced, &board, refreshBoard);
     if (airline.database()) rotationThread.start();
     // SayIntentions at the gate (D-188): the planned flight's origin until block out, so the clearance shows before
     // pushback. The watcher itself waits for the sim and stops at block out.
@@ -884,6 +903,7 @@ int main(int argc, char* argv[]) {
                             {"dashboard", QVariant::fromValue(header)},
                             {"preflight", QVariant::fromValue(&preflight)},
                             {"inflight", QVariant::fromValue(&inflight)},
+                            {"board", QVariant::fromValue(&board)},
                             {"airlineName", QString::fromStdString(airline.airlineName())},
                             {"startPage", startPage},
                             {"devMode", dev},

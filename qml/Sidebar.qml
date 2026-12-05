@@ -13,22 +13,25 @@ import QtQuick.Layouts
 Rectangle {
     id: sidebar
 
-    // 0 = Your Flight, 1 = Flights, 2 = Fleet, 3 = Journeys, 4 = Money
+    // 0 = Your Flight, 1 = Flights, 2 = Fleet, 3 = Journeys, 4 = Flight Board, 5 = Money
     property int currentIndex: 0
     // Every click, even on the page already shown: Journeys goes back to its list (D-316).
     signal navClicked(int index)
     // The airline's name under the brand; "" shows none.
     property string airlineName
+    // Greyed until a rotation has a ship (D-144, D-340).
+    property bool flightBoardEnabled: true
     // Page names, in the same order, for the header.
     readonly property var pageNames: entries.map(e => e.text)
 
     // Glyphs are Segoe Fluent Icons code points: SpeedHigh, History, Airplane, World (E909),
-    // Money (E8C7).
+    // BulletedList (E8FD) for the Flight Board, Money (E8C7).
     readonly property var entries: [
         { glyph: "", text: "Your Flight" },
         { glyph: "", text: "Flights" },
         { glyph: "", text: "Fleet" },
         { glyph: "", text: "Journeys" },
+        { glyph: "", text: "Flight Board" },
         { glyph: "", text: "Money" }
     ]
 
@@ -99,6 +102,8 @@ Rectangle {
                 glyph: modelData.glyph
                 text: modelData.text
                 selected: sidebar.currentIndex === index
+                enabled: index !== 4 || sidebar.flightBoardEnabled
+                opacity: enabled ? 1 : 0.4
                 onClicked: {
                     sidebar.currentIndex = index;
                     sidebar.navClicked(index);

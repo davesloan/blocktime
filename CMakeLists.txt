@@ -425,7 +425,10 @@ set(BLOCKTIME_QML_FILES
   qml/DispatchReport.qml
   qml/DispatchForm.qml
   qml/YourFlightPage.qml
-  qml/DispatchReportPopup.qml)
+  qml/DispatchReportPopup.qml
+  qml/FlightBoardPage.qml
+  qml/BoardSection.qml
+  qml/BoardRow.qml)
 foreach(_qml IN LISTS BLOCKTIME_QML_FILES)
   get_filename_component(_name "${_qml}" NAME)
   set_source_files_properties("${_qml}" PROPERTIES QT_RESOURCE_ALIAS "${_name}")

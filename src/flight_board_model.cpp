@@ -62,7 +62,7 @@ QVariant BoardListModel::data(const QModelIndex& index, int role) const {
         }
         case StatusToneRole: return toneText(r.statusTone);
         case TimeToneRole: return toneText(r.timeTone);
-        case RotationRole: return QString::fromStdString(r.rotation);
+        case RotationNameRole: return QString::fromStdString(r.rotation);
         case LayoutRole: return QString::fromStdString(r.layout);
         default: return {};
     }
@@ -75,7 +75,7 @@ QHash<int, QByteArray> BoardListModel::roleNames() const {
             {CellsRole, "cells"},
             {StatusToneRole, "statusTone"},
             {TimeToneRole, "timeTone"},
-            {RotationRole, "rotation"},
+            {RotationNameRole, "rotationName"},
             {LayoutRole, "layout"}};
 }
 
