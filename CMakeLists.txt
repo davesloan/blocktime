@@ -106,6 +106,8 @@ add_library(blocktime-core STATIC
   src/rotation_engine.cpp
   src/demo_rotation.cpp
   src/rotation_history.cpp
+  src/board_estimates.cpp
+  src/flight_board.cpp
   src/gsx_timeline.cpp
   src/gsx_watcher.cpp
   src/layouts.cpp
@@ -259,6 +261,8 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/rotation_engine_test.cpp
     tests/ledger_groups_test.cpp
     tests/rotation_history_test.cpp
+    tests/board_estimates_test.cpp
+    tests/flight_board_test.cpp
     tests/leasing_test.cpp
     tests/logbook_test.cpp
     tests/ship_name_test.cpp
