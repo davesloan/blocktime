@@ -161,4 +161,11 @@ std::optional<LogLine> lastLogLine(const std::filesystem::path& file) {
     return last;
 }
 
+bool recordingOpen(const std::filesystem::path& eventsDir) {
+    const auto files = flightLogFiles(eventsDir);
+    if (files.empty()) return false;
+    const auto last = lastLogLine(files.back().path);
+    return !last || last->type != "flight_finished";
+}
+
 }  // namespace blocktime

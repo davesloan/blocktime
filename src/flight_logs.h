@@ -58,4 +58,8 @@ std::optional<FlightLogFile> flightLogForPlanned(const std::filesystem::path& ev
 // The file's last line that parses as {"ts","type","data"}; nullopt if none (a torn last line is skipped, D-036).
 std::optional<LogLine> lastLogLine(const std::filesystem::path& file);
 
+// True while Dave is recording (D-330): the newest flight file's last line isn't flight_finished. False with no
+// flight files.
+bool recordingOpen(const std::filesystem::path& eventsDir);
+
 }  // namespace blocktime

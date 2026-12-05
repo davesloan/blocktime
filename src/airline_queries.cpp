@@ -113,6 +113,14 @@ std::optional<double> hoursFlownAsOf(db::Database& db, std::string_view logFligh
     return static_cast<double>(q.integer(0)) / 3600.0;
 }
 
+std::optional<double> hoursFlownBefore(db::Database& db, std::string_view instant) {
+    db::Statement q(db, "SELECT COALESCE(SUM(unixepoch(block_in_at) - unixepoch(block_out_at)), 0) FROM flight"
+                        " WHERE unixepoch(block_in_at) < unixepoch(?)");
+    q.bind(1, instant);
+    if (!q.next()) return std::nullopt;
+    return static_cast<double>(q.integer(0)) / 3600.0;
+}
+
 Cents cashAfterFlight(db::Database& db, std::string_view logFlightId) {
     db::Statement q(db, "SELECT COALESCE(SUM(amount_cents), 0) FROM ledger_line WHERE ledger_line_id <="
                         " (SELECT MAX(m.ledger_line_id) FROM flight_money_line m JOIN flight f USING (flight_id)"

@@ -69,6 +69,8 @@ std::optional<double> hoursFlown(db::Database& db);
 // The block hours of the flights blocked in up to and including this one (milestone 17's progress card, D-263);
 // nullopt when it isn't a settled flight.
 std::optional<double> hoursFlownAsOf(db::Database& db, std::string_view logFlightId);
+// Dave's hours from the flights that blocked in before `instant` (a background leg's admin fees, D-338).
+std::optional<double> hoursFlownBefore(db::Database& db, std::string_view instant);
 // The cash right after this flight settled: every ledger line up to its last money line (D-263). 0 when unknown.
 Cents cashAfterFlight(db::Database& db, std::string_view logFlightId);
 

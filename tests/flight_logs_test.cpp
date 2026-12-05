@@ -142,3 +142,22 @@ TEST(FlightLogs, FindsAFileStartedJustAfterTheRelease) {
     ASSERT_TRUE(f);
     EXPECT_EQ(f->path.filename(), "flight-2026-11-28T143045Z-p1.jsonl");
 }
+
+// Milestone 21 (D-330): the background airline waits while Dave records.
+TEST(FlightLogs, RecordingOpen) {
+    const auto dir = tempEventsDir("recording-open");
+    EXPECT_FALSE(recordingOpen(dir));
+    const char* accepted = R"({"ts":"2026-11-28T14:00:00.000Z","type":"flight_accepted","data":{}})";
+    const char* finished = R"({"ts":"2026-11-28T16:00:00.000Z","type":"flight_finished","data":{}})";
+    const char* blockIn =
+        R"({"ts":"2026-11-28T15:50:00.000Z","type":"block_in","data":{"flight_id":"2026-11-28T14:30:00.000Z"}})";
+    writeFile(flightsDir(dir) / "flight-2026-11-27T100000Z-p1.jsonl", {accepted, finished});
+    EXPECT_FALSE(recordingOpen(dir));
+    writeFile(flightsDir(dir) / "flight-2026-11-28T140000Z-p2.jsonl", {accepted});
+    EXPECT_TRUE(recordingOpen(dir));
+    writeFile(flightsDir(dir) / "flight-2026-11-28T140000Z-p2.jsonl", {accepted, finished});
+    EXPECT_FALSE(recordingOpen(dir));
+    writeFile(flightsDir(dir) / "flight-2026-11-28T140000Z-p2.jsonl", {accepted, kOutA, blockIn, R"({"ts":"2026-11)"},
+              false);
+    EXPECT_TRUE(recordingOpen(dir)) << "a torn last line after block_in";
+}
