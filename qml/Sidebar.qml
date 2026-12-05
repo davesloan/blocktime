@@ -13,7 +13,7 @@ import QtQuick.Layouts
 Rectangle {
     id: sidebar
 
-    // 0 = Your Flight, 1 = Flights, 2 = Fleet, 3 = Journeys, 4 = Flight Board, 5 = Money
+    // 0 = Your Flight, 1 = Flights, 2 = Fleet, 3 = Journeys, 4 = Flight Board, 5 = Money, 6 = Size Test
     property int currentIndex: 0
     // Every click, even on the page already shown: Journeys goes back to its list (D-316).
     signal navClicked(int index)
@@ -32,7 +32,8 @@ Rectangle {
         { glyph: "", text: "Fleet" },
         { glyph: "", text: "Journeys" },
         { glyph: "", text: "Flight Board" },
-        { glyph: "", text: "Money" }
+        { glyph: "", text: "Money" },
+        { glyph: "\uED5E", text: "Size Test" }
     ]
 
     implicitWidth: Theme.sidebarWidth

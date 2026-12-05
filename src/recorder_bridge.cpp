@@ -14,6 +14,7 @@
 #include <QUrl>
 
 #include <algorithm>
+#include <tuple>
 #include <iostream>
 #include <chrono>
 #include <type_traits>
@@ -396,4 +397,56 @@ void BridgeObserver::onFlightEvent(const std::string& type, const nlohmann::json
             .object()
             .toVariantMap();
     QMetaObject::invokeMethod(&bridge_, [b = &bridge_, t, d] { b->applyFlightEvent(t, d); }, Qt::QueuedConnection);
+}
+
+// Size Test branch -----------------------------------------------------------------------------------------------
+
+void BridgeObserver::onSizeTest(const blocktime::AirportFacilities& airport) {
+    QMetaObject::invokeMethod(&bridge_, [b = &bridge_, airport] { b->applySizeTest(airport); }, Qt::QueuedConnection);
+}
+
+void RecorderBridge::loadSizeTest(const QString& icao) {
+    sizeTestIcao_ = icao.trimmed().toUpper();
+    sizeTestPassenger_.clear();
+    sizeTestCargo_.clear();
+    sizeTestSpotCount_ = 0;
+    if (sizeTestIcao_.size() != 4) {
+        sizeTestStatus_ = "Enter a 4-letter ICAO code.";
+    } else if (connection_ != "connected" || sizeTestSlot_ == nullptr) {
+        sizeTestStatus_ = "The sim isn't connected.";
+    } else {
+        sizeTestSlot_->set(sizeTestIcao_.toStdString());
+        sizeTestStatus_ = "searching";
+    }
+    emit sizeTestChanged();
+}
+
+void RecorderBridge::applySizeTest(const blocktime::AirportFacilities& airport) {
+    if (QString::fromStdString(airport.icao) != sizeTestIcao_) return;
+    // Both 777s have the same 64.8 m wing (212 ft 7 in). A spot fits if it's a heavy gate or 2 x radius >= span.
+    constexpr double kSpanM = 64.8;
+    std::vector<blocktime::ParkingSpot> spots = airport.spots;
+    std::sort(spots.begin(), spots.end(), [](const auto& a, const auto& b) {
+        return std::tie(a.name, a.number) < std::tie(b.name, b.number);
+    });
+    const auto row = [](const blocktime::ParkingSpot& s, const char* kind) {
+        return QVariantMap{{"name", QString::fromStdString(blocktime::spotName(s))},
+                           {"kind", kind},
+                           {"diameterM", 2.0 * s.radiusM},
+                           {"heavy", s.type == 10}};
+    };
+    for (const auto& s : spots) {
+        const bool big = 2.0 * s.radiusM >= kSpanM;
+        if (s.type >= 8 && s.type <= 10 && (big || s.type == 10)) {
+            static const char* gates[] = {"Gate (small)", "Gate (medium)", "Gate (heavy)"};
+            sizeTestPassenger_.append(row(s, gates[s.type - 8]));
+        } else if (s.type == 5 && big) {
+            sizeTestCargo_.append(row(s, "Cargo ramp"));
+        }
+    }
+    sizeTestSpotCount_ = static_cast<int>(airport.spots.size());
+    sizeTestStatus_ = airport.spots.empty() && airport.lat == 0 && airport.lon == 0
+                          ? QString("The sim sent no data for %1.").arg(sizeTestIcao_)
+                          : QString("done");
+    emit sizeTestChanged();
 }

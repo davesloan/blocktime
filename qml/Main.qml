@@ -236,6 +236,10 @@ ApplicationWindow {
                 MoneyPage {
                     ledger: window.ledger
                 }
+
+                SizeTestPage {
+                    recorder: window.recorder
+                }
             }
         }
     }

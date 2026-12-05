@@ -493,7 +493,9 @@ int main(int argc, char* argv[]) {
     }
 
     // Declared before the thread, so they outlive it.
+    blocktime::SizeTestSlot sizeTestSlot;  // Size Test branch
     RecorderBridge bridge;
+    bridge.setSizeTestSlot(&sizeTestSlot);
     BridgeObserver observer(bridge);
     blocktime::FlightTargetSlot flightTarget;  // the planned flight, for the recorder's matching check (D-088)
     blocktime::AppEventQueue appEvents;        // the app's web results, written to the log by the recorder (D-127)
@@ -529,6 +531,7 @@ int main(int argc, char* argv[]) {
         worker = std::jthread([&] {
             int result = 2;
             try {
+                recorderOptions.sizeTest = &sizeTestSlot;
                 result = blocktime::Recorder(logDir, observer, flightTarget, appEvents, recorderOptions).run(stop);
             } catch (const std::exception& e) {
                 // Uncaught, it would end the app (review 3.4); the open flight is closed as recorder_crash next start.

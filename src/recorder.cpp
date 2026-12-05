@@ -112,6 +112,7 @@ int Recorder::run(const std::atomic<bool>& stop) {
     sim.setCockpitCallback([&](const PmdgCockpit& p) { session.onCockpit(p, std::chrono::system_clock::now()); });
     sim.setSiSeatbeltCallback([&](double value) { session.onSiSeatbelt(value); });
     sim.setThresholdsCallback([&](AirportRunways a) { session.onThresholds(a); });
+    sim.setSizeTestCallback([&](AirportFacilities a) { observer.onSizeTest(a); });
     if (options_.probe) observer.onLine("Probe on: logging GSX, PMDG and airport data (D-116).", false);
     auto waitingSince = std::chrono::steady_clock::now();
     bool announcedWaiting = false;
@@ -152,6 +153,9 @@ int Recorder::run(const std::atomic<bool>& stop) {
             announcedConnected = true;
         }
         if (announcedConnected) askAirports(sim);
+        if (announcedConnected && options_.sizeTest) {
+            if (const auto icao = options_.sizeTest->take()) sim.requestSizeTest(*icao);
+        }
         // A plan made or cancelled while the airplane sits still: no sample comes, so check the last one again.
         if (announcedConnected) session.recheckMatch();
         if (!alive) {

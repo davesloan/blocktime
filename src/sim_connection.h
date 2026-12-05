@@ -20,6 +20,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <vector>
 #include <string>
 
@@ -86,6 +87,9 @@ public:
     // Asks for each airport's reference point, runways and parking spots; each goes to the airport callback when it's
     // complete. False (nothing sent) before the handshake.
     bool requestAirports(const std::vector<std::string>& icaos);
+    // Size Test branch: one airport's reference point and parking spots, to the size-test callback.
+    bool requestSizeTest(const std::string& icao);
+    void setSizeTestCallback(AirportCallback onSizeTest) { onSizeTest_ = std::move(onSizeTest); }
     // Sim-frame touchdown samples on or off. Only calls SimConnect when the state changes.
     void setFastSampling(bool on);
     // Seconds that count toward phase holds: every message received adds at most 2 s (D-058).
@@ -113,6 +117,9 @@ private:
     FastSampleCallback onFast_;
     AltimeterCallback onAltimeter_;
     AirportCallback onAirport_;
+    AirportCallback onSizeTest_;
+    std::set<unsigned long> sizeTestIds_;
+    unsigned long nextSizeTestRequest_ = 0;
     GsxCallback onGsx_;
     CockpitCallback onCockpit_;
     std::function<void(double)> onSiSeatbelt_;

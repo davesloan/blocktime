@@ -9,6 +9,8 @@
 #pragma once
 
 #include <atomic>
+#include <mutex>
+#include <optional>
 #include <filesystem>
 #include <string>
 
@@ -21,8 +23,28 @@
 
 namespace blocktime {
 
+// Size Test branch: an airport the app wants the parking spots of, picked up by the recorder loop.
+class SizeTestSlot {
+public:
+    void set(std::string icao) {
+        std::lock_guard lock(mutex_);
+        icao_ = std::move(icao);
+    }
+    std::optional<std::string> take() {
+        std::lock_guard lock(mutex_);
+        auto out = std::move(icao_);
+        icao_.reset();
+        return out;
+    }
+
+private:
+    std::mutex mutex_;
+    std::optional<std::string> icao_;
+};
+
 struct RecorderOptions {
     bool probe = false;  // --probe: log what milestones 7-10 need to learn (D-116, sim_probe.h)
+    SizeTestSlot* sizeTest = nullptr;
 };
 
 class Recorder {

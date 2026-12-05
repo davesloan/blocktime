@@ -430,7 +430,8 @@ set(BLOCKTIME_QML_FILES
   qml/BoardSection.qml
   qml/BoardRow.qml
   qml/DarkTiles.qml
-  qml/FleetMap.qml)
+  qml/FleetMap.qml
+  qml/SizeTestPage.qml)
 foreach(_qml IN LISTS BLOCKTIME_QML_FILES)
   get_filename_component(_name "${_qml}" NAME)
   set_source_files_properties("${_qml}" PROPERTIES QT_RESOURCE_ALIAS "${_name}")

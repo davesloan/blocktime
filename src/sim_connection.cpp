@@ -66,7 +66,9 @@ enum RequestId : SIMCONNECT_DATA_REQUEST_ID {
     REQ_RUNWAYS_FIRST = 20,    // facility data, one per airport asked for (D-126)
     REQ_RUNWAYS_COUNT = 20,
     REQ_THRESHOLDS_FIRST = 40,  // facility data, one per airport asked for (D-262)
-    REQ_THRESHOLDS_COUNT = 20
+    REQ_THRESHOLDS_COUNT = 20,
+    REQ_SIZE_TEST_FIRST = 60,  // Size Test branch
+    REQ_SIZE_TEST_COUNT = 10
 };
 
 #pragma pack(push, 1)
@@ -297,6 +299,14 @@ bool SimConnection::requestAirports(const std::vector<std::string>& icaos) {
     return true;
 }
 
+bool SimConnection::requestSizeTest(const std::string& icao) {
+    if (handle_ == nullptr || !handshake_ || icao.empty()) return false;
+    const unsigned long id = REQ_SIZE_TEST_FIRST + nextSizeTestRequest_++ % REQ_SIZE_TEST_COUNT;
+    airportRequests_[id] = AirportFacilities{icao, 0, 0, {}, {}};
+    sizeTestIds_.insert(id);
+    return check(SimConnect_RequestFacilityData(h(handle_), DEF_RUNWAYS, id, icao.c_str()), "size test request");
+}
+
 void SimConnection::setFastSampling(bool on) {
     if (on == fastOn_ || handle_ == nullptr || !handshake_) return;
     fastOn_ = on;
@@ -357,6 +367,7 @@ bool SimConnection::open() {
     sentNext_ = 0;
     fastOn_ = false;
     airportRequests_.clear();
+    sizeTestIds_.clear();
     thresholdRequests_.clear();
     lastMessage_ = lastHeartbeat_ = Clock::now();
 
@@ -678,7 +689,11 @@ void SimConnection::handleMessage(const void* raw, unsigned long size) {
                 if (probe_) probe_->onFacilityDataEnd(id);
                 break;
             }
-            if (onAirport_) onAirport_(std::move(it->second));
+            if (sizeTestIds_.erase(id) != 0) {
+                if (onSizeTest_) onSizeTest_(std::move(it->second));
+            } else if (onAirport_) {
+                onAirport_(std::move(it->second));
+            }
             airportRequests_.erase(it);
             break;
         }

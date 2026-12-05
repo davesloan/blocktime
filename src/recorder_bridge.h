@@ -81,12 +81,28 @@ class RecorderBridge : public QObject {
     // Why events aren't reaching the log ("" when they are), shown on Live outside --dev too (review 1.8).
     Q_PROPERTY(QString recorderProblem READ recorderProblem NOTIFY recorderProblemChanged)
 
+    // Size Test branch: "" before a search, "searching", "done", or an error line. Each list is
+    // [{name, kind, diameterM, heavy}] of the spots big enough for the 777-300ER (gates) or the 777F (cargo ramps).
+    Q_PROPERTY(QString sizeTestStatus READ sizeTestStatus NOTIFY sizeTestChanged)
+    Q_PROPERTY(QString sizeTestIcao READ sizeTestIcao NOTIFY sizeTestChanged)
+    Q_PROPERTY(QVariantList sizeTestPassenger READ sizeTestPassenger NOTIFY sizeTestChanged)
+    Q_PROPERTY(QVariantList sizeTestCargo READ sizeTestCargo NOTIFY sizeTestChanged)
+    Q_PROPERTY(int sizeTestSpotCount READ sizeTestSpotCount NOTIFY sizeTestChanged)
+
 public:
     explicit RecorderBridge(QObject* parent = nullptr);
 
     QString connection() const { return connection_; }
     QString logDir() const { return logDir_; }
     QString recorderProblem() const { return recorderProblem_; }
+    QString sizeTestStatus() const { return sizeTestStatus_; }
+    QString sizeTestIcao() const { return sizeTestIcao_; }
+    QVariantList sizeTestPassenger() const { return sizeTestPassenger_; }
+    QVariantList sizeTestCargo() const { return sizeTestCargo_; }
+    int sizeTestSpotCount() const { return sizeTestSpotCount_; }
+    void setSizeTestSlot(blocktime::SizeTestSlot* slot) { sizeTestSlot_ = slot; }
+    Q_INVOKABLE void loadSizeTest(const QString& icao);
+    void applySizeTest(const blocktime::AirportFacilities& airport);
     void applyProblem(const QString& problem);
     bool hasSample() const { return hasSample_; }
     double altitudeFt() const { return altitudeFt_; }
@@ -176,6 +192,7 @@ signals:
     void connectionChanged();
     void logDirChanged();
     void recorderProblemChanged();
+    void sizeTestChanged();
     void sampleChanged();
     void flightChanged();
     void matchChanged();
@@ -199,6 +216,10 @@ private:
     QString connection_ = "waiting";
     QString logDir_;
     QString recorderProblem_;
+    blocktime::SizeTestSlot* sizeTestSlot_ = nullptr;
+    QString sizeTestStatus_, sizeTestIcao_;
+    QVariantList sizeTestPassenger_, sizeTestCargo_;
+    int sizeTestSpotCount_ = 0;
     bool hasSample_ = false;
     double altitudeFt_ = 0, iasKt_ = 0, gsKt_ = 0, vsFpm_ = 0, fuelLb_ = 0;
     bool parkingBrake_ = false, onGround_ = false;
@@ -240,6 +261,7 @@ public:
     void onMatch(const blocktime::MatchResult& m) override;
     void onFlightEvent(const std::string& type, const nlohmann::json& data) override;
     void onAirport(const blocktime::AirportFacilities& airport) override;
+    void onSizeTest(const blocktime::AirportFacilities& airport) override;
     void onProblem(const std::string& problem) override;
 
 private:
