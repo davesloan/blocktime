@@ -454,6 +454,7 @@ qt_add_qml_module(blocktime-app
     src/journey_page_model.h src/journey_page_model.cpp
     src/ledger_model.h src/ledger_model.cpp
     src/rotation_worker.h src/rotation_worker.cpp
+    src/flight_board_model.h src/flight_board_model.cpp
     src/planner.h
     src/qt_planner.h src/qt_planner.cpp
     src/your_flight_model.h src/your_flight_model.cpp
@@ -525,7 +526,9 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/no_crash_dialogs.cpp
     tests/qt_models_test.cpp
     tests/rotation_worker_test.cpp
+    tests/flight_board_model_test.cpp
     src/rotation_worker.h src/rotation_worker.cpp
+    src/flight_board_model.h src/flight_board_model.cpp
     src/event_feed_model.h src/event_feed_model.cpp
     src/recorder_bridge.h src/recorder_bridge.cpp
     src/flight_list_model.h src/flight_list_model.cpp
