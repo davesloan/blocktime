@@ -22,6 +22,40 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-04 — Milestone 21 planned: the rotation engine (D-338)
+
+**Done:**
+- The plan: `docs/plans/2026-12-04-milestone-21-rotation-engine.md` (9 tasks, migration 20, version 0.31.0), from
+  `docs/rotations.md` in D-279's format:
+  - Migration 20 and the rotation store (Assign ship, Pause, Resume, Remove, belly cargo, at most legs − 1).
+  - `rotations.yaml`, the rotation's leg facts and the admin fees pinned to D-292's nets.
+  - The dispatcher (the frozen day: slack, curfew, spacing, loads).
+  - A leg's rolled timeline.
+  - The engine (one ordered stream of events; the same rows live or caught up).
+  - The worker thread and `blocktime-rotations`.
+  - Money's grouped lines.
+  - The rotation's page and Fleet's teal cards.
+  - Release, review and push.
+- Claude's calls in D-338 (Proposed), listed in the plan's "Findings and Claude's calls".
+
+**Working / verified:** docs only; nothing built.
+
+**Unverified or broken:** nothing.
+
+**Decisions for Dave (D-338):**
+1. A new `rotations.yaml` beside `rates.yaml`, rather than new keys in `rates.yaml`, so your copy keeps reading.
+2. Version 0.31.0, skipping the spike's 0.30.0.
+3. When two ships spend the night at one airport, their overnights don't count for spacing. Only the departures must
+   be 30 minutes apart, and then each turn.
+4. A curfew-dropped leg is deleted from the day, not kept as "dropped".
+5. The admin fees' shape: (block hours + distance) × a ramp to 500 h, with rates per family.
+6. The rotation's page: a Rotation section on the complete journey's page (Assign ship, belly cargo, ships with
+   Pause/Resume/Remove, then the days).
+
+**Next step:** a new session (D-121) builds milestone 21 from the plan, once Dave has looked at it and D-338.
+
+---
+
 ## 2026-12-04 — Rotations and background flying designed: milestones 21–25 (D-328 to D-337)
 
 **Done:**

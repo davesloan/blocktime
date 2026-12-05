@@ -5749,3 +5749,37 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: the simplest rules that keep a rotation's day realistic and the record honest; most came from the builder check.
 - Alternatives considered: one global dispatch moment (rotations cross time zones); spacing applied live (ties ships
   together during the day); charter BBJ2 rotations; deleting a rotation with its history, or copying its names onto it.
+
+## D-338 — Claude's calls in milestone 21's plan (the rotation engine)
+- Date: 2026-12-04
+- Status: Proposed
+- Decided by: Claude
+- Area: app, data
+- Decision: The plan `docs/plans/2026-12-04-milestone-21-rotation-engine.md` ("Findings and Claude's calls"):
+  - Version 0.31.0, skipping the dropped spike's 0.30.0. Migration 20.
+  - A new config file, `rotations.yaml`, copied by hand like `rates.yaml`. It holds the dispatcher's numbers, the
+    variation and the admin fees (and milestone 24's delay rates). Without it the engine doesn't run.
+  - The engine is stateless between ticks. It advances as one ordered stream of events (dispatch, depart, settle), the
+    earliest first and ties to the lower ship number, each in its own transaction.
+  - Rolls are splitmix64, seeded by an FNV-1a hash of the purpose, ship, leg and scheduled departure, with no `std::`
+    distributions. Taxi medians are read as of the leg's scheduled departure, and Dave's hours as of its block in.
+  - Schedules sit on a 5-minute grid.
+  - Spacing leaves out overnights: a day's first departure counts as an instant, and a candidate departure moves later
+    in 5-minute steps.
+  - The curfew drops a departure (and the day's rest) when its actual block out falls in it.
+  - Every dispatch writes a `ship_day` row, even an empty one.
+  - The milestone 21 variation (taxi out −1/+3 min with a 1 in 10 tail of +10–20, airborne ±5%, taxi in −2/+3, ground
+    services ±3 each). Phases are mapped segment by segment from the journey flight.
+  - Fuel goes out at the journey flight's block-out fuel, and is used in proportion to the time in the air.
+  - The admin fees are `(per block hour × h + per nm × nm) × a ramp to 500 h`, with rates by family, tuned until the
+    reference legs net $250–500 at 0 h and $1,000–1,400 at 500 h.
+  - Money groups background legs by Dave's local day.
+  - The rotation's page is the complete journey's page with a Rotation section. A rotation ship's Fleet card is teal
+    and has no fly button unless the ship is paused.
+  - The worker pauses while the newest flight file is open (`recordingOpen`).
+  - `blocktime-rotations` runs a scratch copy forward.
+- Why: these are the simplest rules that make live running and catch-up write the same rows, and that keep Dave's own
+  settling and config untouched.
+- Alternatives considered: new keys in `rates.yaml` (Dave's copy would stop reading); ship state held in memory between
+  ticks; `std::` distributions; spacing that counts overnights (two ships at one airport would never both fly);
+  marking dropped legs instead of deleting them.
