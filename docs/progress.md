@@ -22,6 +22,56 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-04 — Milestone 21 built: the rotation engine (0.31.0, D-338, D-339)
+
+**Done:**
+- All 9 plan tasks: migration 20 and the rotation store; `rotations.yaml` and the admin fees; the dispatcher; rolled
+  timelines; the engine (one ordered stream of events, each its own transaction); the worker thread (paused while
+  recording, runs at once after a page action); `--demo`'s Demo Pacific rotation; `blocktime-rotations`; Money's
+  grouped lines; the Rotation section on a complete journey's page; Fleet's rotation cards. `docs/rotations.md` "As
+  built in 21".
+- Admin fees retuned at 85% loads (the plan's 95% left real legs about $1,900 short).
+- Fresh code review: no critical findings. Fixed the one important one: a ship paused in the air could be flown by Dave
+  and then jump to its leg's destination when the leg settled (`RotationEngineTest.PausedInTheAirCantBeFlownUntilItParks`).
+
+**Working / verified:**
+- Both presets build with no warnings; 1,622 tests pass in debug and release; qmllint clean except ReplayBar's old
+  info line.
+- `blocktime-rotations --days 3 --assign "West Coast Hops - Reverse Rotation" 10 --check-steps --lines` on a scratch
+  copy of Dave's airline: 24 legs settled, 24 on time, net +$22,590 (about $940 a leg; night and 4:30 AM legs lose
+  $1–6k, day legs earn $1–5k), 158 of 184 seats on average, "steps match".
+- Grabs of Money (Demo Pacific's daily row), Fleet (teal card "Flying Demo Pacific", On Rotation) and Demo Pacific's
+  page (ships, actions, days).
+
+**Unverified or broken:**
+- Nothing touches the sim. On your next run of the release build you should see:
+  1. The app starts and migrates the airline to schema 20 (a notice names the backup, `blocktime.before-schema-20.db`).
+  2. Copy `config\rotations.yaml` to `%LOCALAPPDATA%\BlockTime` first (README); without it the Rotation section says
+     rotations don't fly.
+  3. Open West Coast Hops - Reverse Rotation (complete): a teal Rotation section, "0 of 3 ships". Assign ship lists
+     ships parked at one of its legs' origins; pick one: it reads "Ship N · Flying · at KSLC".
+  4. Fleet: that ship's card turns teal, "Flying West Coast Hops - Reverse Rotation", On Rotation greyed.
+  5. Over the next day: Money gets one row per day ("West Coast Hops - Reverse Rotation · 5 Dec · 6 legs"), opening to
+     its legs; the page lists the day with on-time counts.
+  6. While you record a flight nothing moves; after it, the legs that fell inside it appear, dated as they happened.
+- Long legs aren't tuned: Demo Pacific's 1,250–3,000 nm legs lose $1k–$34k each (the admin fees were tuned on a 560 nm
+  leg). Every leg is on time: the variation is mild until milestone 24's calibration.
+- Deferred review minors: pause/remove clicked mid-recording applies from the recording's start; a journey whose leg
+  facts can't be built stops its ships (even settling); one failing event stops every rotation; the engine rereads
+  each ship's whole history every event (quadratic over long catch-ups); state is read just before each event's
+  transaction; the plan's Phoenix/LA DST-night scenario has no test; the worker opens its connection without the shared
+  pragma setup; a paused ship in the air reads "Paused · at <origin>".
+- Seen in passing: `%LOCALAPPDATA%` holds over 100 leftover `BlockTime-scratch-*` folders from `--demo`/`--grab` runs,
+  and scratch runs write their start line to the real `errors.log`.
+
+**Decisions waiting on Dave:**
+- D-339 (Proposed): Claude's calls while building — admin fees at 85% loads, local ledger dates, Fleet's On Rotation
+  button, the page's 14 days, the paused-in-the-air guard, and pause/remove timing.
+- Long-leg money: tune the admin fees on long legs too (or make them a share of the leg's margin), now or in 24?
+
+**Next step:**
+- Milestone 22, the Flight Board, in a new session from this entry.
+
 ## 2026-12-04 — Milestone 21 planned: the rotation engine (D-338)
 
 **Done:**

@@ -640,8 +640,11 @@ int main(int argc, char* argv[]) {
                 if (!rotation) continue;
                 for (const blocktime::RotationShip& ship : rotation->ships) {
                     if (ship.airplaneId != a.airplaneId) continue;
-                    s.rotationByAirplane[a.airplaneId] = {QString::fromStdString(rotation->name),
-                                                          ship.state == blocktime::RotationShipState::Paused};
+                    // Paused but still in the air on its last leg: not flyable until it parks.
+                    s.rotationByAirplane[a.airplaneId] = {
+                        QString::fromStdString(rotation->name),
+                        ship.state == blocktime::RotationShipState::Paused &&
+                            blocktime::rotationFlyRefusal(*airline.database(), a.airplaneId).empty()};
                 }
             }
         }

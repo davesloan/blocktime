@@ -332,7 +332,8 @@ its own plan in `docs/plans/` first.
    ships fly it in the background with delays and rare events, watched on the Flight Board and in a live view; Dave
    takes over legs as if he flew that leg. Five milestones, one after another, each in its own session (D-121):
    - **21 — The engine:** rotations, the dispatcher, ships flying with small variation, catch-up and the timer (paused
-     while recording), stored timelines, settling with admin fees, Money's grouped lines, the rotation page.
+     while recording), stored timelines, settling with admin fees, Money's grouped lines, the rotation page. **Done**
+     (0.31.0, 2026-12-04; `docs/rotations.md` "As built in 21", D-338, D-339).
    - **22 — The Flight Board:** the map of ships, Now, Later today, Earlier today.
    - **23 — The live view:** the mapped replay, the header, map, leg and money cards, the ship's day.
    - **24 — Delays and events:** holds, technical and crew delays, holding, cancellations, diversions, real weather, the

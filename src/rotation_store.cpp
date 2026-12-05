@@ -8,6 +8,7 @@
 #include <format>
 
 #include "journey_store.h"
+#include "local_time.h"
 #include "ship_name.h"
 
 namespace blocktime {
@@ -233,7 +234,23 @@ bool setBellyCargo(db::Database& db, std::int64_t journeyId, bool on, std::strin
 
 std::string rotationFlyRefusal(db::Database& db, std::int64_t airplaneId) {
     const auto row = rotationRow(db, airplaneId);
-    if (!row || row->paused) return "";
+    if (!row) return "";
+    if (row->paused) {
+        // Still in the air on its last leg: its settle will park it at that leg's end, so Dave waits for it (review).
+        db::Statement q(db, "SELECT o.icao_code, a.icao_code, b.block_in_at FROM background_leg b"
+                            " JOIN scheduled_leg s USING (scheduled_leg_id) JOIN ship_day d USING (ship_day_id)"
+                            " JOIN journey_leg l USING (journey_leg_id) JOIN journey j ON j.journey_id = l.journey_id"
+                            " JOIN airport a ON a.airport_id = l.destination_airport_id"
+                            " JOIN airport o ON o.airport_id = COALESCE((SELECT p.destination_airport_id"
+                            "  FROM journey_leg p WHERE p.journey_id = l.journey_id AND p.seq = l.seq - 1),"
+                            "  j.start_airport_id)"
+                            " WHERE d.airplane_id = ? AND NOT EXISTS (SELECT 1 FROM background_leg_settlement t"
+                            "  WHERE t.scheduled_leg_id = b.scheduled_leg_id)");
+        q.bind(1, airplaneId);
+        if (!q.next()) return "";
+        return std::format("{} is flying {}–{}: it parks at {}.", shipLabel(airplaneId), q.text(0), q.text(1),
+                           localClock(q.text(2)));
+    }
     return std::format("{} flies {}: pause it on the rotation's page to fly it yourself.", shipLabel(airplaneId),
                        journeyName(db, row->journeyId));
 }

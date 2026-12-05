@@ -305,6 +305,36 @@ are pinned to the per-leg nets, not to a yearly ceiling.
 - **A settled leg's money lines,** each a `ledger_line` as with Dave's flights.
 - No row copies what the journey's flights already hold (D-307's approach 1).
 
+## As built in 21 (0.31.0, D-338, D-339)
+
+- **Tables** (migration 20, `docs/database.md`): `rotation_ship` (paused, removing, active_since), `ship_day` (one per
+  dispatch, even empty), `scheduled_leg` and `scheduled_leg_cabin` (the frozen day and its load sheet),
+  `background_leg` and `background_leg_phase` (a departed leg's rolled timeline, kept for good: `scheduled_leg` can't be
+  deleted under it), `background_leg_settlement` and `background_leg_money_line` (its ledger lines), and
+  `journey.belly_cargo`.
+- **Config:** `rotations.yaml` next to `rates.yaml` (dispatch 5:30, curfew 23:00, slack 20 min, spacing 30 min, on time
+  within 15 min, the variation, the admin fees). Without it the engine doesn't run and the rotation section says why;
+  `--demo` uses the built-in numbers.
+- **The engine** (`rotation_engine`): stateless; each call reads every ship and applies the earliest due event (settle,
+  free, drop a paused or curfew leg, depart, dispatch), each in its own transaction, ties to the lower ship number. One
+  call over three days writes the same rows as a call every 30 minutes (`blocktime-rotations --check-steps`). The app
+  runs it on a worker thread every minute with its own connection, skips while the newest flight file is open, and
+  runs at once after a page action.
+- **Rolls:** splitmix64 seeded by FNV-1a of purpose, ship, leg and scheduled departure; taxi medians as of the
+  scheduled departure; Dave's hours (the admin ramp) as of the block in.
+- **Admin fees:** `(per_block_hour × h + per_nm × nm) × ramp`, the ramp from 1 at 0 h to `share_at_ramp_end` at 500 h.
+  Tuned on a 1:45, 560 nm leg at **85%** loads (the rolled average; 95% left real legs about $1,900 short): narrowbody
+  3435/h + 10.67/nm → 0.9315, widebody 6856/h + 19.63/nm → 0.9655. A 3-day run of Dave's West Coast Hops nets about
+  $440 a leg. **Long legs aren't tuned:** the demo's 1,250–3,000 nm legs lose $1k–$34k each (open for Dave).
+- **Screens:** Money groups background legs into one row per rotation per local day ("Name · 4 Dec · 6 legs"), opening
+  to its legs; ledger dates are local. A complete journey's page has a Rotation section (ships with Pause, Resume and
+  Remove; Assign ship; belly cargo; the last 14 days of legs with on-time counts and money). Fleet cards of rotation
+  ships are teal with "Flying <name>" and a disabled On Rotation button (paused: Fly). Background legs never appear in
+  Flights or count as Dave's hours.
+- **Tools:** `blocktime-rotations` (README) runs a scratch copy forward and prints every leg.
+- **Limits:** Pause, Remove and the belly cargo option take effect when the engine next runs, so one clicked during a
+  recording applies from the recording's start. A paused ship still in the air can't be flown until it parks.
+
 ## Left to the builder
 
 - Names, tables and migrations; how the schedule, timeline and outcome rows split.

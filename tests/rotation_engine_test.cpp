@@ -219,6 +219,22 @@ TEST_F(RotationEngineTest, PauseStopsAtGate) {
               "KOAK");
 }
 
+// Paused in the air (review, milestone 21): Dave can't fly it until its leg parks, or the leg's settle would move it
+// from under his flight.
+TEST_F(RotationEngineTest, PausedInTheAirCantBeFlownUntilItParks) {
+    assign(3);
+    ASSERT_TRUE(advance("2026-12-04T13:00:00Z").has_value());
+    ASSERT_EQ(count("SELECT COUNT(*) FROM background_leg"), 1);
+    ASSERT_EQ(count("SELECT COUNT(*) FROM background_leg_settlement"), 0);
+    std::string error;
+    ASSERT_TRUE(pauseShip(db_, 3, &error)) << error;
+    const std::string refusal = rotationFlyRefusal(db_, 3);
+    EXPECT_NE(refusal.find("Ship 3 is flying KSLC–KPHX"), std::string::npos) << refusal;
+    ASSERT_TRUE(advance("2026-12-04T15:00:00Z").has_value());
+    EXPECT_EQ(locationOf(db_, 3), "KPHX");
+    EXPECT_EQ(rotationFlyRefusal(db_, 3), "");
+}
+
 TEST_F(RotationEngineTest, CurfewDropsLateLegs) {
     config_.taxiOutLongChance = 1;
     config_.taxiOutLongMinMin = 60;

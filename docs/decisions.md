@@ -5783,3 +5783,36 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: new keys in `rates.yaml` (Dave's copy would stop reading); ship state held in memory between
   ticks; `std::` distributions; spacing that counts overnights (two ships at one airport would never both fly);
   marking dropped legs instead of deleting them.
+
+## D-339 — Claude's calls while building milestone 21
+- Date: 2026-12-04
+- Status: Proposed
+- Decided by: Claude
+- Area: app, money
+- Decision:
+  - **Admin fees tuned at 85% loads,** not the plan's 95%: narrowbody 3435/h + 10.67/nm, share 0.9315 at 500 h;
+    widebody 6856/h + 19.63/nm, share 0.9655. Rolled loads average about 85%, and at 95% Dave's West Coast Hops lost
+    about $1,900 a leg; now about $440.
+  - **Ledger dates are local** (the PC's zone) for every line, so a rotation's day row matches its "4 Dec" text (D-264).
+  - **Money's group stays open** across the worker's minute refresh (kept by rotation and day).
+  - **Fleet:** the ribbon reads ROTATION, the leg line "Flying <name>" or "Paused on <name>"; a flying ship's button is
+    a disabled "On Rotation" until milestone 22's live view.
+  - **The rotation section** shows the latest 14 days; a day's legs in the order flown; on-time (rotations.yaml's
+    `on_time_min`) read at app start.
+  - **Page actions write through the main connection** and ask the worker to run at once; the worker's problems show
+    on the section.
+  - **`--demo` leases a ship** of Demo Pacific's layout in the scratch copy when the demo journeys took the only one.
+  - **`blocktime-rotations --lines`** prints money by category and average loads.
+  - **The next morning** is the first 5:30 local at least 6 h after the latest day began (0 h after an empty day), and
+    never before the ship's last block in.
+  - **`share_at_ramp_end` per family** (narrowbody and widebody each have one), not one shared share.
+  - **A paused ship still in the air can't be flown** until its leg parks ("Ship 3 is flying KSLC–KPHX: it parks at
+    6:15 AM."); its Fleet card stays On Rotation till then (from the milestone review).
+  - **Pause, Remove and belly cargo take effect when the engine next runs:** clicked during a recording, catch-up
+    applies them from the recording's start, so legs that would have flown before the click are dropped. Known and
+    accepted for now (the store could save the click time, as Resume does).
+- Why: each makes the built screens agree with the spec and with each other at the least cost; the admin retune follows
+  D-333 (the per-leg nets govern).
+- Alternatives considered: keeping 95% loads (every leg loses money); UTC ledger dates (a group's date could disagree
+  with its text); a Fleet ribbon with the rotation's name (longer than the card's corner).
+
