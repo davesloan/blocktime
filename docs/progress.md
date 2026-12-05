@@ -22,6 +22,55 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-05 — Milestone 22 built: the Flight Board (0.32.0, D-340, D-341)
+
+**Done:**
+- All 6 plan tasks: the board's rows and estimates (`flight_board`, `board_estimates`); planes along the journey
+  flight's track (`board_map`); `FlightBoardModel` with keyed boards so changed rows flip; the page with Now, Later
+  today and Earlier today (`FlightBoardPage`, `BoardSection`, `BoardRow`) and the sidebar entry after Journeys; the map
+  (`FleetMap`, the tile plugin shared as `DarkTiles`). `docs/rotations.md` "As built in 22".
+- Fresh code review: no Critical. Fixed the three Important findings: the minute check parsed the whole flight log
+  on the UI thread (now only its last 64 KB: 143 ms → 2 ms on a 4.4 MB log, and the rotation worker gains too); levels
+  below FL180 were cut off in STATUS (now "CRUISE 17000"); the wheel over the map zoomed it instead of scrolling the
+  page (now a plain map you drag).
+
+**Working / verified:**
+- Both presets build with no warnings; 1,651 tests pass in debug and release (run serially); qmllint clean except
+  ReplayBar's old info line.
+- Grabs on a scratch copy of the real airline (release and debug): Ship 10 on West Coast Hops - Reverse Rotation in
+  the air along its track ("CCR 1308 · CRUISE FL320", later "DESCENT"), Now/Later/Earlier as in the mockup at 1920
+  wide; with no rotation ships the entry is greyed; Flights' map still draws after the tile plugin moved.
+
+**Unverified or broken:**
+- Nothing touches the sim. On your next run of the release build you should see:
+  1. **Flight Board** in the sidebar after Journeys (Money moved down one).
+  2. Ship 10 on Now: its flight, FROM/TO, gate, DEP/ARR (dim), a STATUS that follows its day (BOARDING, PUSHBACK,
+     TAXI OUT, CLIMB FL320, CRUISE, DESCENT, APPROACH, LANDED, TAXI IN, DEBOARDING, AT GATE) and EXPECTED in green.
+  3. When a status changes (watch over a minute boundary), only that row's changed cells flip; nothing else moves.
+  4. Later today lists its remaining legs with ON TIME and EXP DEP; Earlier today (click to open) the legs flown today.
+  5. The map: Ship 10 filled and labelled in the air, outlined at the gate pointing at its next stop; hovering its
+     row lights the plane (and the other way round); a click opens the rotation's page. The wheel over the map
+     scrolls the page.
+  6. While you record a flight the board doesn't change; after it, it catches up.
+- Not checked by eye: a live flip (grabs are fixed at 6 s; the model's in-place update is tested), hover both ways.
+- Deferred review minors: FROM and the plane show the previous airport for up to a minute between block in and the
+  engine's settle; the board's reads aren't one transaction (a rare extra flip); started mid-recording, the board stays
+  empty and greyed until the flight ends; the clock isn't aligned to the minute; a ship being removed lists its later
+  legs as ON TIME until it parks; a few literal numbers in the new QML; a night-stopped ship with no parking record
+  points north; `RotationWorkerTest` shares one `%TEMP%` folder so it fails under `ctest -j`.
+- Seen in passing: `--demo` on the debug build's `BlockTime-dev` copy can't seed Demo Pacific (no BBJ2 SimBrief
+  profile, no `rotations.yaml` there); use `--data-dir "%LOCALAPPDATA%\BlockTime" --demo` (`docs/notes/qt-setup.md`).
+
+**Decisions waiting on Dave (D-341, Proposed):** Claude's calls while building, mainly: a leg past its block in counts
+as arrived even before the engine settles it; a plane is filled from block out to block in (taxiing too); an on-time
+ARRIVED is dim; levels below FL180 in plain feet ("CRUISE 17000"); the map drags but doesn't wheel-zoom; the page
+scrolls sideways in windows narrower than 1,564 px; the log check reads only the file's tail.
+
+**Next step:**
+- Milestone 23, the live view, in a new session from this entry.
+
+---
+
 ## 2026-12-05 — Milestone 22 planned: the Flight Board (D-340)
 
 **Done:**

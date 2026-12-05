@@ -5845,3 +5845,29 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: replaying the recording for board positions (23's job, heavier for many ships); a plain
   great circle always (doesn't fly Dave's route); full rebuilds every minute (nothing would flip); journey ships now
   (milestone 25's scope).
+
+## D-341 — Claude's calls while building milestone 22 (the Flight Board)
+- Date: 2026-12-05
+- Status: Proposed
+- Decided by: Claude
+- Area: app
+- Decision:
+  - The row type is `FlightBoardRow`: `dispatch_report.h` already has a `blocktime::BoardRow`, and the plan's name
+    crashed the tests (an ODR clash, `docs/notes/cpp-gotchas.md`). The model's role is `rotationName`: `rotation`
+    shadows `Item.rotation`.
+  - A departed leg whose block in has passed counts as arrived (Earlier today, at the gate on Now), settled or not.
+  - GATE at the gate is the arrival parking of the leg that brought the ship there, else the next leg's origin parking.
+  - Tones: an on-time ARRIVED is dim (the mockup's), late ones amber; ON TIME remarks plain, DELAYED amber.
+  - A plane is filled and labelled from block out to block in (taxiing included), outlined at the gate. A night-stopped
+    or paused plane is labelled "Ship 3 · NIGHT STOP" and points along the leg that brought it.
+  - Map segments cross the date line the short way, and the airports' box is unwrapped across it.
+  - A level below FL180 reads in plain feet ("CRUISE 17000"), so it fits STATUS's 12 tiles (review).
+  - The board's map is a plain `Map` you can drag but not zoom with the wheel, so the wheel scrolls the page (mockup
+    v4; MapView's wheel zoom can't be turned off).
+  - Below 1,564 px the page scrolls sideways (the default 1300 px window); it fits a maximized 1920×1080 window.
+  - `lastLogLine` reads only the log's last 64 KB (the whole file when no whole line fits): the board's minute check
+    cost about 143 ms of UI time on a 4.4 MB log; now about 2 ms (review).
+  - The Flight Board's sidebar glyph is BulletedList (E8FD); a disabled entry is drawn at 40% opacity.
+- Why: each fills a gap the plan or mockup left, or fixes what the review found, at the least cost.
+- Alternatives considered: the recording for plane positions (23's); MapView with its wheel zoom (fights the page's
+  scroll); RecorderBridge's `flightOpen` for the recording check (would differ from the worker's own check).

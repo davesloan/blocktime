@@ -683,6 +683,10 @@ Clicking a flight takes it over (section 7, "Taking over legs"):
 BlockTime knows the flight belongs to a rotation: after an At Gate Turnaround it queues the rotation's next leg for
 Dave. "Done for now" hands the plane back to its rotation from where it's parked.
 
+> **As built in 0.32.0 (milestone 22, D-340):** the screen is in the sidebar after Journeys, with rotation ships only
+> (journey legs join in milestone 25) and greyed until a rotation has a ship. A click opens the rotation's page until
+> the live view (milestone 23); taking over comes with milestone 25. Details in `docs/rotations.md` "As built in 22".
+
 > **Superseded for Journeys by `docs/journeys.md` (D-307, 2026-12-01).** A journey is a rotation in the making: a
 > loop in one layout, planned in full, flown at full load, complete when every leg is flown. The Journeys text below
 > is kept for history only; the Flight Board part above stands.

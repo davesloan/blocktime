@@ -56,6 +56,17 @@ Found while building Qt UI test 1 (branch `qt-ui-spike`, 2026-11-22).
   only the release build shows it. Use plain properties and a ternary instead (milestone 12, D-185).
 - **`slots` and `signals` are Qt macros** in any file that includes Qt headers: a plain C++ struct field named
   `slots` breaks `recorder_bridge.cpp` with a syntax error pointing at the struct. Pick another name (`parts`).
+- **`rotation`, like `state`, is taken:** every Item has one (degrees), so a property or model role called `rotation`
+  shadows it (qmllint `property-override`). The Flight Board's role is `rotationName` (milestone 22).
+- **String methods on a concatenation** (`(a + b).substring(…)`, `.slice(…)`) draw qmllint's `missing-property` on
+  `QJSPrimitiveValue`, and a typed `const s: string` is a syntax error in QML. Index the source string with `charAt`
+  instead (BoardRow's `at`).
+- **A QML file that uses nothing from `BlockTime`** (`DarkTiles.qml`) still needs `import BlockTime` for hot reload;
+  silence qmllint on that line with `// qmllint disable unused-imports`, and put any other comment on its own line: the
+  directive reads every word after it as a category.
+- **`MapView`'s wheel zoom can't be turned off:** its handlers are internal. Where the wheel must scroll the page
+  (the Flight Board's map), use a plain `Map` with `DragHandler { target: null; onTranslationChanged: delta =>
+  map.pan(-delta.x, -delta.y) }`; its map items can be children of the `Map`, no `addMapItem` needed.
 - **A Rotation with `axis { x: 1 }`** tips an item back about its top edge with perspective, the status lines'
   roll (D-184). It loads with the software backend used for grabs; the roll itself hasn't been caught mid-animation.
 
@@ -92,7 +103,7 @@ event feed as `WARNING` lines, through the observer.
 ## Checking the screens without showing a window (`--grab`)
 
 `BlockTime.exe --grab <file.png> [--page <n>]` renders the app, saves the window to the PNG after 6 s and quits
-(`--page`: 0 Live, 1 Flights, 2 Fleet, 3 Journeys, 4 Money). With the offscreen platform nothing appears on the
+(`--page`: 0 Live, 1 Flights, 2 Fleet, 3 Journeys, 4 Flight Board, 5 Money). With the offscreen platform nothing appears on the
 desktop, which matters when Dave is using the machine. Point `LOCALAPPDATA` at a scratch copy of the data folder so
 the real airline isn't touched:
 
@@ -107,6 +118,12 @@ $env:LOCALAPPDATA = "C:\path\to\scratch"; $env:QT_QPA_PLATFORM = "offscreen"; $e
   dialog (idle, no window title), not with an exit code.
 - `--replay … --grab` needs no scratch folder: the replay opens the database read-only and writes no log (D-175).
 - Map tiles load as usual (from the scratch folder's `tiles\` and the CARTO key in its `settings.json`).
+- **A grab at the 1920×1080 target (D-248):** the window opens at `Theme.windowWidth` (1300) and, on a scaled
+  display, at the screen's DPR. For one check, set `windowWidth: 1920` and `windowHeight: 1040` in `qml/Theme.qml`
+  (the debug build reads QML from the source folder), run with `QT_ENABLE_HIGHDPI_SCALING=0`, then put them back.
+- **`--demo` on the debug build's `BlockTime-dev` copy** can't seed Demo Pacific when that folder lacks the BBJ2's
+  SimBrief profile or `rotations.yaml` (the reason goes to `BlockTime-dev\errors.log`). `--data-dir
+  "%LOCALAPPDATA%\BlockTime" --demo` works on a scratch copy of the real folder instead, and shows Dave's own rotations.
 - An event log written by hand must be compact JSON (`"type":"block_out"`, no spaces): the log readers find event
   lines with a plain substring before parsing them, as `EventLog` writes them.
 

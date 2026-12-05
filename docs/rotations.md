@@ -335,6 +335,35 @@ are pinned to the per-leg nets, not to a yearly ceiling.
 - **Limits:** Pause, Remove and the belly cargo option take effect when the engine next runs, so one clicked during a
   recording applies from the recording's start. A paused ship still in the air can't be flown until it parks.
 
+## As built in 22 (0.32.0, D-340, D-341)
+
+- **The read** (`flight_board`): `flightBoard(db, catalog, icao, now, onTimeMin)` returns Now, Later today, Earlier
+  today, the planes and the airports for one moment, from the rotation tables, the journey flights' facts
+  (`rotationFacts`), their flight plans (the cruise level) and stored tracks. It writes nothing. Each ship's "today" is
+  its latest `ship_day`; a departed leg whose block in has passed counts as arrived, settled or not, so Now and Earlier
+  agree between engine runs.
+- **Statuses:** in the air (block out to block in) from the leg's stored phases: PUSHBACK, TAXI OUT, CLIMB FL350,
+  CRUISE FL350, DESCENT, APPROACH, LANDED, TAXI IN (no level without a flight plan). At the gate from the next leg's
+  measured services: DEBOARDING for the deboarding minutes after block in, BOARDING from the estimated departure minus
+  the boarding minutes, AT GATE between (always, before a connecting leg). PAUSED for a paused ship that has parked,
+  NIGHT STOP when its day has no legs left. GATE is the parking name's last word: at the gate the one it parked at,
+  in the air the one it's due at, in Later the departure gate, in Earlier where it parked.
+- **Estimates** (`board_estimates`): in the air the stored block in; each leg still to fly departs at the later of its
+  schedule and the previous estimate plus its measured ground time. Late is more than `on_time_min` (15); an on-time
+  ARRIVED is dimmed, as in the mockup.
+- **The map** (`board_map`, `FleetMap.qml`): a ship under way sits along the journey flight's stored track by share of
+  airborne time (the great circle without one; the date line crossed the short way); taxiing it sits at the airport.
+  Filled while under way, outlined at the gate, pointing at its next destination (or along the leg that brought it,
+  for a night stop). The airports are framed once; the map pans by dragging, and the wheel scrolls the page. With no CARTO key, a plain panel with the same planes. The tile
+  plugin is `DarkTiles.qml`, shared with RouteMap.
+- **The model** (`FlightBoardModel`): three keyed `BoardListModel`s. Same keys in the same order update changed rows
+  in place, so only their changed cells flip (`BoardRow.qml`'s cells, each with a timer that runs only while it flips);
+  new or missing keys rebuild that board without flips. Refreshed by a 60 s timer and the worker's `advanced`, on the
+  UI thread with the app's connection; not at all while a recording is open (D-144).
+- **The screen:** the sidebar's Flight Board after Journeys, greyed until a rotation has a ship; `--page 4`, Money
+  `--page 5`. A row or plane click opens the rotation's page (until 23's live view). Below the board's 1,564 px the
+  page scrolls sideways (the default 1300 px window; it fits a maximized 1920×1080 window).
+
 ## Left to the builder
 
 - Names, tables and migrations; how the schedule, timeline and outcome rows split.
