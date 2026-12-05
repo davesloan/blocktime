@@ -98,6 +98,8 @@ add_library(blocktime-core STATIC
   src/journey_rules.cpp
   src/journey_store.cpp
   src/rotation_store.cpp
+  src/rotation_config.cpp
+  src/rotation_facts.cpp
   src/gsx_timeline.cpp
   src/gsx_watcher.cpp
   src/layouts.cpp
@@ -240,6 +242,8 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/journey_settle_test.cpp
     tests/journey_store_test.cpp
     tests/rotation_store_test.cpp
+    tests/rotation_config_test.cpp
+    tests/rotation_facts_test.cpp
     tests/leasing_test.cpp
     tests/logbook_test.cpp
     tests/ship_name_test.cpp

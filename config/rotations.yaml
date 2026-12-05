@@ -1,0 +1,34 @@
+# BlockTime rotations (docs/rotations.md, D-328 to D-338).
+#
+# Copy this file to %LOCALAPPDATA%\BlockTime\rotations.yaml, next to rates.yaml. Rotations don't fly without it.
+# Every key is required. The app reads it each minute, when the background airline moves on.
+
+# The dispatcher (D-329, D-337): each ship's day is made at this local time where it is, and its first passenger
+# departure is no earlier. No passenger departure from curfew_hour until then, local at the departure airport
+# (a connecting chain's later legs and freighters excepted).
+dispatch: { hour: 5, minute: 30 }
+curfew_hour: 23
+slack_min: 20          # added to every turn of the schedule
+spacing_min: 30        # within a rotation, no two ships on the ground at one airport closer than this
+on_time_min: 15        # arrived within this of schedule counts as on time (US DOT)
+
+# The small variation every background leg rolls at departure (D-334, D-338), mostly late.
+variation:
+  taxi_out_minus_min: 1        # taxi out: Dave's median at the airport, from 1 min shorter ...
+  taxi_out_plus_min: 3         # ... to 3 min longer,
+  taxi_out_long_chance: 0.1    # or, 1 leg in 10,
+  taxi_out_long_min_min: 10    # 10 ...
+  taxi_out_long_max_min: 20    # ... to 20 min longer
+  taxi_in_minus_min: 2         # taxi in: Dave's median, 2 min shorter to 3 min longer
+  taxi_in_plus_min: 3
+  airborne_share: 0.05         # the journey flight's time in the air, give or take 5% (winds)
+  ground_service_min: 3        # each ground service, give or take this
+
+# ADMIN FEES (D-292, D-333): the one cost line only background legs pay. (per_block_hour x block hours + per_nm x
+# distance), times a share that falls from 1 at 0 h of Dave's flying to share_at_ramp_end at ramp_hours, flat after.
+# Tuned so an average leg (1:45, about 560 nm on a 737, 610 nm on a 777) nets about $250-500 at first and about
+# $1,000-1,400 from 500 h (tests/rotation_config_test.cpp).
+admin_fees:
+  ramp_hours: 500
+  narrowbody: { per_block_hour: 4150, per_nm: 12.9, share_at_ramp_end: 0.945 }
+  widebody: { per_block_hour: 8915, per_nm: 25.53, share_at_ramp_end: 0.9735 }

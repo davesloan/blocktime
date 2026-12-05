@@ -77,6 +77,11 @@ short legs.
 - **The per-leg nets govern** (D-333, rotations brainstorm 2026-12-04): with full days (about 7 legs a ship) a full
   network would pass the yearly figure above, but slots and journeys flown in full before a rotation keep growth in
   check. Money is a reward, not the goal. The rotations design is `docs/rotations.md`.
+- **As built (milestone 21, D-338):** ADMIN FEES = (`per_block_hour` × block hours + `per_nm` × distance) × a share
+  that falls from 1 at 0 h of Dave's flying to `share_at_ramp_end` at 500 h, flat after; rates by family in
+  `rotations.yaml`. Shown as one line, "1.8 h × $X", the distance part folded into the hourly rate. Dave's hours are
+  read as of the leg's block in. The reference legs net: 737-800 $385 at 0 h and $1,185 from 500 h; 777-300ER $375 and
+  $1,200; BBJ2 (VIP, narrowbody rates) $970 at 0 h (`tests/rotation_config_test.cpp`).
 
 ## The rates
 

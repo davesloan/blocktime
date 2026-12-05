@@ -115,7 +115,7 @@ models and the recorder bridge, without a window). Pass
 The airline comes from two config files in `%LOCALAPPDATA%\BlockTime\` (D-076). Copy the repo's examples there:
 
 ```powershell
-New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\BlockTime" | Out-Null; Copy-Item config\airline.example.yaml "$env:LOCALAPPDATA\BlockTime\airline.yaml"; Copy-Item config\rates.yaml "$env:LOCALAPPDATA\BlockTime\rates.yaml"
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\BlockTime" | Out-Null; Copy-Item config\airline.example.yaml "$env:LOCALAPPDATA\BlockTime\airline.yaml"; Copy-Item config\rates.yaml "$env:LOCALAPPDATA\BlockTime\rates.yaml"; Copy-Item config\rotations.yaml "$env:LOCALAPPDATA\BlockTime\rotations.yaml"
 ```
 
 Airplanes are leased in the app (milestone 15b, `docs/fleet.md`): **Fleet → an empty slot → Add Aircraft**, then
@@ -145,6 +145,13 @@ SimBrief airframe, and returns it. Leasing charges nothing: the lease is a line 
 
   ```powershell
   Copy-Item config\rates.yaml "$env:LOCALAPPDATA\BlockTime\rates.yaml"
+  ```
+- **`rotations.yaml`** (0.31.0, D-338): the rotation dispatcher's numbers (5:30 AM days, the 11 PM curfew, slack,
+  spacing), the small variation background legs roll, and the admin fees only they pay. Rotations don't fly without
+  it, and a rotation's page says so. Copy it next to `rates.yaml`:
+
+  ```powershell
+  Copy-Item config\rotations.yaml "$env:LOCALAPPDATA\BlockTime\rotations.yaml"
   ```
 - Then import the airport data ([Airport data](#airport-data)). Until both are in place, the Fleet page says what's
   missing.
@@ -320,7 +327,7 @@ D-226):
 | `events\between\` | The lines logged between flights, one file per UTC day |
 | `events\events-YYYY-MM-DD.jsonl` | The daily logs from before 0.19.0, kept: never deleted (D-224) |
 | `settings.json` | Your keys and IDs ([Keys and IDs](#keys-and-ids)). Never commit it |
-| `airline.yaml`, `rates.yaml` | Your airline and the rates ([Set up your airline](#set-up-your-airline)) |
+| `airline.yaml`, `rates.yaml`, `rotations.yaml` | Your airline, the rates and the rotations' numbers ([Set up your airline](#set-up-your-airline)) |
 | `blocktime.db` | The airline database: airplanes, the money ledger, airports (`docs/database.md`). Back it up by copying it while the app is closed. An old Qt test database is renamed `blocktime.test-schema.db` on first start (D-086) |
 | `blocktime.before-schema-N.db` | A copy of the database taken automatically before a new BlockTime updated it to schema N (D-226). Safe to delete once the new version works |
 | `airport-data\` | The downloaded airport files, kept for the next refresh ([Airport data](#airport-data)) |
