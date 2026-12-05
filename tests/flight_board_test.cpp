@@ -187,6 +187,7 @@ TEST_F(FlightBoardTest, DeboardingThenAtGate) {
     EXPECT_EQ(b.earlier[0].cells[kStatus], "ARRIVED");
     EXPECT_EQ(b.earlier[0].cells[kTime], clock(in));
     EXPECT_EQ(b.earlier[0].timeTone, BoardTone::OnTime);
+    EXPECT_EQ(b.earlier[0].statusTone, BoardTone::Dim);  // the mockup dims a plain ARRIVED
     EXPECT_EQ(b.earlierOnTime, 1);
 
     const auto facts = rotationFacts(db_, catalog_, journeyId_);

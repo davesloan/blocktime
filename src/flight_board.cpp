@@ -199,7 +199,7 @@ FlightBoard flightBoard(db::Database& db, const Catalog& catalog, std::string_vi
                 const bool lateIn = late(d.blockIn, d.in);
                 r.cells[kStatus] = lateIn ? "ARRIVED LATE" : "ARRIVED";
                 r.cells[kTime] = clock(d.blockIn);
-                r.statusTone = lateIn ? BoardTone::Late : BoardTone::Plain;
+                r.statusTone = lateIn ? BoardTone::Late : BoardTone::Dim;
                 r.timeTone = lateIn ? BoardTone::Late : BoardTone::OnTime;
                 board.earlierOnTime += lateIn ? 0 : 1;
                 earlier.emplace_back(d.out, std::move(r));
