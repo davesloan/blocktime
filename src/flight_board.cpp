@@ -9,8 +9,10 @@
 #include <format>
 #include <map>
 #include <optional>
+#include <set>
 
 #include "board_estimates.h"
+#include "board_map.h"
 #include "dates.h"
 #include "rotation_facts.h"
 #include "ship_name.h"
@@ -132,6 +134,13 @@ const RotationLeg* legOf(const RotationFacts& f, std::int64_t journeyLegId) {
     return nullptr;
 }
 
+std::optional<LatLon> airportAt(db::Database& db, const std::string& icao) {
+    db::Statement q(db, "SELECT latitude, longitude FROM airport WHERE icao_code = ?");
+    q.bind(1, icao);
+    if (!q.next()) return std::nullopt;
+    return LatLon{q.real(0), q.real(1)};
+}
+
 seconds minutesOf(const ServiceMinutes& s) { return seconds(static_cast<int>(s.minutes * 60 + 0.5)); }
 
 }  // namespace
@@ -141,6 +150,17 @@ FlightBoard flightBoard(db::Database& db, const Catalog& catalog, std::string_vi
     FlightBoard board;
     std::vector<std::pair<sys_seconds, FlightBoardRow>> later, earlier;  // by scheduled departure, sorted at the end
     std::map<std::int64_t, std::optional<RotationFacts>> factsOf;
+    std::map<std::string, std::optional<LatLon>> places;
+    const auto place = [&](const std::string& icao) {
+        auto it = places.find(icao);
+        if (it == places.end()) it = places.emplace(icao, airportAt(db, icao)).first;
+        return it->second.value_or(LatLon{});
+    };
+    const auto course = [&](const std::string& from, const std::string& to) {
+        const LatLon a = place(from), b = place(to);
+        return initialCourseDeg(a.lat, a.lon, b.lat, b.lon);
+    };
+    std::set<std::string> airportIcaos;
     const auto clock = [&](sys_seconds t) { return localClock(formatInstant(t), zone); };
     const auto late = [&](sys_seconds actual, sys_seconds planned) { return actual - planned > minutes(onTimeMin); };
     const auto flight = [&](const RotationLeg& l) { return std::string(airlineIcao) + " " + l.flightNumber; };
@@ -163,6 +183,7 @@ FlightBoard flightBoard(db::Database& db, const Catalog& catalog, std::string_vi
         if (it == factsOf.end()) it = factsOf.emplace(s.journeyId, rotationFacts(db, catalog, s.journeyId)).first;
         if (!it->second) continue;
         const RotationFacts& f = *it->second;
+        for (const RotationLeg& l : f.legs) airportIcaos.insert({l.originIcao, l.destinationIcao});
         const std::vector<DayLeg> day = loadDay(db, s.airplaneId);
 
         // Earlier today: the day's legs parked by now.
@@ -207,6 +228,9 @@ FlightBoard flightBoard(db::Database& db, const Catalog& catalog, std::string_vi
         row.journeyId = s.journeyId;
         row.rotation = f.name;
         row.layout = f.layout.layoutName;
+        BoardPlane plane;
+        plane.airplaneId = s.airplaneId;
+        plane.journeyId = s.journeyId;
         std::size_t laterFrom = 0;
         if (flying) {
             const RotationLeg& l = *legOf(f, flying->journeyLegId);
@@ -214,6 +238,18 @@ FlightBoard flightBoard(db::Database& db, const Catalog& catalog, std::string_vi
             row.cells[kStatus] = airStatus(phaseAt(db, flying->scheduledLegId, now), cruiseLevel(db, l.measured.flightId));
             row.cells[kTime] = clock(flying->blockIn);
             row.timeTone = late(flying->blockIn, flying->in) ? BoardTone::Late : BoardTone::OnTime;
+            // Call 3: under way from block out to block in; in the air along the track by share of airborne time.
+            plane.airborne = true;
+            plane.label = flight(l) + " · " + row.cells[kStatus];
+            const LatLon from = place(l.originIcao), to = place(l.destinationIcao);
+            PathPoint at{now < flying->takeoff ? from : to, course(l.originIcao, l.destinationIcao)};
+            if (now >= flying->takeoff && now < flying->landing) {
+                const double share = duration<double>(now - flying->takeoff) / (flying->landing - flying->takeoff);
+                at = pointAlong(legPath(db, l.measured.flightId, from, to), share);
+            }
+            plane.lat = at.at.lat;
+            plane.lon = at.at.lon;
+            plane.headingDeg = at.headingDeg;
         } else if (!toFly.empty()) {
             const DayLeg& d = *toFly.front();
             const RotationLeg& l = *legOf(f, d.journeyLegId);
@@ -235,18 +271,31 @@ FlightBoard flightBoard(db::Database& db, const Catalog& catalog, std::string_vi
             row.cells[kTime] = clock(out);
             row.timeTone = late(out, d.out) ? BoardTone::Late : BoardTone::OnTime;
             laterFrom = 1;
+            plane.label = std::format("{} · {} {}→{}", shipLabel(s.airplaneId), flight(l), l.originIcao,
+                                      l.destinationIcao);
+            plane.headingDeg = course(l.originIcao, l.destinationIcao);
         } else {
             row.cells[kShip] = std::to_string(s.airplaneId);
             row.cells[kFrom] = s.icao;
+            const std::int64_t parkedFrom = lastParkedLeg(db, s.airplaneId, now);
+            const RotationLeg* prev = parkedFrom ? legOf(f, parkedFrom) : nullptr;
+            const bool parkedHere = prev && prev->destinationIcao == s.icao;
             if (s.paused) {
                 row.cells[kStatus] = "PAUSED";
             } else {
-                const std::int64_t parkedFrom = lastParkedLeg(db, s.airplaneId, now);
-                const RotationLeg* prev = parkedFrom ? legOf(f, parkedFrom) : nullptr;
-                if (prev && prev->destinationIcao == s.icao) row.cells[kGate] = gateText(prev->arrivalParking);
+                if (parkedHere) row.cells[kGate] = gateText(prev->arrivalParking);
                 row.cells[kStatus] = "NIGHT STOP";
             }
+            plane.label = shipLabel(s.airplaneId) + " · " + row.cells[kStatus];
+            // Its day done: still pointing along the leg that brought it here.
+            if (parkedHere) plane.headingDeg = course(prev->originIcao, prev->destinationIcao);
         }
+        if (!plane.airborne) {
+            const LatLon here = place(s.icao);
+            plane.lat = here.lat;
+            plane.lon = here.lon;
+        }
+        board.planes.push_back(std::move(plane));
         board.now.push_back(std::move(row));
 
         // Later today: the rest, with their remarks.
@@ -269,6 +318,11 @@ FlightBoard flightBoard(db::Database& db, const Catalog& catalog, std::string_vi
             return a.first != b.first ? a.first < b.first : a.second.airplaneId < b.second.airplaneId;
         });
         for (auto& [out, r] : *rows) into->push_back(std::move(r));
+    }
+    for (const std::string& icao : airportIcaos) {
+        if (const auto at = places.count(icao) ? places[icao] : airportAt(db, icao)) {
+            board.airports.push_back({icao, at->lat, at->lon});
+        }
     }
     return board;
 }

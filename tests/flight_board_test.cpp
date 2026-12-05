@@ -12,6 +12,7 @@
 #include "board_estimates.h"
 #include "catalog.h"
 #include "flight_board.h"
+#include "geo.h"
 #include "local_time.h"
 #include "rates.h"
 #include "rotation_config.h"
@@ -248,6 +249,37 @@ TEST_F(FlightBoardTest, LateArrivalIsAmber) {
     EXPECT_EQ(b.now[0].cells[kTime], clock(e[0].out));
     const bool late = e[0].out - scheduled(2, "scheduled_out_at") > minutes(config_.onTimeMin);
     EXPECT_EQ(b.now[0].timeTone, late ? BoardTone::Late : BoardTone::OnTime);
+}
+
+TEST_F(FlightBoardTest, PlanesInTheAirAndAtTheGate) {
+    departFirstLeg();
+    const auto takeoff = firstLeg("takeoff_at"), landing = firstLeg("landing_at");
+    const auto mid = takeoff + (landing - takeoff) / 2;
+    advance(mid);
+    FlightBoard b = board(mid);
+    ASSERT_EQ(b.planes.size(), 1u);
+    EXPECT_EQ(b.planes[0].airplaneId, 3);
+    EXPECT_EQ(b.planes[0].journeyId, journeyId_);
+    EXPECT_TRUE(b.planes[0].airborne);
+    EXPECT_GT(b.planes[0].lat, 33.4343);  // between KPHX
+    EXPECT_LT(b.planes[0].lat, 40.7884);  // and KSLC
+    EXPECT_EQ(b.planes[0].label, "CCR 1300 · " + b.now.at(0).cells[kStatus]);
+    EXPECT_EQ(b.now[0].cells[kStatus], "CRUISE FL350");
+
+    const auto t = firstLeg("block_in_at") + minutes(1);
+    advance(t);
+    b = board(t);
+    ASSERT_EQ(b.planes.size(), 1u);
+    EXPECT_FALSE(b.planes[0].airborne);
+    EXPECT_DOUBLE_EQ(b.planes[0].lat, 33.4343);
+    EXPECT_DOUBLE_EQ(b.planes[0].lon, -112.0116);
+    EXPECT_NEAR(b.planes[0].headingDeg, initialCourseDeg(33.4343, -112.0116, 37.7213, -122.2208), 1);
+    db::Statement n(db_, "SELECT flight_number FROM journey_leg WHERE seq = 2");
+    ASSERT_TRUE(n.next());
+    EXPECT_EQ(b.planes[0].label, "Ship 3 · CCR " + n.text(0) + " KPHX→KOAK");
+    std::vector<std::string> icaos;
+    for (const BoardAirport& a : b.airports) icaos.push_back(a.icao);
+    EXPECT_EQ(icaos, (std::vector<std::string>{"KOAK", "KPDX", "KPHX", "KSLC"}));
 }
 
 }  // namespace
