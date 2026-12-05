@@ -5816,3 +5816,32 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Alternatives considered: keeping 95% loads (every leg loses money); UTC ledger dates (a group's date could disagree
   with its text); a Fleet ribbon with the rotation's name (longer than the card's corner).
 
+
+## D-340 — Claude's calls in milestone 22's plan (the Flight Board)
+- Date: 2026-12-05
+- Status: Proposed
+- Decided by: Claude
+- Area: app
+- Decision: The plan `docs/plans/2026-12-05-milestone-22-flight-board.md` ("Findings and Claude's calls"):
+  - Rotation ships only. Journey ships ("YOUR LEG") wait for milestone 25. The sidebar entry is greyed until a
+    rotation has a ship.
+  - A row or plane click opens the rotation's page until milestone 23's live view.
+  - On the board's map an airborne ship sits along the journey flight's stored track, at the share of its distance
+    equal to the share of airborne time gone (a great circle when there's no track). The recording is 23's.
+  - Ground statuses come from the next leg's measured services: DEBOARDING after block in, BOARDING before the
+    estimated departure, AT GATE between, PUSHBACK until taxi out. Air statuses come from the stored phases, CLIMB and
+    CRUISE with the journey flight's planned level.
+  - Two extra statuses: PAUSED (a paused ship, parked) and NIGHT STOP (no legs left today).
+  - Estimates: in the air, the stored block in. Each later leg departs at the later of its schedule and the previous
+    estimated arrival plus the measured ground time. Late is more than 15 min.
+  - "Today" is each ship's latest `ship_day`. Now is ordered by ship; Later and Earlier by scheduled departure.
+  - GATE is the parking name's last word in 4 tiles. Rows are diffed by key: a changed row flips its changed cells,
+    and added or removed rows rebuild the board without flips. No refresh while recording.
+  - A 60 s refresh on the UI thread plus the engine's `advanced`. The map fits the rotation airports once and has a
+    plain fallback without tiles. The tile plugin is shared as `DarkTiles.qml`.
+  - "CCR 1306" from `airline.yaml`'s ICAO. Version 0.32.0; the Flight Board is `--page 4`, Money `--page 5`.
+- Why: they fill what the design and mockup left to the builder at the least cost, using only what milestone 21
+  stores; nothing is written.
+- Alternatives considered: replaying the recording for board positions (23's job, heavier for many ships); a plain
+  great circle always (doesn't fly Dave's route); full rebuilds every minute (nothing would flip); journey ships now
+  (milestone 25's scope).

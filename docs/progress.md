@@ -22,6 +22,31 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-05 — Milestone 22 planned: the Flight Board (D-340)
+
+**Done:**
+- The plan: `docs/plans/2026-12-05-milestone-22-flight-board.md` (6 tasks, version 0.32.0), from `docs/rotations.md`
+  and mockup `m21-flight-board.html` v4, in D-279's format:
+  - the board's rows and estimates (plain C++, `flight_board`, `board_estimates`);
+  - planes along the journey flight's track (`board_map`);
+  - `FlightBoardModel` with keyed boards, so changed rows flip;
+  - the page, its boards and the sidebar entry;
+  - the map with hover both ways;
+  - release, review and push.
+- Claude's calls in D-340 (Proposed), listed in the plan's "Findings and Claude's calls".
+
+**Working / verified:** docs only; nothing built.
+
+**Unverified or broken:** nothing.
+
+**Decisions for Dave (D-340):** the 16 calls in the plan, mainly: rotation ships only until 25; a click opens the
+rotation's page until 23; planes along the stored track by airborne share; the ground statuses' timing; PAUSED and
+NIGHT STOP statuses; GATE in 4 tiles.
+
+**Next step:** Dave reviews the plan; then a new session (D-121) builds milestone 22 from it.
+
+---
+
 ## 2026-12-04 — Milestone 21 built: the rotation engine (0.31.0, D-338, D-339)
 
 **Done:**
