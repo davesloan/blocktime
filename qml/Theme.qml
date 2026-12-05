@@ -401,6 +401,13 @@ QtObject {
     readonly property int boardFlapSteps: 6        // ticks a changed tile spins before it settles
     readonly property color boardRowHot: "#3A424D" // a row whose plane is hovered, and the other way round
     readonly property int boardMapHeight: 420
+    readonly property int boardPlaneSize: 20
+    readonly property real boardPlaneHotScale: 1.5
+    readonly property real glyphOutlineWidth: 4.3    // the mockup's 1.6 on its 24-unit plane, on the glyph's 64 units
+    readonly property int boardAirportDotSize: 6
+    readonly property color boardAirportDot: textMuted
+    readonly property color boardMapLabelBg: "#CC0E1116"  // bg at 80%, behind a plane's label
+    readonly property int boardMapMargin: 48
     readonly property int boardRotationMinWidth: 180
     // 58 tiles, their gaps, the cell gaps, the rotation column and the board's padding: a narrower page scrolls sideways.
     readonly property int boardMinWidth: 58 * flightTileWidth + 49 * boardTileGap + 9 * boardCellGap

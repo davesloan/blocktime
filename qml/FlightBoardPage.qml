@@ -66,13 +66,49 @@ Item {
                 }
             }
 
-            Rectangle {
-                id: mapSlot
-
+            FleetMap {
                 width: parent.width
                 height: Theme.boardMapHeight
-                radius: Theme.radius
-                color: Theme.boardBg
+                planes: page.board.planes
+                airports: page.board.airports
+                tileUrl: page.mapTileUrl
+                cacheDir: page.mapCacheDir
+                userAgent: page.mapUserAgent
+                hotShip: page.hotShip
+                onHovered: (airplaneId, on) => page.hover(airplaneId, on)
+                onPicked: journeyId => page.journeyRequested(journeyId)
+            }
+
+            // The legend (mockup v4). Journey ships join it with milestone 25.
+            Row {
+                spacing: Theme.gap14 + Theme.gap4
+
+                Repeater {
+                    model: [{outlined: false, text: "rotation, in the air"},
+                            {outlined: true, text: "at the gate, nose towards its next destination"}]
+
+                    Row {
+                        id: legendItem
+
+                        required property var modelData
+
+                        spacing: Theme.gap4 + 2
+
+                        AirplaneGlyph {
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: Theme.fontSizeBody + 2
+                            colour: Theme.rotation
+                            outlined: legendItem.modelData.outlined
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: legendItem.modelData.text
+                            color: Theme.textSecondary
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSizeSmall
+                        }
+                    }
+                }
             }
 
             BoardSection {

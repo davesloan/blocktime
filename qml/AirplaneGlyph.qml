@@ -16,6 +16,12 @@ Item {
 
     property string kind: "ready"  // "ready" | "delivery" | "current" | "air"
     property real size: Theme.fleetGlyphSize
+    // The Flight Board's planes (D-340): their own colour, and outlined (no fill) while parked at a gate.
+    property color colour: glyph.kind === "delivery" ? Theme.glyphDelivery
+                         : glyph.kind === "current" ? Theme.glyphCurrent
+                         : glyph.kind === "air" ? Theme.glyphAir
+                         : Theme.glyphReady
+    property bool outlined: false
 
     implicitWidth: size
     implicitHeight: size
@@ -29,11 +35,9 @@ Item {
         preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            strokeWidth: -1
-            fillColor: glyph.kind === "delivery" ? Theme.glyphDelivery
-                     : glyph.kind === "current" ? Theme.glyphCurrent
-                     : glyph.kind === "air" ? Theme.glyphAir
-                     : Theme.glyphReady
+            strokeWidth: glyph.outlined ? Theme.glyphOutlineWidth : -1
+            strokeColor: glyph.outlined ? glyph.colour : "transparent"
+            fillColor: glyph.outlined ? "transparent" : glyph.colour
 
             PathSvg {
                 path: "M32 4c2 0 3 3 3 6v14l22 12v5l-22-6v13l7 5v4l-10-3-10 3v-4l7-5V35l-22 6v-5l22-12V10c0-3 1-6 3-6z"
