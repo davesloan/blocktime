@@ -4,7 +4,8 @@
 //
 // A journey's page (milestone 19c, D-314, mockup m19 v4 screen 2): its name, start and state; the tiles; the buttons
 // for what it can do now (Edit legs, Pause, Delete and Start, Continue Journey, Your flight or Resume); the ship choice
-// or the delete question in their place when open; then the legs on the left and the selected one on the right.
+// or the delete question in their place when open; a complete journey's rotation; then the legs on the left and the
+// selected one on the right.
 
 pragma ComponentBehavior: Bound
 
@@ -260,6 +261,14 @@ Item {
             color: Theme.bad
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSizeBody
+        }
+
+        // A complete journey is a rotation (milestone 21).
+        RotationSection {
+            visible: page.model.rotation.shown ?? false
+            Layout.fillWidth: true
+            Layout.preferredHeight: Theme.rotationSectionHeight
+            model: page.model
         }
 
         RowLayout {

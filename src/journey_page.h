@@ -23,6 +23,8 @@
 #include "loads.h"
 #include "rates.h"
 #include "pricing.h"
+#include "rotation_history.h"
+#include "rotation_store.h"
 #include "sqlite_db.h"
 
 namespace blocktime {
@@ -58,10 +60,16 @@ struct JourneyPageFacts {
     std::vector<LayoutShip> layoutShips;         // every ship of the layout in the fleet, by number
     std::string role;                            // the type's: "airliner", "executive", "freighter"
     int seatsInstalled = 0;
+    // A complete journey is a rotation (milestone 21, D-328): its ships, the ships that could join it now, and its
+    // settled background legs by day. nullopt rotation for a journey that isn't complete.
+    std::optional<RotationView> rotation;
+    std::vector<LayoutShip> canJoin;
+    std::vector<HistoryDay> history;
 };
 
 // nullopt if the journey doesn't exist. Reads only.
+// `onTimeMin` is rotations.yaml's: a background leg parked within it of its schedule is on time.
 std::optional<JourneyPageFacts> journeyPageFacts(db::Database& db, const Catalog& catalog, const Rates& rates,
-                                                 std::int64_t journeyId);
+                                                 std::int64_t journeyId, int onTimeMin = 15);
 
 }  // namespace blocktime

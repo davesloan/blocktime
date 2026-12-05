@@ -134,9 +134,10 @@ std::vector<LegMeasurement> AirlineSession::journeyMeasurements(std::int64_t jou
     return measureJourney(*db_, *journey, type ? type->groundMin : GroundMinutes{});
 }
 
-std::optional<JourneyPageFacts> AirlineSession::journeyPage(std::int64_t journeyId, const Rates& rates) {
+std::optional<JourneyPageFacts> AirlineSession::journeyPage(std::int64_t journeyId, const Rates& rates,
+                                                             int onTimeMin) {
     if (!db_) return std::nullopt;
-    return journeyPageFacts(*db_, catalog(), rates, journeyId);
+    return journeyPageFacts(*db_, catalog(), rates, journeyId, onTimeMin);
 }
 
 std::string AirlineSession::airlineName() const { return config_ ? config_->identity.name : std::string(); }

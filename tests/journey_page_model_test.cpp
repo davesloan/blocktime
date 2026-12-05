@@ -918,3 +918,185 @@ TEST(JourneyPageModel, RowsNameTheLegsTheyLightUp) {
     ASSERT_EQ(route.size(), 4);
     EXPECT_EQ(route[3].toMap()["leg"].toInt(), 3);
 }
+
+// --- Milestone 21: a rotation's section on a complete journey's page (D-328, D-338) ----------------------------------
+
+namespace {
+
+// A complete four-leg journey on the rotation West Coast Hops: Ship 1 flying it from KPHX, Ship 2 paused at KOAK,
+// Ship 3 parked at KSLC free to join.
+JourneyPageFacts rotationFacts() {
+    JourneyPageFacts f = handMadeFacts(handMadeJourney("West Coast Hops", kRockies, 4, JourneyState::Complete));
+    RotationView r;
+    r.journeyId = f.journey.id;
+    r.name = f.journey.name;
+    r.complete = true;
+    r.offersBellyCargo = true;
+    r.bellyCargo = true;
+    r.maxShips = 3;
+    r.ships = {RotationShip{1, "Ship 1", "KPHX", RotationShipState::Active},
+               RotationShip{2, "Ship 2", "KOAK", RotationShipState::Paused}};
+    f.rotation = r;
+    f.canJoin = {LayoutShip{3, "Ship 3", "KSLC", "", false, false}};
+    return f;
+}
+
+HistoryLeg historyLeg(const char* number, bool onTime, Cents net) {
+    HistoryLeg l;
+    l.flightNumber = number;
+    l.originIcao = "KSLC";
+    l.destinationIcao = "KPHX";
+    l.scheduledIn = "2026-12-04T16:00:00Z";
+    l.blockOut = "2026-12-04T14:20:00Z";
+    l.blockIn = onTime ? "2026-12-04T16:05:00Z" : "2026-12-04T16:40:00Z";
+    l.shipLabel = "Ship 1";
+    l.onTime = onTime;
+    l.netCents = net;
+    return l;
+}
+
+}  // namespace
+
+TEST(JourneyPageModel, RotationSection) {
+    std::vector<std::pair<std::int64_t, std::int64_t>> assigned;
+    std::vector<std::int64_t> resumed;
+    JourneyPageModel::Actions actions;
+    actions.assign = [&](std::int64_t journey, std::int64_t ship, std::string*) {
+        assigned.emplace_back(journey, ship);
+        return true;
+    };
+    actions.resumeShip = [&](std::int64_t ship, std::string*) {
+        resumed.push_back(ship);
+        return true;
+    };
+    actions.pauseShip = [](std::int64_t, std::string* error) {
+        *error = "Ship 1 is already paused.";
+        return false;
+    };
+    auto m = pageOf(rotationFacts(), actions);
+    QVariantMap r = m->rotation();
+    EXPECT_TRUE(r["shown"].toBool());
+    EXPECT_EQ(r["shipsText"].toString(), "2 of 3 ships");
+    EXPECT_TRUE(r["canAssign"].toBool());
+    EXPECT_EQ(r["assignText"].toString(), "Assign ship");
+    EXPECT_TRUE(r["offersBellyCargo"].toBool());
+    EXPECT_TRUE(r["bellyCargo"].toBool());
+    const QVariantList ships = r["ships"].toList();
+    ASSERT_EQ(ships.size(), 2);
+    const QVariantMap one = ships[0].toMap(), two = ships[1].toMap();
+    EXPECT_EQ(one["text"].toString(), QString::fromUtf8("Ship 1 · Flying · at KPHX"));
+    EXPECT_TRUE(one["canPause"].toBool());
+    EXPECT_FALSE(one["canResume"].toBool());
+    EXPECT_TRUE(one["canRemove"].toBool());
+    EXPECT_EQ(two["text"].toString(), QString::fromUtf8("Ship 2 · Paused · at KOAK"));
+    EXPECT_EQ(two["state"].toString(), "paused");
+    EXPECT_TRUE(two["canResume"].toBool());
+    EXPECT_FALSE(two["canPause"].toBool());
+
+    m->chooseRotationShip();
+    r = m->rotation();
+    EXPECT_TRUE(r["choosing"].toBool());
+    const QVariantList choices = r["choices"].toList();
+    ASSERT_EQ(choices.size(), 1);
+    EXPECT_EQ(choices[0].toMap()["text"].toString(), "Ship 3 at KSLC");
+    int changes = 0;
+    QObject::connect(m.get(), &JourneyPageModel::journeyChanged, [&] { ++changes; });
+    EXPECT_TRUE(m->assignShip(3));
+    EXPECT_EQ(assigned, (std::vector<std::pair<std::int64_t, std::int64_t>>{{7, 3}}));
+    EXPECT_FALSE(m->rotation()["choosing"].toBool());
+    EXPECT_TRUE(m->resumeShip(2));
+    EXPECT_EQ(resumed, (std::vector<std::int64_t>{2}));
+    EXPECT_EQ(changes, 2);
+    // A refusal shows on the page.
+    EXPECT_FALSE(m->pauseShip(1));
+    EXPECT_EQ(m->message(), "Ship 1 is already paused.");
+    EXPECT_EQ(changes, 2);
+}
+
+TEST(JourneyPageModel, RotationOnlyOnACompleteJourney) {
+    auto m = pageOf(handMadeFacts(handMadeJourney("Rockies", kRockies, 2, JourneyState::Paused, 2)));
+    EXPECT_FALSE(m->rotation()["shown"].toBool());
+}
+
+TEST(JourneyPageModel, RotationFull) {
+    JourneyPageFacts f = rotationFacts();
+    f.rotation->ships.push_back(RotationShip{3, "Ship 3", "KSLC", RotationShipState::Removing});
+    f.canJoin.clear();
+    auto m = pageOf(f);
+    const QVariantMap r = m->rotation();
+    EXPECT_EQ(r["shipsText"].toString(), "3 of 3 ships");
+    EXPECT_FALSE(r["canAssign"].toBool());
+    const QVariantMap leaving = r["ships"].toList()[2].toMap();
+    EXPECT_EQ(leaving["text"].toString(), QString::fromUtf8("Ship 3 · Leaving after this leg · at KSLC"));
+    EXPECT_FALSE(leaving["canPause"].toBool());
+    EXPECT_FALSE(leaving["canRemove"].toBool());
+}
+
+TEST(JourneyPageModel, RotationBellyCargo) {
+    std::vector<bool> set;
+    JourneyPageModel::Actions actions;
+    actions.bellyCargo = [&](std::int64_t journey, bool on, std::string*) {
+        EXPECT_EQ(journey, 7);
+        set.push_back(on);
+        return true;
+    };
+    auto m = pageOf(rotationFacts(), actions);
+    EXPECT_TRUE(m->setBellyCargo(false));
+    EXPECT_EQ(set, (std::vector<bool>{false}));
+}
+
+TEST(JourneyPageModel, RotationDays) {
+    JourneyPageFacts f = rotationFacts();
+    HistoryDay day;
+    day.date = "2026-12-04";
+    for (int i = 0; i < 7; ++i) day.legs.push_back(historyLeg("1301", i != 3, 42'000));
+    day.onTime = 6;
+    day.netCents = 294'000;
+    HistoryDay loss;
+    loss.date = "2026-12-03";
+    loss.legs = {historyLeg("1302", true, -50'000)};
+    loss.onTime = 1;
+    loss.netCents = -50'000;
+    f.history = {day, loss};
+    auto m = pageOf(f);
+    const QVariantList days = m->rotation()["days"].toList();
+    ASSERT_EQ(days.size(), 2);
+    const QVariantMap d = days[0].toMap();
+    EXPECT_EQ(d["text"].toString(), "Fri 4 Dec");
+    EXPECT_EQ(d["sub"].toString(), QString::fromUtf8("7 legs · 6 on time"));
+    EXPECT_EQ(d["money"].toString(), "+$2,940");
+    EXPECT_FALSE(d["negative"].toBool());
+    const QVariantList legs = d["legs"].toList();
+    ASSERT_EQ(legs.size(), 7);
+    EXPECT_EQ(legs[0].toMap()["text"].toString(), QString::fromUtf8("XLY 1301 KSLC–KPHX"));
+    EXPECT_FALSE(legs[0].toMap()["late"].toBool());
+    EXPECT_TRUE(legs[3].toMap()["late"].toBool());
+    EXPECT_EQ(legs[0].toMap()["money"].toString(), "+$420");
+    const QVariantMap l = days[1].toMap();
+    EXPECT_EQ(l["sub"].toString(), QString::fromUtf8("1 leg · 1 on time"));
+    EXPECT_EQ(l["money"].toString(), QString::fromUtf8("−$500"));
+    EXPECT_TRUE(l["negative"].toBool());
+}
+
+TEST(JourneyPageModel, DeleteRefusedWithRotation) {
+    auto withShips = pageOf(rotationFacts());
+    EXPECT_FALSE(withShips->canDelete());
+    JourneyPageFacts f = rotationFacts();
+    f.rotation->ships.clear();
+    {
+        auto none = pageOf(f);
+        EXPECT_TRUE(none->canDelete());
+    }
+    HistoryDay day;
+    day.date = "2026-12-04";
+    day.legs = {historyLeg("1301", true, 42'000)};
+    f.history = {day};
+    auto flown = pageOf(f);
+    EXPECT_FALSE(flown->canDelete());
+}
+
+TEST(JourneyPageModel, RotationProblemShows) {
+    auto m = pageOf(rotationFacts());
+    m->setRotationProblem(QStringLiteral("can't read rotations.yaml. Rotations don't fly without it."));
+    EXPECT_EQ(m->rotation()["problem"].toString(), "can't read rotations.yaml. Rotations don't fly without it.");
+}

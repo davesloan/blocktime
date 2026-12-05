@@ -1151,6 +1151,26 @@ TEST(FleetModel, JourneyCard) {
     EXPECT_EQ(role(m, 1, "leg").toString(), "XLY 1205 \u00b7 RCTP \u2192 RJTT");
 }
 
+// A ship on a rotation (D-328, D-338): the rotation border; flying, no main action and the rotation's name; paused,
+// it can be flown again.
+TEST(FleetModel, RotationCard) {
+    FleetState s = sampleFleetState();
+    s.rotationByAirplane[2] = RotationCardState{QStringLiteral("West Coast Hops - Reverse"), false};
+    {
+        FleetModel m(s);
+        EXPECT_EQ(role(m, 1, "group").toString(), "rotation");
+        EXPECT_EQ(role(m, 1, "leg").toString(), "Flying West Coast Hops - Reverse");
+        EXPECT_EQ(role(m, 1, "button").toString(), "On Rotation");
+        EXPECT_FALSE(role(m, 1, "buttonEnabled").toBool());
+    }
+    s.rotationByAirplane[2].paused = true;
+    FleetModel m(s);
+    EXPECT_EQ(role(m, 1, "group").toString(), "rotation");
+    EXPECT_EQ(role(m, 1, "leg").toString(), "Paused on West Coast Hops - Reverse");
+    EXPECT_EQ(role(m, 1, "button").toString(), "Fly");
+    EXPECT_TRUE(role(m, 1, "buttonEnabled").toBool());
+}
+
 // A ship whose layout has no SimBrief profile can't be flown: the card says so instead of a Fly that does nothing.
 TEST(FleetModel, ShipWithoutProfileCantFly) {
     FleetState s = sampleFleetState();

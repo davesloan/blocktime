@@ -46,6 +46,10 @@ QVariant FleetModel::data(const QModelIndex& index, int role) const {
     const bool anyPlanned = state_.plannedAirplaneId != 0;
     const auto journey = state_.journeyByAirplane.find(a.airplaneId);
     const bool onJourney = journey != state_.journeyByAirplane.end();
+    const auto rotation = state_.rotationByAirplane.find(a.airplaneId);
+    const bool onRotation = rotation != state_.rotationByAirplane.end();
+    // Flying its rotation in the background: nothing to press until its live view comes (milestone 22).
+    const bool flyingRotation = onRotation && !rotation->second.paused;
     switch (role) {
     case Ship: return QString::fromStdString(blocktime::shipLabel(a.airplaneId));
     case AirplaneId: return static_cast<int>(a.airplaneId);
@@ -53,15 +57,21 @@ QVariant FleetModel::data(const QModelIndex& index, int role) const {
     case Place:
         return QString::fromStdString(std::format("At {} · {} lb", a.locationIcao,
                                                   blocktime::formatNumber(a.fuelOnBoardLb)));
-    case Leg: return mine ? state_.plannedLeg : onJourney ? journey->second : QString();
+    case Leg:
+        if (mine) return state_.plannedLeg;
+        if (onJourney) return journey->second;
+        if (onRotation) return (rotation->second.paused ? QStringLiteral("Paused on ") : QStringLiteral("Flying ")) +
+                               rotation->second.name;
+        return QString();
     case Glyph: return mine ? QStringLiteral("current") : a.awaitingDelivery ? QStringLiteral("delivery") : QStringLiteral("ready");
     case Button:
         if (mine) return QStringLiteral("Continue Flight");
         if (onJourney) return QStringLiteral("Continue Journey");
+        if (flyingRotation) return QStringLiteral("On Rotation");
         if (!a.hasProfile) return QStringLiteral("Needs SimBrief profile");  // New screenshot on its aircraft screen
         return a.awaitingDelivery ? QStringLiteral("Fly Delivery") : QStringLiteral("Fly");
-    case ButtonEnabled: return mine || (!anyPlanned && a.hasProfile);
-    case Group: return onJourney ? QStringLiteral("journey") : QString();
+    case ButtonEnabled: return mine || (!anyPlanned && a.hasProfile && !flyingRotation);
+    case Group: return onJourney ? QStringLiteral("journey") : onRotation ? QStringLiteral("rotation") : QString();
     default: return {};
     }
 }

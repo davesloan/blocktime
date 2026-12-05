@@ -82,6 +82,10 @@ QtObject {
     readonly property int ledgerDateWidth: 110
     readonly property int ledgerChevronWidth: 18      // a rotation's day: ▸ closed, ▾ open (D-337)
     readonly property int ledgerLegIndent: 24         // its legs, under the group's text
+    readonly property int rotationSectionHeight: 290  // a rotation's section on its journey's page (milestone 21)
+    readonly property int rotationShipsWidth: 640     // its ships and actions; the days fill the rest
+    readonly property int rotationDayRowHeight: 30
+    readonly property int rotationLegRowHeight: 24
     readonly property int cashTileWidth: 360
     readonly property int sideColumnWidth: 340 // Live's Flight progress, the Flights list, the summary's money (D-139)
     readonly property int liveFeedWidth: 300   // Live's event log; the planned flight's side column

@@ -53,6 +53,7 @@ class JourneyPageModel : public QObject {
     Q_PROPERTY(QString deleteQuestion READ deleteQuestion NOTIFY changed)
     Q_PROPERTY(QString deleteText READ deleteText NOTIFY changed)
     Q_PROPERTY(QString message READ message NOTIFY changed)
+    Q_PROPERTY(QVariantMap rotation READ rotation NOTIFY changed)
 
 public:
     using Load = std::function<std::optional<blocktime::JourneyPageFacts>(std::int64_t journeyId)>;
@@ -63,6 +64,10 @@ public:
         // The flight planned now ("XLY 77 KSAN–KBFI"), "" when none: a click on a ship refuses before it writes,
         // since the form can't open while another flight is planned. Unset: none.
         std::function<std::string()> plannedFlight;
+        // A complete journey's rotation (milestone 21, D-328): ships join, pause, resume and leave; belly cargo on/off.
+        std::function<bool(std::int64_t journeyId, std::int64_t airplaneId, std::string* error)> assign;
+        std::function<bool(std::int64_t airplaneId, std::string* error)> pauseShip, resumeShip, removeShip;
+        std::function<bool(std::int64_t journeyId, bool on, std::string* error)> bellyCargo;
     };
 
     // `airlineIcao` goes in front of flight numbers ("XLY 1205").
@@ -89,6 +94,18 @@ public:
     // nothing (flying, its own ship), then asks for the dispatch form for that leg. Refused, with `message`, when the
     // ship isn't clickable there or the store refuses.
     Q_INVOKABLE bool flyLeg(int legIndex, qint64 airplaneId);
+
+    // The rotation (milestone 21): Assign ship opens a choice of the ships that can join; each action writes through
+    // Actions and emits journeyChanged (the app refreshes and asks the rotation worker to run now). Refused: message.
+    Q_INVOKABLE void chooseRotationShip();
+    Q_INVOKABLE void cancelRotationChoice();
+    Q_INVOKABLE bool assignShip(qint64 airplaneId);
+    Q_INVOKABLE bool pauseShip(qint64 airplaneId);
+    Q_INVOKABLE bool resumeShip(qint64 airplaneId);
+    Q_INVOKABLE bool removeShip(qint64 airplaneId);
+    Q_INVOKABLE bool setBellyCargo(bool on);
+    // The rotation worker's problem ("" when none), shown in the rotation's section.
+    void setRotationProblem(const QString& problem);
 
     qint64 journeyId() const;
     QString name() const;
@@ -133,6 +150,12 @@ public:
     QString deleteQuestion() const;
     QString deleteText() const;
     QString message() const { return message_; }
+    // {shown, problem, canAssign, assignText, choosing, choices: [{airplaneId, text}], offersBellyCargo, bellyCargo,
+    //  shipsText ("2 of 3 ships"), ships: [{airplaneId, text, state ("active"|"paused"|"removing"), canPause,
+    //  canResume, canRemove}], days: [{text ("Fri 4 Dec"), sub ("7 legs · 6 on time"), money ("+$2,940"), negative,
+    //  legs: [{text ("XLY 1301 KSLC–KPHX"), sub ("Ship 3 · 6:20 AM–8:05 AM · 25 min late"), money, negative,
+    //  late}]}]}; shown false for a journey that isn't complete.
+    QVariantMap rotation() const;
 
 signals:
     void changed();
@@ -154,6 +177,8 @@ private:
     QVariantList rows_;
     int selectedRow_ = 0;
     bool unfolded_ = false;
-    bool choosing_ = false, confirmingDelete_ = false;
+    bool choosing_ = false, confirmingDelete_ = false, choosingRotation_ = false;
+    QString rotationProblem_;
+    bool rotationAction(const std::function<bool(std::string*)>& act);
     QString message_;
 };

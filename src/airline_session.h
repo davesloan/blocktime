@@ -62,7 +62,7 @@ public:
     // A journey's flown legs' measurements, gaps filled with its type's fallbacks (D-307); empty if it isn't found.
     std::vector<LegMeasurement> journeyMeasurements(std::int64_t journeyId);
     // A journey's page facts (D-314), with the catalog and the given rates; nullopt if it isn't found.
-    std::optional<JourneyPageFacts> journeyPage(std::int64_t journeyId, const Rates& rates);
+    std::optional<JourneyPageFacts> journeyPage(std::int64_t journeyId, const Rates& rates, int onTimeMin = 15);
     std::string airlineName() const;  // "" without a valid airline.yaml
     std::string airlineIcao() const;  // "" without a valid airline.yaml
     std::string airlineCallsign() const;  // "" without a valid airline.yaml

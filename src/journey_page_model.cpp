@@ -16,6 +16,7 @@
 #include "geo.h"
 #include "header_text.h"
 #include "journey_list_model.h"
+#include "local_time.h"
 #include "money.h"
 #include "ship_name.h"
 #include "track_bands.h"
@@ -67,7 +68,7 @@ bool JourneyPageModel::open(qint64 journeyId) {
     if (!facts) return false;
     facts_ = std::move(facts);
     unfolded_ = false;
-    choosing_ = confirmingDelete_ = false;  // the last journey's open question isn't this one's
+    choosing_ = confirmingDelete_ = choosingRotation_ = false;  // the last journey's open question isn't this one's
     message_.clear();
     build();
     const auto& j = facts_->journey;
@@ -90,7 +91,7 @@ void JourneyPageModel::reload() {
         return;
     }
     facts_ = std::move(facts);
-    choosing_ = confirmingDelete_ = false;
+    choosing_ = confirmingDelete_ = choosingRotation_ = false;
     build();
     selectedRow_ = 0;
     if (!whole && leg && *leg < facts_->journey.legs.size()) selectedRow_ = std::max(0, rowOfLeg(*leg));
@@ -581,7 +582,11 @@ bool nextLegPlanned(const blocktime::JourneyView& j) { return j.nextLeg && j.leg
 
 bool JourneyPageModel::canEdit() const { return facts_ && facts_->journey.state != JourneyState::Complete; }
 
-bool JourneyPageModel::canDelete() const { return facts_ && !nextLegPlanned(facts_->journey); }
+// A rotation's ships must leave first, and its background legs' history needs the journey (deleteJourney refuses).
+bool JourneyPageModel::canDelete() const {
+    return facts_ && !nextLegPlanned(facts_->journey) && facts_->history.empty() &&
+           !(facts_->rotation && !facts_->rotation->ships.empty());
+}
 
 bool JourneyPageModel::canPause() const {
     return facts_ && facts_->journey.state == JourneyState::Flying && !nextLegPlanned(facts_->journey);
@@ -789,4 +794,166 @@ bool JourneyPageModel::confirmDelete() {
     emit journeyChanged();
     emit deleted();
     return true;
+}
+
+// --- The rotation (milestone 21, D-328, D-338) -----------------------------------------------------------------------
+
+namespace {
+
+// "+$2,940", "−$500", "$0".
+QString signedMoneyFull(blocktime::Cents cents) {
+    QString s = text(blocktime::formatMoneyFull(cents));
+    if (cents > 0) return QStringLiteral("+") + s;
+    if (s.startsWith('-')) s[0] = QChar(0x2212);
+    return s;
+}
+
+// "2026-12-04" → "Fri 4 Dec".
+QString dayText(const std::string& isoDate) {
+    const auto d = blocktime::parseDate(isoDate);
+    if (!d) return text(isoDate);
+    static const char* const kDays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+    static const char* const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+    const std::chrono::weekday w{std::chrono::sys_days{*d}};
+    return QStringLiteral("%1 %2 %3")
+        .arg(QLatin1String(kDays[w.c_encoding()]))
+        .arg(static_cast<unsigned>(d->day()))
+        .arg(QLatin1String(kMonths[static_cast<unsigned>(d->month()) - 1]));
+}
+
+QString plural(std::size_t n, const char* one, const char* many) {
+    return QStringLiteral("%1 %2").arg(n).arg(QLatin1String(n == 1 ? one : many));
+}
+
+}  // namespace
+
+QVariantMap JourneyPageModel::rotation() const {
+    if (!facts_ || !facts_->rotation) return {{QStringLiteral("shown"), false}};
+    const blocktime::RotationView& r = *facts_->rotation;
+    QVariantList ships;
+    for (const blocktime::RotationShip& s : r.ships) {
+        using S = blocktime::RotationShipState;
+        const QString state = s.state == S::Active ? QStringLiteral("active")
+                              : s.state == S::Paused ? QStringLiteral("paused")
+                                                     : QStringLiteral("removing");
+        const QString doing = s.state == S::Active ? QStringLiteral("Flying")
+                              : s.state == S::Paused ? QStringLiteral("Paused")
+                                                     : QStringLiteral("Leaving after this leg");
+        ships << QVariantMap{{QStringLiteral("airplaneId"), static_cast<qint64>(s.airplaneId)},
+                             {QStringLiteral("text"),
+                              QStringLiteral("%1 \u00b7 %2 \u00b7 at %3").arg(text(s.label), doing, text(s.airportIcao))},
+                             {QStringLiteral("state"), state},
+                             {QStringLiteral("canPause"), s.state == S::Active},
+                             {QStringLiteral("canResume"), s.state == S::Paused},
+                             {QStringLiteral("canRemove"), s.state != S::Removing}};
+    }
+    QVariantList choices;
+    for (const blocktime::LayoutShip& s : facts_->canJoin) {
+        choices << QVariantMap{{QStringLiteral("airplaneId"), static_cast<qint64>(s.airplaneId)},
+                               {QStringLiteral("text"), QStringLiteral("%1 at %2").arg(text(s.label), text(s.airportIcao))}};
+    }
+    QVariantList days;
+    constexpr std::size_t kDaysShown = 14;  // two weeks: months of legs would make the page heavy (Money keeps all)
+    for (std::size_t i = 0; i < std::min(facts_->history.size(), kDaysShown); ++i) {
+        const blocktime::HistoryDay& d = facts_->history[i];
+        QVariantList legs;
+        for (const blocktime::HistoryLeg& l : d.legs) {
+            QString sub = QStringLiteral("%1 \u00b7 %2\u2013%3")
+                              .arg(text(l.shipLabel), text(blocktime::localClock(l.blockOut)),
+                                   text(blocktime::localClock(l.blockIn)));
+            const auto scheduled = blocktime::parseInstant(l.scheduledIn), parked = blocktime::parseInstant(l.blockIn);
+            if (!l.onTime && scheduled && parked) {
+                sub += QStringLiteral(" \u00b7 %1 min late")
+                           .arg(std::chrono::duration_cast<std::chrono::minutes>(*parked - *scheduled).count());
+            }
+            legs << QVariantMap{{QStringLiteral("text"), QStringLiteral("%1 %2 %3\u2013%4")
+                                                              .arg(airlineIcao_, text(l.flightNumber),
+                                                                   text(l.originIcao), text(l.destinationIcao))},
+                                {QStringLiteral("sub"), sub},
+                                {QStringLiteral("money"), signedMoneyFull(l.netCents)},
+                                {QStringLiteral("negative"), l.netCents < 0},
+                                {QStringLiteral("late"), !l.onTime}};
+        }
+        days << QVariantMap{{QStringLiteral("text"), dayText(d.date)},
+                            {QStringLiteral("sub"), QStringLiteral("%1 \u00b7 %2 on time")
+                                                        .arg(plural(d.legs.size(), "leg", "legs"))
+                                                        .arg(d.onTime)},
+                            {QStringLiteral("money"), signedMoneyFull(d.netCents)},
+                            {QStringLiteral("negative"), d.netCents < 0},
+                            {QStringLiteral("legs"), legs}};
+    }
+    const int count = static_cast<int>(r.ships.size());
+    return {{QStringLiteral("shown"), true},
+            {QStringLiteral("problem"), rotationProblem_},
+            {QStringLiteral("canAssign"), count < r.maxShips},
+            {QStringLiteral("assignText"), QStringLiteral("Assign ship")},
+            {QStringLiteral("choosing"), choosingRotation_},
+            {QStringLiteral("choices"), choices},
+            {QStringLiteral("noChoiceText"),
+             choices.isEmpty() ? QStringLiteral("No free %1 is parked where one of its legs starts.")
+                                     .arg(text(facts_->journey.layoutName))
+                               : QString()},
+            {QStringLiteral("offersBellyCargo"), r.offersBellyCargo},
+            {QStringLiteral("bellyCargo"), r.bellyCargo},
+            {QStringLiteral("shipsText"), QStringLiteral("%1 of %2 ships").arg(count).arg(r.maxShips)},
+            {QStringLiteral("ships"), ships},
+            {QStringLiteral("days"), days}};
+}
+
+void JourneyPageModel::setRotationProblem(const QString& problem) {
+    if (problem == rotationProblem_) return;
+    rotationProblem_ = problem;
+    emit changed();
+}
+
+void JourneyPageModel::chooseRotationShip() {
+    message_.clear();
+    choosing_ = confirmingDelete_ = false;
+    choosingRotation_ = true;
+    emit changed();
+}
+
+void JourneyPageModel::cancelRotationChoice() {
+    choosingRotation_ = false;
+    emit changed();
+}
+
+bool JourneyPageModel::rotationAction(const std::function<bool(std::string*)>& act) {
+    if (!facts_) return false;
+    message_.clear();
+    std::string error;
+    if (!act(&error)) {
+        message_ = text(error);
+        emit changed();
+        return false;
+    }
+    choosingRotation_ = false;
+    reload();
+    emit journeyChanged();
+    return true;
+}
+
+bool JourneyPageModel::assignShip(qint64 airplaneId) {
+    return rotationAction([&](std::string* e) {
+        return actions_.assign && actions_.assign(facts_->journey.id, airplaneId, e);
+    });
+}
+
+bool JourneyPageModel::pauseShip(qint64 airplaneId) {
+    return rotationAction([&](std::string* e) { return actions_.pauseShip && actions_.pauseShip(airplaneId, e); });
+}
+
+bool JourneyPageModel::resumeShip(qint64 airplaneId) {
+    return rotationAction([&](std::string* e) { return actions_.resumeShip && actions_.resumeShip(airplaneId, e); });
+}
+
+bool JourneyPageModel::removeShip(qint64 airplaneId) {
+    return rotationAction([&](std::string* e) { return actions_.removeShip && actions_.removeShip(airplaneId, e); });
+}
+
+bool JourneyPageModel::setBellyCargo(bool on) {
+    return rotationAction([&](std::string* e) {
+        return actions_.bellyCargo && actions_.bellyCargo(facts_->journey.id, on, e);
+    });
 }

@@ -48,7 +48,7 @@ bool chainFlownBefore(const JourneyView& j, std::size_t i, std::size_t start) {
 }  // namespace
 
 std::optional<JourneyPageFacts> journeyPageFacts(db::Database& db, const Catalog& catalog, const Rates& rates,
-                                                 std::int64_t journeyId) {
+                                                 std::int64_t journeyId, int onTimeMin) {
     auto journey = loadJourney(db, journeyId);
     if (!journey) return std::nullopt;
     JourneyPageFacts f;
@@ -135,6 +135,17 @@ std::optional<JourneyPageFacts> journeyPageFacts(db::Database& db, const Catalog
                                     [&](const LayoutShip& x) { return x.airplaneId == id; });
         if (s != f.layoutShips.end()) f.canFly.push_back(*s);
     }
+
+    // The rotation.
+    if (j.state == JourneyState::Complete) {
+        f.rotation = loadRotation(db, journeyId);
+        for (const std::int64_t id : shipsThatCanJoin(db, journeyId)) {
+            const auto s = std::find_if(f.layoutShips.begin(), f.layoutShips.end(),
+                                        [&](const LayoutShip& x) { return x.airplaneId == id; });
+            if (s != f.layoutShips.end()) f.canJoin.push_back(*s);
+        }
+    }
+    f.history = rotationHistory(db, journeyId, onTimeMin);
     return f;
 }
 

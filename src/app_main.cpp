@@ -82,6 +82,7 @@
 #include "replay_session.h"
 #include "demo_rotation.h"
 #include "rotation_config.h"
+#include "rotation_store.h"
 #include "rotation_worker.h"
 #include "single_instance.h"
 
@@ -632,6 +633,18 @@ int main(int argc, char* argv[]) {
             }
             s.journeyByAirplane[*j.airplaneId] = text;
         }
+        if (airline.database()) {  // ships on a rotation (milestone 21)
+            for (const blocktime::AirplaneView& a : s.airplanes) {
+                const auto journey = blocktime::rotationOfAirplane(*airline.database(), a.airplaneId);
+                const auto rotation = journey ? blocktime::loadRotation(*airline.database(), *journey) : std::nullopt;
+                if (!rotation) continue;
+                for (const blocktime::RotationShip& ship : rotation->ships) {
+                    if (ship.airplaneId != a.airplaneId) continue;
+                    s.rotationByAirplane[a.airplaneId] = {QString::fromStdString(rotation->name),
+                                                          ship.state == blocktime::RotationShipState::Paused};
+                }
+            }
+        }
         return s;
     };
     FleetModel fleet(fleetState());
@@ -703,8 +716,14 @@ int main(int argc, char* argv[]) {
     // A journey's page (D-314): read through the session, its actions through the journey store. An action that wrote
     // refreshes Journeys and Fleet, as a save does.
     const std::string airlineCode = airlineIcao.toStdString();
+    const int onTimeMin = blocktime::readRotationConfig(blocktime::defaultRotationConfigFile(), nullptr)
+                              .value_or(blocktime::RotationConfig{})
+                              .onTimeMin;
+    const auto nowInstant = [] {
+        return blocktime::formatInstant(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+    };
     JourneyPageModel journeyPage(
-        [&airline, &liveRates](std::int64_t id) { return airline.journeyPage(id, liveRates); },
+        [&airline, &liveRates, onTimeMin](std::int64_t id) { return airline.journeyPage(id, liveRates, onTimeMin); },
         JourneyPageModel::Actions{
             [&planningDb](std::int64_t journey, std::int64_t ship, std::string* error) {
                 return blocktime::startJourney(planningDb, journey, ship, error);
@@ -722,11 +741,30 @@ int main(int argc, char* argv[]) {
                 const auto p = blocktime::currentPlannedFlight(planningDb);
                 if (!p) return {};
                 return std::format("{} {} {}–{}", airlineCode, p->flightNumber, p->origin, p->destination);
+            },
+            // The rotation (milestone 21): written here, flown by the worker, which is asked to run at once.
+            [&planningDb, nowInstant](std::int64_t journey, std::int64_t ship, std::string* error) {
+                return blocktime::assignShip(planningDb, journey, ship, nowInstant(), error);
+            },
+            [&planningDb](std::int64_t ship, std::string* error) {
+                return blocktime::pauseShip(planningDb, ship, error);
+            },
+            [&planningDb, nowInstant](std::int64_t ship, std::string* error) {
+                return blocktime::resumeShip(planningDb, ship, nowInstant(), error);
+            },
+            [&planningDb](std::int64_t ship, std::string* error) {
+                return blocktime::removeShip(planningDb, ship, error);
+            },
+            [&planningDb](std::int64_t journey, bool on, std::string* error) {
+                return blocktime::setBellyCargo(planningDb, journey, on, error);
             }},
         airlineIcao);
+    RotationWorker* rotations = nullptr;  // made below, once the screens' models exist
     QObject::connect(&journeyPage, &JourneyPageModel::journeyChanged, [&] {
         resetJourneys(journeys);
         fleet.reset(fleetState());
+        // A ship assigned or resumed flies from now: the worker makes its day without waiting for its minute.
+        if (rotations) QMetaObject::invokeMethod(rotations, "advance", Qt::QueuedConnection);
     });
     // A leg settled, planned or cancelled changes the page too.
     QObject::connect(&plannedFlight, &YourFlightModel::settled, &journeyPage, &JourneyPageModel::reload);
@@ -797,7 +835,7 @@ int main(int argc, char* argv[]) {
             thread.wait();
         }
     } const stopRotations{rotationThread};
-    auto* rotations = new RotationWorker(
+    rotations = new RotationWorker(
         blocktime::defaultAirlinePaths().database, logDir, blocktime::defaultRatesFile(),
         blocktime::defaultRotationConfigFile(), airline.catalog(),
         [] { return std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()); }, demo);
@@ -811,6 +849,7 @@ int main(int argc, char* argv[]) {
         resetJourneys(journeys);
         journeyPage.reload();
     });
+    QObject::connect(rotations, &RotationWorker::problem, &journeyPage, &JourneyPageModel::setRotationProblem);
     if (airline.database()) rotationThread.start();
     // SayIntentions at the gate (D-188): the planned flight's origin until block out, so the clearance shows before
     // pushback. The watcher itself waits for the sim and stops at block out.

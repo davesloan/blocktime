@@ -4,7 +4,7 @@
 //
 // The Fleet screen (D-241, docs/fleet.md): the airline as a character sheet (slots open, the next slot, hours, cash)
 // and a card per airplane in the fleet, in lease order, with its main button. A ship flying a journey has the
-// "journey" group and Continue Journey (D-307); rotations come with their milestone.
+// "journey" group and Continue Journey (D-307); a ship on a rotation the "rotation" group (milestone 21, D-328).
 
 #pragma once
 
@@ -21,6 +21,12 @@
 #include "logbook.h"
 #include "money.h"
 
+// A ship on a rotation: the rotation's name, and whether it's paused (then Dave may fly it, D-328).
+struct RotationCardState {
+    QString name;
+    bool paused = false;
+};
+
 // Everything the Fleet screen shows, from the airline session and the planned flight.
 struct FleetState {
     std::vector<blocktime::AirplaneView> airplanes;  // returned ones are left out of the cards
@@ -33,6 +39,7 @@ struct FleetState {
     QString plannedLeg;           // "XLY 12 · KSAN → KLAX"
     // Ships flying a journey (D-307): "Around the World · next RCTP → RJTT".
     std::map<std::int64_t, QString> journeyByAirplane;
+    std::map<std::int64_t, RotationCardState> rotationByAirplane;  // milestone 21
 };
 
 class FleetModel : public QAbstractListModel {
