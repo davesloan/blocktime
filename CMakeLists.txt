@@ -102,6 +102,7 @@ add_library(blocktime-core STATIC
   src/rotation_facts.cpp
   src/rotation_dispatch.cpp
   src/rotation_roll.cpp
+  src/rotation_timeline.cpp
   src/gsx_timeline.cpp
   src/gsx_watcher.cpp
   src/layouts.cpp
@@ -247,6 +248,7 @@ if(BLOCKTIME_BUILD_TESTS)
     tests/rotation_config_test.cpp
     tests/rotation_facts_test.cpp
     tests/rotation_dispatch_test.cpp
+    tests/rotation_timeline_test.cpp
     tests/leasing_test.cpp
     tests/logbook_test.cpp
     tests/ship_name_test.cpp
