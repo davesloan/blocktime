@@ -5786,8 +5786,8 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 
 ## D-339 — Claude's calls while building milestone 21
 - Date: 2026-12-04
-- Status: Proposed
-- Decided by: Claude
+- Status: Accepted (Dave, 2026-12-05)
+- Decided by: Claude, accepted by Dave
 - Area: app, money
 - Decision:
   - **Admin fees tuned at 85% loads,** not the plan's 95%: narrowbody 3435/h + 10.67/nm, share 0.9315 at 500 h;
