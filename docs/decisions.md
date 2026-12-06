@@ -5871,3 +5871,21 @@ Append-only. Never delete or rewrite an entry; if a decision changes, add a new 
 - Why: each fills a gap the plan or mockup left, or fixes what the review found, at the least cost.
 - Alternatives considered: the recording for plane positions (23's); MapView with its wheel zoom (fights the page's
   scroll); RecorderBridge's `flightOpen` for the recording check (would differ from the worker's own check).
+
+## D-342 — The gate check in the journey builder is milestone 26
+- Date: 2026-12-05
+- Status: Accepted
+- Decided by: Dave
+- Area: app
+- Decision: New Journey and Edit legs warn about an airport where a 777 (777-300ER, 777-200ER, 777F) can't park,
+  checked from the sim's parking data; Save stays allowed. A spot fits only when it is at least the wingspan across
+  (heavy gates included); passenger 777s may use gates or large GA ramps, the 777F cargo ramps only; no check for the
+  737s; unflown legs of a saved journey are checked, flown legs never. Dave asked for past lookups to be kept for
+  when the sim isn't connected; Claude's proposal (stored spots per airport in the database) waits for the plan.
+  The spike's Size Test screen stays as a permanent screen named Gate Check, listing the spots that fit by their sim
+  names, so the same spot can be set in SayIntentions. Planned as milestone 26, after 25, starting from the
+  Size Test spike on the branch `size-test` (`aea0ff1`), which stays unmerged. Details and the open questions are in
+  `docs/roadmap.md` item 12.
+- Why: the spike showed the sim answers facility requests at its main menu, so the check works while planning.
+- Considered: building it now (Dave doesn't need it yet); merging the spike as it is (its slot and lack of a timeout
+  are throwaway code).

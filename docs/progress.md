@@ -22,6 +22,26 @@ Newest entries at the top. Add an entry at the end of every working session.
 
 ---
 
+## 2026-12-05 — Size Test spike: the sim lists parking at its main menu (branch `size-test`, D-342)
+
+**Done:**
+- On the branch `size-test` (`aea0ff1`, pushed, not merged): a Size Test screen in the sidebar. Type an ICAO, and
+  BlockTime asks the sim for the airport's parking and lists the gates big enough for a 777-300ER and the cargo ramps
+  big enough for a 777F, or "Cannot Land Here" for each. No tests or review: a throwaway.
+- On `main`: milestone 26 (the gate check in New Journey and Edit legs) written up in `docs/roadmap.md` item 12;
+  D-342; the main-menu finding in `docs/notes/msfs-observed-behaviour.md`.
+
+**Working / verified:**
+- Dave ran it at MSFS's main menu and it worked.
+
+**Unverified or broken:**
+- An ICAO the sim doesn't know may leave the spike waiting forever (no timeout).
+
+**Next step:**
+- Unchanged: milestone 23, the live view. Milestone 26 waits until Dave wants it.
+
+---
+
 ## 2026-12-05 — Milestone 22 built: the Flight Board (0.32.0, D-340, D-341)
 
 **Done:**

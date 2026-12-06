@@ -342,6 +342,42 @@ its own plan in `docs/plans/` first.
      only; the demo's 1,250–3,000 nm legs lose $1k–$34k each).
    - **25 — Taking over:** Fly this leg, Claim, Reset, At Gate Turnaround and Done for now with a rotation ship.
 
+12. **Milestone 26 — the gate check in the journey builder** (D-342; after 25). Asked for by Dave on 2026-12-05,
+   after the Size Test spike on the branch `size-test` (commit `aea0ff1`, pushed, not merged) showed that the sim
+   answers an airport's parking data while it sits at its main menu. When the layout is a 777 (777-300ER, 777-200ER
+   or 777F), New Journey and Edit legs ask the sim for each airport typed (the start and every leg's destination) and
+   warn about one with no spot big enough, in the form's checks ("A 777F cannot park at KXXX: no cargo ramp 64.8 m
+   across"). Save is still allowed (Dave, 2026-12-05). Not connected: the last answer read for that airport is used
+   (see the cache below); with none, no check.
+   - **What the spike proved:** `SimConnection::requestSizeTest` sends the same facility definition as the planned
+     flight's airports (`DEF_RUNWAYS`: the reference point, runways and `TAXI_PARKING` with TYPE and RADIUS) under
+     its own request ids, and the answer goes to its own callback, so it never reaches the log, the tracker or the
+     gate picker. The app hands the ICAO to the recorder thread through a mutex slot (`SizeTestSlot`); the loop sends
+     it once connected. `RecorderBridge::applySizeTest` classifies the spots. Start from that commit.
+   - **The rule (Dave, 2026-12-05):** a spot fits when it is at least the wingspan across (2 × RADIUS); a heavy gate
+     smaller than that doesn't count (the spike counted it). Passenger 777s may use a gate (TYPE 8–10) or a large GA
+     ramp (4), never a cargo ramp; the 777F needs a cargo ramp (5). 777s only: the 737s get no check. The wingspan is
+     already in each `data/aircraft/*.yaml` (`wingspan_m`: 64.8 for the 777-300ER and 777F, 60.9 for the
+     777-200ER), so the check reads the layout's airframe instead of hard-coding 64.8.
+   - **To build properly:** the airport check as a plain core function with tests (`gate_picker`'s `spotFits` and
+     `isGate` already exist); the request and answer as part of the recorder's interface rather than a branch slot,
+     with a timeout (an ICAO the sim doesn't know may never answer); a cache per airport for the session; the form's
+     "Checking KXXX…" while it waits.
+   - **The Gate Check screen (Dave, 2026-12-05):** the spike's Size Test screen stays, renamed **Gate Check**, as its
+     own sidebar entry. Type an ICAO, press Enter or Load, and it lists the parking spots that fit each 777 (the rule
+     below), by the name the sim gives them ("Gate E7", "Parking 70"), so Dave can set the same spot in SayIntentions
+     and be sent to it. With no spot, "A 777-300ER Cannot Land Here" (one line per type). It uses the cache below when
+     not connected, and shows when that data was read.
+   - **Saved journeys (Dave, 2026-12-05):** opening a journey in Edit legs checks its unflown legs and warns as above;
+     flown legs are never checked.
+   - **The cache (Dave asked, 2026-12-05; Claude's proposal, to confirm in the plan):** every answer from the sim is
+     kept in the airline database, an airport's parking spots (name, number, type, radius) with when they were read,
+     replaced by each new read. Spots rather than a yes/no, so the same read serves every layout's wingspan. When not
+     connected, the form checks against the stored spots and says so ("from the sim's data of 5 Dec"). One new table
+     keyed by the airport, with a migration.
+   - MSFS's parking list can include spots the scenery doesn't draw (D-147), and add-on scenery can change an
+     airport's spots, so a pass isn't a promise.
+
    Later, timing open: something to spend money on (its own brainstorm, D-290), early and late penalties (parked), one-off
    background flights, a leg's typical route from the stored OFPs (D-250), the settings screen and the MCP server for
    Claude (D-186).

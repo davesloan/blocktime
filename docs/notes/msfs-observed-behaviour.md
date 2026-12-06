@@ -3,6 +3,12 @@
 These facts come from BlockTime Recorder logs. Each entry says when and with what it was seen. Add new
 observations at the top.
 
+## 2026-12-05: facility data answers at the main menu (Size Test spike, branch `size-test`)
+
+Dave ran the Size Test screen with MSFS sitting at its main menu, no flight loaded: `SimConnect_RequestFacilityData`
+for an airport's `TAXI_PARKING` (TYPE, NAME, NUMBER, RADIUS, …) came back in full, and the 777 lists looked right to
+him. So an airport's parking can be read while planning, before any flight is loaded (D-342, roadmap milestone 26).
+
 ## Unverified until the first flight on 0.21.0: the wind in telemetry (D-267)
 
 BlockTime 0.21.0 adds `AMBIENT WIND DIRECTION` (degrees, true) and `AMBIENT WIND VELOCITY` (knots) to the 1 Hz
